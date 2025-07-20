@@ -239,6 +239,27 @@ public class PlayerController : MonoBehaviour
         }
     }
     
+    // 网络支持方法
+    public Vector2 GetMoveInput()
+    {
+        return moveInput;
+    }
+    
+    public Vector2 GetAimInput()
+    {
+        return aimInput;
+    }
+    
+    public bool ShouldFire()
+    {
+        return useAutoFire && aimInput.magnitude > 0.1f && Time.time >= nextFireTime;
+    }
+    
+    public float GetNextFireTime()
+    {
+        return nextFireTime;
+    }
+    
     private void OnDestroy()
     {
         // 从游戏管理器中注销

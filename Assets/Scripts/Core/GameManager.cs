@@ -48,6 +48,13 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         InitializeGame();
+        
+        // 注册网络事件
+        if (PhotonNetworkManager.Instance != null)
+        {
+            PhotonNetworkManager.Instance.OnGameStateChanged += OnGameStateChanged;
+            PhotonNetworkManager.Instance.OnPlayerSpawned += OnPlayerSpawned;
+        }
     }
     
     private void InitializeGame()
@@ -155,6 +162,35 @@ public class GameManager : MonoBehaviour
         if (allPlayersAtEnd)
         {
             SetGameState(GameState.Victory);
+        }
+    }
+    
+    #region 网络事件处理
+    
+    private void OnGameStateChanged(int gameState)
+    {
+        GameState newState = (GameState)gameState;
+        SetGameState(newState);
+    }
+    
+    private void OnPlayerSpawned(Vector3 position)
+    {
+        // 网络玩家生成
+        Debug.Log($"Network player spawned at {position}");
+        
+        // 这里可以添加玩家生成逻辑
+        // 例如：生成玩家预制体、设置位置等
+    }
+    
+    #endregion
+    
+    private void OnDestroy()
+    {
+        // 注销网络事件
+        if (PhotonNetworkManager.Instance != null)
+        {
+            PhotonNetworkManager.Instance.OnGameStateChanged -= OnGameStateChanged;
+            PhotonNetworkManager.Instance.OnPlayerSpawned -= OnPlayerSpawned;
         }
     }
 } 
