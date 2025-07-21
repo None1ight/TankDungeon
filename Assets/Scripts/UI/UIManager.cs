@@ -24,10 +24,11 @@ public class UIManager : MonoBehaviour
     public Button resumeButton;
     public Button mainMenuButton;
     
-    [Header("虚拟摇杆")]
-    public Joystick moveJoystick;
-    public Joystick aimJoystick;
-    public Button fireButton;
+    [Header("控制说明UI")]
+    public GameObject controlsPanel;
+    public Text controlsText;
+    public Button showControlsButton;
+    public Button hideControlsButton;
     
     [Header("升级UI")]
     public GameObject upgradePanel;
@@ -47,6 +48,27 @@ public class UIManager : MonoBehaviour
     public Slider musicVolumeSlider;
     public Slider sfxVolumeSlider;
     public Toggle fullscreenToggle;
+    
+    // 控制说明文本（网络联机统一方案）
+    private readonly string controlsInfo = 
+        "网络联机游戏控制说明:\n\n" +
+        "移动控制:\n" +
+        "  W - 向前移动\n" +
+        "  S - 向后移动\n" +
+        "  A - 向左移动\n" +
+        "  D - 向右移动\n\n" +
+        "战斗控制:\n" +
+        "  鼠标移动 - 瞄准炮塔\n" +
+        "  鼠标左键 - 射击\n" +
+        "  空格键 - 备用射击\n\n" +
+        "其他控制:\n" +
+        "  E - 交互\n" +
+        "  左Shift - 冲刺\n" +
+        "  ESC - 暂停菜单\n" +
+        "  F1 - 显示控制说明\n" +
+        "  T - 聊天\n" +
+        "  Tab - 计分板\n\n" +
+        "注意：所有玩家使用相同的控制方案";
     
     private void Awake()
     {
@@ -86,16 +108,20 @@ public class UIManager : MonoBehaviour
         if (mainMenuButton != null)
             mainMenuButton.onClick.AddListener(OnMainMenuClicked);
         
-        if (fireButton != null)
-            fireButton.onClick.AddListener(OnFireClicked);
-        
         if (restartButton != null)
             restartButton.onClick.AddListener(OnRestartClicked);
         
         if (nextLevelButton != null)
             nextLevelButton.onClick.AddListener(OnNextLevelClicked);
         
-        // 设置音量滑块
+        // 控制说明按钮
+        if (showControlsButton != null)
+            showControlsButton.onClick.AddListener(ShowControls);
+        
+        if (hideControlsButton != null)
+            hideControlsButton.onClick.AddListener(HideControls);
+        
+        // 设置滑块事件
         if (masterVolumeSlider != null)
             masterVolumeSlider.onValueChanged.AddListener(OnMasterVolumeChanged);
         
@@ -105,87 +131,111 @@ public class UIManager : MonoBehaviour
         if (sfxVolumeSlider != null)
             sfxVolumeSlider.onValueChanged.AddListener(OnSFXVolumeChanged);
         
-        // 初始化UI状态
+        // 初始化控制说明文本
+        if (controlsText != null)
+        {
+            // 如果有InputController，使用它的控制说明
+            if (InputController.Instance != null)
+            {
+                controlsText.text = InputController.Instance.GetControlsInfoText();
+            }
+            else
+            {
+                controlsText.text = controlsInfo;
+            }
+        }
+        
+        // 初始化面板状态
         ShowMainMenu();
+        
+        // 加载设置
+        LoadSettings();
     }
+    
+
     
     public void ShowMainMenu()
     {
         HideAllPanels();
-        if (mainMenuPanel != null)
-            mainMenuPanel.SetActive(true);
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
         
-        // 播放主菜单音乐
-        AudioManager.Instance?.PlayMainMenuMusic();
+        // 通知游戏管理器
+        if (GameManager.Instance != null)
+            GameManager.Instance.SetGameState(GameManager.GameState.MainMenu);
     }
     
     public void ShowGameUI()
     {
         HideAllPanels();
-        if (gameUIPanel != null)
-            gameUIPanel.SetActive(true);
-        
-        // 播放游戏音乐
-        AudioManager.Instance?.PlayGameplayMusic();
+        if (gameUIPanel != null) gameUIPanel.SetActive(true);
     }
     
     public void ShowPauseMenu()
     {
-        if (pausePanel != null)
-            pausePanel.SetActive(true);
+        if (pausePanel != null) pausePanel.SetActive(true);
         
-        GameManager.Instance?.SetGameState(GameManager.GameState.Paused);
+        // 通知游戏管理器
+        if (GameManager.Instance != null)
+            GameManager.Instance.SetGameState(GameManager.GameState.Paused);
     }
     
     public void HidePauseMenu()
     {
-        if (pausePanel != null)
-            pausePanel.SetActive(false);
+        if (pausePanel != null) pausePanel.SetActive(false);
         
-        GameManager.Instance?.SetGameState(GameManager.GameState.Playing);
+        // 通知游戏管理器
+        if (GameManager.Instance != null)
+            GameManager.Instance.SetGameState(GameManager.GameState.Playing);
     }
     
     public void ShowGameOver()
     {
-        if (gameOverPanel != null)
-            gameOverPanel.SetActive(true);
+        HideAllPanels();
+        if (gameOverPanel != null) gameOverPanel.SetActive(true);
     }
     
     public void ShowVictory()
     {
-        if (victoryPanel != null)
-            victoryPanel.SetActive(true);
+        HideAllPanels();
+        if (victoryPanel != null) victoryPanel.SetActive(true);
     }
     
-    public void ShowUpgradeUI()
+    public void ShowUpgradePanel()
     {
-        if (upgradePanel != null)
-            upgradePanel.SetActive(true);
-        
-        GameManager.Instance?.SetGameState(GameManager.GameState.Paused);
+        if (upgradePanel != null) upgradePanel.SetActive(true);
     }
     
-    public void HideUpgradeUI()
+    public void HideUpgradePanel()
     {
-        if (upgradePanel != null)
-            upgradePanel.SetActive(false);
-        
-        GameManager.Instance?.SetGameState(GameManager.GameState.Playing);
+        if (upgradePanel != null) upgradePanel.SetActive(false);
     }
     
     public void ShowSettings()
     {
-        if (settingsPanel != null)
-            settingsPanel.SetActive(true);
-        
-        // 加载当前设置
-        LoadSettings();
+        if (settingsPanel != null) settingsPanel.SetActive(true);
     }
     
     public void HideSettings()
     {
-        if (settingsPanel != null)
-            settingsPanel.SetActive(false);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
+    }
+    
+    public void ShowControls()
+    {
+        if (controlsPanel != null) controlsPanel.SetActive(true);
+    }
+    
+    public void HideControls()
+    {
+        if (controlsPanel != null) controlsPanel.SetActive(false);
+    }
+    
+    public void ToggleControls()
+    {
+        if (controlsPanel != null)
+        {
+            controlsPanel.SetActive(!controlsPanel.activeSelf);
+        }
     }
     
     private void HideAllPanels()
@@ -197,6 +247,7 @@ public class UIManager : MonoBehaviour
         if (victoryPanel != null) victoryPanel.SetActive(false);
         if (upgradePanel != null) upgradePanel.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
+        if (controlsPanel != null) controlsPanel.SetActive(false);
     }
     
     public void UpdateLevelText(int level)
@@ -257,19 +308,6 @@ public class UIManager : MonoBehaviour
     private void OnMainMenuClicked()
     {
         ShowMainMenu();
-    }
-    
-    private void OnFireClicked()
-    {
-        // 手动射击
-        PlayerController[] players = FindObjectsOfType<PlayerController>();
-        foreach (var player in players)
-        {
-            if (player.isAlive)
-            {
-                player.Fire();
-            }
-        }
     }
     
     private void OnRestartClicked()
@@ -335,6 +373,70 @@ public class UIManager : MonoBehaviour
             case GameManager.GameState.Victory:
                 ShowVictory();
                 break;
+        }
+    }
+    
+    // 显示控制提示（游戏中显示）
+    public void ShowControlHints(bool show)
+    {
+        // 显示简化的控制提示
+        if (controlsText != null && show)
+        {
+            if (InputController.Instance != null)
+            {
+                controlsText.text = InputController.Instance.GetControlHints();
+            }
+            else
+            {
+                controlsText.text = "WASD: 移动 | 鼠标: 瞄准 | 鼠标左键: 射击 | E: 交互 | ESC: 暂停";
+            }
+        }
+    }
+    
+    // 更新多人游戏UI
+    public void UpdateMultiplayerUI(int playerCount, int maxPlayers)
+    {
+        // 更新玩家数量显示
+        if (scoreText != null)
+        {
+            scoreText.text = $"玩家: {playerCount}/{maxPlayers}";
+        }
+    }
+    
+    // 创建升级选项
+    public void CreateUpgradeOption(TankUpgrade upgrade)
+    {
+        if (upgradeContainer == null || upgradeOptionPrefab == null) return;
+        
+        GameObject upgradeOption = Instantiate(upgradeOptionPrefab, upgradeContainer);
+        
+        // 设置升级选项的内容
+        Text nameText = upgradeOption.transform.Find("NameText")?.GetComponent<Text>();
+        Text descText = upgradeOption.transform.Find("DescText")?.GetComponent<Text>();
+        Button selectButton = upgradeOption.transform.Find("SelectButton")?.GetComponent<Button>();
+        
+        if (nameText != null) nameText.text = upgrade.upgradeName;
+        if (descText != null) descText.text = upgrade.description;
+        if (selectButton != null)
+        {
+            selectButton.onClick.AddListener(() => {
+                SelectUpgrade(upgrade);
+                HideUpgradePanel();
+            });
+        }
+    }
+    
+    private void SelectUpgrade(TankUpgrade upgrade)
+    {
+        // 应用升级到本地玩家
+        PlayerController[] players = FindObjectsOfType<PlayerController>();
+        foreach (var player in players)
+        {
+            if (player.isAlive)
+            {
+                player.ApplyUpgrade(upgrade);
+                break; // 只升级第一个活着的玩家
+            }
         }
     }
 } 

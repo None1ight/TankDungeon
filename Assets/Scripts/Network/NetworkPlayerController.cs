@@ -24,6 +24,11 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     private Quaternion lastRotation;
     private float lastTurretRotation;
     
+    // 输入同步
+    private Vector2 networkMoveInput;
+    private Vector2 networkAimDirection;
+    private bool networkShouldFire;
+    
     // 组件引用
     private PlayerController playerController;
     private Rigidbody2D rb;
@@ -55,6 +60,9 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         // 本地玩家可以控制
         playerController.enabled = true;
         
+        // 所有玩家使用统一的WASD+鼠标控制方案
+        // InputController会自动设置统一的控制映射
+        
         // 注册网络事件
         if (PhotonNetworkManager.Instance != null)
         {
@@ -62,7 +70,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
             PhotonNetworkManager.Instance.OnPlayerShootReceived += OnPlayerShootReceived;
         }
         
-        Debug.Log($"Local player setup complete. ID: {networkPlayerID}");
+        Debug.Log($"本地玩家设置完成，使用统一控制方案。玩家ID: {networkPlayerID}");
     }
     
     private void SetupRemotePlayer()
@@ -86,7 +94,8 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            // 远程玩家：插值到网络位置
+            // 远程玩家：应用网络输入和插值
+            ApplyNetworkInput();
             InterpolateToNetworkPosition();
         }
     }
@@ -95,48 +104,71 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     {
         // 获取玩家输入
         Vector2 moveInput = playerController.GetMoveInput();
-        Vector2 aimInput = playerController.GetAimInput();
+        Vector2 aimDirection = playerController.GetAimDirection();
+        bool isMoving = playerController.IsMoving();
+        bool isAiming = playerController.IsAiming();
         
         // 发送移动数据到服务器
-        if (moveInput.magnitude > 0.1f)
+        if (isMoving || Vector3.Distance(transform.position, lastPosition) > syncThreshold)
         {
             Vector2 position = transform.position;
-            float rotation = transform.rotation.eulerAngles.z;
+            float rotation = playerController.tankBody.rotation.eulerAngles.z;
+            float turretRotation = playerController.turret.rotation.eulerAngles.z;
             
-            PhotonNetworkManager.Instance?.SendPlayerMove(position, rotation);
+            // 使用RPC发送位置和输入数据
+            photonView.RPC("SyncPlayerInput", RpcTarget.Others, 
+                position, rotation, turretRotation, moveInput, aimDirection);
+            
+            lastPosition = transform.position;
         }
         
         // 发送射击数据到服务器
-        if (aimInput.magnitude > 0.1f && playerController.ShouldFire())
+        if (isAiming && (Input.GetKeyDown(playerController.fireKey) || Input.GetMouseButtonDown(0)))
         {
-            PhotonNetworkManager.Instance?.SendPlayerShoot(aimInput);
+            photonView.RPC("FireBullet", RpcTarget.All, aimDirection, networkPlayerID);
+        }
+    }
+    
+    private void ApplyNetworkInput()
+    {
+        // 应用网络同步的移动输入
+        if (networkMoveInput.magnitude > 0.1f)
+        {
+            // 计算移动方向
+            Vector2 moveDirection = networkMoveInput.normalized;
+            
+            // 应用移动
+            Vector2 velocity = moveDirection * playerController.moveSpeed * playerController.upgrades.speedMultiplier;
+            rb.velocity = velocity;
+            
+            // 更新坦克身体朝向
+            float angle = Mathf.Atan2(moveDirection.y, moveDirection.x) * Mathf.Rad2Deg;
+            float currentAngle = playerController.tankBody.rotation.eulerAngles.z;
+            float newAngle = Mathf.LerpAngle(currentAngle, angle, playerController.rotationSpeed * Time.deltaTime / 180f);
+            playerController.tankBody.rotation = Quaternion.Euler(0, 0, newAngle);
+        }
+        else
+        {
+            rb.velocity = Vector2.zero;
+        }
+        
+        // 应用网络同步的瞄准方向
+        if (networkAimDirection.magnitude > 0.1f && playerController.turret != null)
+        {
+            float angle = Mathf.Atan2(networkAimDirection.y, networkAimDirection.x) * Mathf.Rad2Deg;
+            Quaternion targetRotation = Quaternion.Euler(0, 0, angle);
+            playerController.turret.rotation = Quaternion.RotateTowards(
+                playerController.turret.rotation, targetRotation, 
+                playerController.turretRotationSpeed * Time.deltaTime);
         }
     }
     
     private void InterpolateToNetworkPosition()
     {
-        // 平滑插值到网络位置
+        // 平滑插值到网络位置（用于位置校正）
         if (Vector3.Distance(transform.position, networkPosition) > syncThreshold)
         {
-            transform.position = Vector3.Lerp(transform.position, networkPosition, Time.deltaTime * 10f);
-        }
-        
-        if (Quaternion.Angle(transform.rotation, networkRotation) > 5f)
-        {
-            transform.rotation = Quaternion.Lerp(transform.rotation, networkRotation, Time.deltaTime * 10f);
-        }
-        
-        // 插值炮塔旋转
-        if (playerController.turret != null)
-        {
-            float currentTurretRotation = playerController.turret.rotation.eulerAngles.z;
-            float targetTurretRotation = networkTurretRotation;
-            
-            if (Mathf.Abs(currentTurretRotation - targetTurretRotation) > 5f)
-            {
-                float newRotation = Mathf.LerpAngle(currentTurretRotation, targetTurretRotation, Time.deltaTime * 10f);
-                playerController.turret.rotation = Quaternion.Euler(0, 0, newRotation);
-            }
+            transform.position = Vector3.Lerp(transform.position, networkPosition, Time.deltaTime * 5f);
         }
     }
     
@@ -166,9 +198,11 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         {
             // 发送数据到其他客户端
             stream.SendNext(transform.position);
-            stream.SendNext(transform.rotation);
+            stream.SendNext(playerController.tankBody.rotation);
             stream.SendNext(playerController.turret != null ? playerController.turret.rotation.eulerAngles.z : 0f);
             stream.SendNext(playerController.isAlive);
+            stream.SendNext(playerController.GetMoveInput());
+            stream.SendNext(playerController.GetAimDirection());
         }
         else
         {
@@ -177,6 +211,8 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
             networkRotation = (Quaternion)stream.ReceiveNext();
             networkTurretRotation = (float)stream.ReceiveNext();
             networkIsAlive = (bool)stream.ReceiveNext();
+            networkMoveInput = (Vector2)stream.ReceiveNext();
+            networkAimDirection = (Vector2)stream.ReceiveNext();
             
             // 更新玩家状态
             if (playerController.isAlive != networkIsAlive)
@@ -187,6 +223,21 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
                     playerController.Die();
                 }
             }
+        }
+    }
+    
+    // RPC方法：同步玩家输入
+    [PunRPC]
+    public void SyncPlayerInput(Vector2 position, float bodyRotation, float turretRotation, 
+                               Vector2 moveInput, Vector2 aimDirection)
+    {
+        if (!isLocalPlayer)
+        {
+            networkPosition = new Vector3(position.x, position.y, 0);
+            networkRotation = Quaternion.Euler(0, 0, bodyRotation);
+            networkTurretRotation = turretRotation;
+            networkMoveInput = moveInput;
+            networkAimDirection = aimDirection;
         }
     }
     
@@ -202,8 +253,15 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         else
         {
             // 远程玩家射击效果
-            // 可以播放射击音效或特效
-            AudioManager.Instance?.PlaySound("Shoot");
+            if (playerController.turret != null)
+            {
+                // 设置炮塔朝向
+                float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+                playerController.turret.rotation = Quaternion.Euler(0, 0, angle);
+            }
+            
+            // 执行射击
+            playerController.Fire();
         }
     }
     
@@ -230,7 +288,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
     }
     
-    // RPC方法：同步玩家位置
+    // RPC方法：同步玩家位置（用于位置校正）
     [PunRPC]
     public void SyncPosition(Vector3 position, Quaternion rotation, float turretRotation)
     {
@@ -247,31 +305,37 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     {
         if (playerController != null)
         {
-            // 这里需要从PlayerController获取输入
-            // 由于PlayerController的输入是私有的，我们需要添加公共方法
-            return Vector2.zero; // 临时返回
+            return playerController.GetMoveInput();
         }
         return Vector2.zero;
     }
     
-    // 公共方法：获取瞄准输入
-    public Vector2 GetAimInput()
+    // 公共方法：获取瞄准方向
+    public Vector2 GetAimDirection()
     {
         if (playerController != null)
         {
-            // 这里需要从PlayerController获取输入
-            return Vector2.zero; // 临时返回
+            return playerController.GetAimDirection();
         }
         return Vector2.zero;
     }
     
-    // 公共方法：检查是否应该射击
-    public bool ShouldFire()
+    // 公共方法：检查是否在移动
+    public bool IsMoving()
     {
         if (playerController != null)
         {
-            // 这里需要从PlayerController检查射击条件
-            return false; // 临时返回
+            return playerController.IsMoving();
+        }
+        return false;
+    }
+    
+    // 公共方法：检查是否在瞄准
+    public bool IsAiming()
+    {
+        if (playerController != null)
+        {
+            return playerController.IsAiming();
         }
         return false;
     }
@@ -280,7 +344,6 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     public bool ValidateMove(Vector3 newPosition)
     {
         // 服务器验证移动是否合法
-        // 这里可以添加反作弊逻辑
         float maxMoveDistance = playerController.moveSpeed * Time.deltaTime * 2f; // 允许一定的预测误差
         
         if (Vector3.Distance(transform.position, newPosition) > maxMoveDistance)
@@ -302,12 +365,29 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
         
         // 检查射击冷却
-        if (Time.time < playerController.GetNextFireTime())
+        float currentTime = Time.time;
+        float fireRate = playerController.fireRate / playerController.upgrades.fireRateMultiplier;
+        
+        if (currentTime < lastTurretRotation + fireRate) // 使用lastTurretRotation作为上次射击时间的临时替代
         {
             return false;
         }
         
+        lastTurretRotation = currentTime; // 更新上次射击时间
         return true;
+    }
+    
+    // 获取网络同步状态信息
+    public string GetNetworkStatus()
+    {
+        if (isLocalPlayer)
+        {
+            return $"本地玩家 {networkPlayerID} - 统一控制方案：WASD + 鼠标";
+        }
+        else
+        {
+            return $"远程玩家 {networkPlayerID} - 网络同步中";
+        }
     }
     
     private void OnDestroy()
