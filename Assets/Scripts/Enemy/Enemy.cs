@@ -185,7 +185,7 @@ public class Enemy : MonoBehaviour
         }
     }
     
-    public virtual void TakeDamage(float damage)
+    public virtual void TakeDamage(float damage, int shooterID = -1)
     {
         if (isDead) return;
         
@@ -205,11 +205,11 @@ public class Enemy : MonoBehaviour
         
         if (currentHealth <= 0)
         {
-            Die();
+            Die(shooterID);
         }
     }
     
-    protected virtual void Die()
+    protected virtual void Die(int killerID = -1)
     {
         isDead = true;
         currentState = EnemyState.Dead;
@@ -222,6 +222,12 @@ public class Enemy : MonoBehaviour
         
         // 播放死亡音效
         AudioManager.Instance?.PlaySound("EnemyDeath");
+        
+        // 给击杀者加分
+        if (killerID != -1)
+        {
+            GameManager.Instance?.EnemyKilled();
+        }
         
         // 掉落道具
         DropLoot();

@@ -18,15 +18,22 @@ public class AudioManager : MonoBehaviour
     [Header("音效库")]
     public AudioClip[] shootSounds;
     public AudioClip[] hitSounds;
+    public AudioClip[] bulletHitSounds;
+    public AudioClip[] bulletHitWallSounds;
+    public AudioClip[] takeDamageSounds;
+    public AudioClip[] playerDieSounds;
     public AudioClip[] enemyHitSounds;
     public AudioClip[] enemyDeathSounds;
     public AudioClip[] powerUpSounds;
     public AudioClip[] explosionSounds;
+    public AudioClip[] upgradeSounds;
+    public AudioClip[] uiClickSounds;
     
     [Header("背景音乐")]
     public AudioClip mainMenuMusic;
     public AudioClip gameplayMusic;
     public AudioClip bossMusic;
+    public AudioClip upgradeMusic;
     
     // 音效字典
     private Dictionary<string, AudioClip[]> soundDictionary;
@@ -80,10 +87,16 @@ public class AudioManager : MonoBehaviour
         {
             { "Shoot", shootSounds },
             { "Hit", hitSounds },
+            { "BulletHit", bulletHitSounds },
+            { "BulletHitWall", bulletHitWallSounds },
+            { "TakeDamage", takeDamageSounds },
+            { "PlayerDie", playerDieSounds },
             { "EnemyHit", enemyHitSounds },
             { "EnemyDeath", enemyDeathSounds },
             { "PowerUp", powerUpSounds },
-            { "Explosion", explosionSounds }
+            { "Explosion", explosionSounds },
+            { "Upgrade", upgradeSounds },
+            { "UIClick", uiClickSounds }
         };
     }
     
@@ -148,6 +161,11 @@ public class AudioManager : MonoBehaviour
     public void PlayBossMusic()
     {
         PlayMusic(bossMusic);
+    }
+
+    public void PlayUpgradeMusic()
+    {
+        PlayMusic(upgradeMusic);
     }
     
     public void SetMasterVolume(float volume)
@@ -217,6 +235,7 @@ public class AudioManager : MonoBehaviour
         musicSource.Stop();
     }
     
+    // 便捷音效播放方法
     public void PlayRandomShootSound()
     {
         PlaySound("Shoot");
@@ -225,6 +244,26 @@ public class AudioManager : MonoBehaviour
     public void PlayRandomHitSound()
     {
         PlaySound("Hit");
+    }
+
+    public void PlayRandomBulletHitSound()
+    {
+        PlaySound("BulletHit");
+    }
+
+    public void PlayRandomBulletHitWallSound()
+    {
+        PlaySound("BulletHitWall");
+    }
+
+    public void PlayRandomTakeDamageSound()
+    {
+        PlaySound("TakeDamage");
+    }
+
+    public void PlayRandomPlayerDieSound()
+    {
+        PlaySound("PlayerDie");
     }
     
     public void PlayRandomEnemyHitSound()
@@ -246,4 +285,62 @@ public class AudioManager : MonoBehaviour
     {
         PlaySound("Explosion");
     }
+
+    public void PlayRandomUpgradeSound()
+    {
+        PlaySound("Upgrade");
+    }
+
+    public void PlayRandomUIClickSound()
+    {
+        PlaySound("UIClick");
+    }
+
+    #region 游戏状态音效管理
+    public void OnGameStateChanged(GameManager.GameState newState)
+    {
+        switch (newState)
+        {
+            case GameManager.GameState.MainMenu:
+                PlayMainMenuMusic();
+                break;
+            case GameManager.GameState.Playing:
+                PlayGameplayMusic();
+                break;
+            case GameManager.GameState.Upgrading:
+                PlayUpgradeMusic();
+                break;
+            case GameManager.GameState.GameOver:
+            case GameManager.GameState.Victory:
+                StopMusic();
+                break;
+        }
+    }
+    #endregion
+
+    #region 调试功能
+    [ContextMenu("播放射击音效")]
+    public void TestShootSound()
+    {
+        PlayRandomShootSound();
+    }
+
+    [ContextMenu("播放击中音效")]
+    public void TestHitSound()
+    {
+        PlayRandomHitSound();
+    }
+
+    [ContextMenu("播放升级音效")]
+    public void TestUpgradeSound()
+    {
+        PlayRandomUpgradeSound();
+    }
+
+    [ContextMenu("播放游戏音乐")]
+    public void TestGameplayMusic()
+    {
+        PlayGameplayMusic();
+    }
+    #endregion
 } 

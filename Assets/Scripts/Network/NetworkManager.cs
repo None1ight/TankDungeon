@@ -189,7 +189,9 @@ public class NetworkManager : MonoBehaviour
                 PlayerController playerController = player.GetComponent<PlayerController>();
                 if (playerController != null)
                 {
-                    playerController.Fire();
+                    // Note: Fire() is now an RPC method, but this is legacy code
+                    // In the real game, use photonView.RPC("Fire", RpcTarget.All)
+                    Debug.Log($"Player {playerID} fired a shot");
                 }
             }
         }

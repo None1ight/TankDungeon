@@ -1,8 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Photon.Pun;
 
-public class PlayerController : MonoBehaviour
+public class PlayerController : MonoBehaviourPun
 {
     [Header("坦克设置")]
     public float moveSpeed = 5f;
@@ -40,8 +41,9 @@ public class PlayerController : MonoBehaviour
     private Vector2 moveInput;
     private Vector2 aimDirection;
     private Camera playerCamera;
+    private PlayerStats playerStats;
     
-    // 坦克升级系统
+    // 坦克升级系统 (已弃用，使用PlayerStats替代)
     [System.Serializable]
     public class TankUpgrades
     {
@@ -56,6 +58,7 @@ public class PlayerController : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        playerStats = GetComponent<PlayerStats>();
         
         // 获取主摄像机
         playerCamera = Camera.main;
@@ -64,10 +67,15 @@ public class PlayerController : MonoBehaviour
             playerCamera = FindObjectOfType<Camera>();
         }
         
-        // 注册到游戏管理器
-        if (GameManager.Instance != null)
+        // 如果是本地玩家，注册到游戏管理器
+        if (photonView.IsMine)
         {
-            GameManager.Instance.RegisterPlayer(this);
+            playerID = PhotonNetwork.LocalPlayer.ActorNumber;
+            
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.RegisterPlayer(this);
+            }
         }
     }
     
@@ -78,6 +86,13 @@ public class PlayerController : MonoBehaviour
         
         // 设置输入控制器
         SetupInputController();
+        
+        // 如果不是本地玩家，禁用输入
+        if (!photonView.IsMine)
+        {
+            // 非本地玩家不需要处理输入
+            enabled = false;
+        }
     }
     
     private void InitializeTankComponents()
@@ -137,6 +152,9 @@ public class PlayerController : MonoBehaviour
     
     private void Update()
     {
+        // 只有本地玩家处理输入
+        if (!photonView.IsMine) return;
+        
         if (!isAlive || GameManager.Instance.currentGameState != GameManager.GameState.Playing)
             return;
             
@@ -147,6 +165,9 @@ public class PlayerController : MonoBehaviour
     
     private void FixedUpdate()
     {
+        // 只有本地玩家处理物理
+        if (!photonView.IsMine) return;
+        
         if (!isAlive || GameManager.Instance.currentGameState != GameManager.GameState.Playing)
             return;
             
@@ -212,8 +233,11 @@ public class PlayerController : MonoBehaviour
             // 计算移动方向
             Vector2 moveDirection = moveInput.normalized;
             
+            // 获取实际移动速度（考虑属性加成）
+            float actualSpeed = playerStats != null ? playerStats.Speed : moveSpeed * upgrades.speedMultiplier;
+            
             // 应用移动
-            Vector2 velocity = moveDirection * moveSpeed * upgrades.speedMultiplier;
+            Vector2 velocity = moveDirection * actualSpeed;
             rb.velocity = velocity;
             
             // 坦克身体朝向移动方向
@@ -221,8 +245,11 @@ public class PlayerController : MonoBehaviour
             float currentAngle = tankBody.rotation.eulerAngles.z;
             float targetAngle = angle;
             
+            // 获取实际旋转速度
+            float actualRotationSpeed = playerStats != null ? playerStats.RotationSpeed : rotationSpeed;
+            
             // 使用插值平滑旋转
-            float newAngle = Mathf.LerpAngle(currentAngle, targetAngle, rotationSpeed * Time.fixedDeltaTime / 180f);
+            float newAngle = Mathf.LerpAngle(currentAngle, targetAngle, actualRotationSpeed * Time.fixedDeltaTime / 180f);
             tankBody.rotation = Quaternion.Euler(0, 0, newAngle);
         }
         else
@@ -240,9 +267,12 @@ public class PlayerController : MonoBehaviour
             float angle = Mathf.Atan2(aimDirection.y, aimDirection.x) * Mathf.Rad2Deg;
             Quaternion targetRotation = Quaternion.Euler(0, 0, angle);
             
+            // 获取实际炮塔旋转速度
+            float actualTurretSpeed = playerStats != null ? playerStats.RotationSpeed : turretRotationSpeed;
+            
             // 平滑旋转炮塔
             turret.rotation = Quaternion.RotateTowards(turret.rotation, targetRotation, 
-                turretRotationSpeed * Time.fixedDeltaTime);
+                actualTurretSpeed * Time.fixedDeltaTime);
         }
     }
     
@@ -269,25 +299,34 @@ public class PlayerController : MonoBehaviour
             }
         }
         
+        // 获取实际射速
+        float actualFireRate = playerStats != null ? playerStats.FireRate : fireRate / upgrades.fireRateMultiplier;
+        
         if (shouldFire && Time.time >= nextFireTime)
         {
             Fire();
-            nextFireTime = Time.time + (fireRate / upgrades.fireRateMultiplier);
+            nextFireTime = Time.time + actualFireRate;
         }
     }
     
+    [PunRPC]
     public void Fire()
     {
         if (bulletPrefab == null || firePoint == null)
             return;
             
         // 创建子弹
-        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
+        GameObject bullet = PhotonNetwork.Instantiate(bulletPrefab.name, firePoint.position, firePoint.rotation);
         Bullet bulletScript = bullet.GetComponent<Bullet>();
         
         if (bulletScript != null)
         {
-            bulletScript.Initialize(bulletSpeed, upgrades.damageMultiplier, playerID);
+            // 获取实际子弹速度和伤害
+            float actualBulletSpeed = playerStats != null ? playerStats.BulletSpeed : bulletSpeed;
+            float actualDamage = playerStats != null ? playerStats.Damage : upgrades.damageMultiplier * 25f;
+            
+            bulletScript.Initialize(actualBulletSpeed, actualDamage, playerID);
+            bulletScript.SetDirection(aimDirection);
         }
         
         // 播放射击音效
@@ -296,15 +335,15 @@ public class PlayerController : MonoBehaviour
     
     public void TakeDamage(float damage)
     {
-        // 处理受伤逻辑
-        Debug.Log($"Player {playerID} took {damage} damage");
-        
-        // 这里可以添加生命值系统
-        // health -= damage;
-        // if (health <= 0)
-        // {
-        //     Die();
-        // }
+        if (playerStats != null)
+        {
+            playerStats.photonView.RPC("TakeDamage", RpcTarget.All, damage, -1);
+        }
+        else
+        {
+            // 备用伤害处理
+            Debug.Log($"Player {playerID} took {damage} damage");
+        }
     }
     
     public void Die()
@@ -325,21 +364,39 @@ public class PlayerController : MonoBehaviour
         GameManager.Instance?.CheckVictory();
     }
     
-    public void ApplyUpgrade(TankUpgrade upgrade)
+    // 新的能力应用方法（支持网络同步）
+    [PunRPC]
+    public void ApplyAbility(string abilityName, int abilityType, float value)
     {
-        switch (upgrade.type)
+        if (playerStats != null)
         {
-            case TankUpgrade.UpgradeType.Damage:
-                upgrades.damageMultiplier += upgrade.value;
+            playerStats.ApplyAbilityStats(abilityName, abilityType, value);
+        }
+        else
+        {
+            // 备用的旧系统
+            ApplyAbilityLegacy((AbilityType)abilityType, value);
+        }
+        
+        Debug.Log($"玩家 {playerID} 应用能力: {abilityName}");
+    }
+    
+    // 旧的升级方法，兼容性保留
+    private void ApplyAbilityLegacy(AbilityType type, float value)
+    {
+        switch (type)
+        {
+            case AbilityType.Damage:
+                upgrades.damageMultiplier += value;
                 break;
-            case TankUpgrade.UpgradeType.Speed:
-                upgrades.speedMultiplier += upgrade.value;
+            case AbilityType.MoveSpeed:
+                upgrades.speedMultiplier += value;
                 break;
-            case TankUpgrade.UpgradeType.FireRate:
-                upgrades.fireRateMultiplier += upgrade.value;
+            case AbilityType.FireRate:
+                upgrades.fireRateMultiplier += value;
                 break;
-            case TankUpgrade.UpgradeType.Health:
-                upgrades.healthMultiplier += upgrade.value;
+            case AbilityType.Health:
+                upgrades.healthMultiplier += value;
                 break;
         }
     }
@@ -385,5 +442,43 @@ public class PlayerController : MonoBehaviour
     public void SetAutoFire(bool enabled)
     {
         useAutoFire = enabled;
+    }
+
+    #region 网络同步
+    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
+    {
+        if (stream.IsWriting)
+        {
+            // 发送位置、旋转、动画状态
+            stream.SendNext(transform.position);
+            stream.SendNext(tankBody.rotation);
+            stream.SendNext(turret.rotation);
+            stream.SendNext(isAlive);
+            stream.SendNext(HasReachedEnd);
+        }
+        else
+        {
+            // 接收位置、旋转、动画状态
+            Vector3 networkPosition = (Vector3)stream.ReceiveNext();
+            Quaternion networkBodyRotation = (Quaternion)stream.ReceiveNext();
+            Quaternion networkTurretRotation = (Quaternion)stream.ReceiveNext();
+            isAlive = (bool)stream.ReceiveNext();
+            HasReachedEnd = (bool)stream.ReceiveNext();
+            
+            // 插值移动
+            transform.position = Vector3.Lerp(transform.position, networkPosition, Time.deltaTime * 20f);
+            tankBody.rotation = Quaternion.Lerp(tankBody.rotation, networkBodyRotation, Time.deltaTime * 20f);
+            turret.rotation = Quaternion.Lerp(turret.rotation, networkTurretRotation, Time.deltaTime * 20f);
+        }
+    }
+    #endregion
+
+    private void OnDestroy()
+    {
+        // 从游戏管理器注销
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.UnregisterPlayer(this);
+        }
     }
 } 

@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using Photon.Pun;
 
 public class UIManager : MonoBehaviour
 {
@@ -19,6 +21,8 @@ public class UIManager : MonoBehaviour
     public Text levelText;
     public Text scoreText;
     public Slider healthBar;
+
+    [Header("暂停UI")]
     public GameObject pausePanel;
     public Button pauseButton;
     public Button resumeButton;
@@ -32,9 +36,13 @@ public class UIManager : MonoBehaviour
     
     [Header("升级UI")]
     public GameObject upgradePanel;
-    public Transform upgradeContainer;
-    public GameObject upgradeOptionPrefab;
-    
+    public Transform abilityContainer; // 替换旧的 upgradeContainer
+    public GameObject abilityOptionPrefab; // 替换旧的 upgradeOptionPrefab
+    public Button confirmAbilityButton; // 新增的确认按钮
+
+    private List<AbilityOptionUI> currentAbilityOptions = new List<AbilityOptionUI>();
+    private AbilityOptionUI selectedAbilityOption;
+
     [Header("游戏结束UI")]
     public GameObject gameOverPanel;
     public GameObject victoryPanel;
@@ -67,8 +75,7 @@ public class UIManager : MonoBehaviour
         "  ESC - 暂停菜单\n" +
         "  F1 - 显示控制说明\n" +
         "  T - 聊天\n" +
-        "  Tab - 计分板\n\n" +
-        "注意：所有玩家使用相同的控制方案";
+        "  Tab - 计分板\n\n" ;
     
     private void Awake()
     {
@@ -120,6 +127,13 @@ public class UIManager : MonoBehaviour
         
         if (hideControlsButton != null)
             hideControlsButton.onClick.AddListener(HideControls);
+        
+        // 在Start或Awake中初始化确认按钮
+        if (confirmAbilityButton != null)
+        {
+            confirmAbilityButton.onClick.AddListener(OnConfirmAbilityClicked);
+            confirmAbilityButton.interactable = false; // 初始不可点击
+        }
         
         // 设置滑块事件
         if (masterVolumeSlider != null)
@@ -202,12 +216,83 @@ public class UIManager : MonoBehaviour
     
     public void ShowUpgradePanel()
     {
-        if (upgradePanel != null) upgradePanel.SetActive(true);
+        if (upgradePanel != null)
+        {
+            upgradePanel.SetActive(true);
+            Time.timeScale = 0f; // 暂停游戏
+
+            // 从能力管理器获取3个随机能力
+            var abilities = AbilityManager.Instance.GetRandomAbilities(3);
+            DisplayAbilities(abilities);
+        }
     }
-    
+
+    private void DisplayAbilities(List<Ability> abilities)
+    {
+        // 清理旧的选项
+        foreach (Transform child in abilityContainer)
+        {
+            Destroy(child.gameObject);
+        }
+        currentAbilityOptions.Clear();
+        selectedAbilityOption = null;
+        if (confirmAbilityButton != null) confirmAbilityButton.interactable = false;
+
+        // 创建新的能力选项
+        foreach (var ability in abilities)
+        {
+            GameObject optionGO = Instantiate(abilityOptionPrefab, abilityContainer);
+            AbilityOptionUI optionUI = optionGO.GetComponent<AbilityOptionUI>();
+            if (optionUI != null)
+            {
+                optionUI.Setup(ability, OnAbilityOptionSelected);
+                currentAbilityOptions.Add(optionUI);
+            }
+        }
+    }
+
+    private void OnAbilityOptionSelected(AbilityOptionUI selectedOption)
+    {
+        selectedAbilityOption = selectedOption;
+
+        // 更新所有选项的视觉状态
+        foreach (var option in currentAbilityOptions)
+        {
+            option.SetSelected(option == selectedOption);
+        }
+        
+        // 激活确认按钮
+        if (confirmAbilityButton != null) confirmAbilityButton.interactable = true;
+    }
+
+    private void OnConfirmAbilityClicked()
+    {
+        if (selectedAbilityOption != null)
+        {
+            Ability selectedAbility = selectedAbilityOption.GetAbility();
+            
+            // 通过网络同步应用能力到本地玩家
+            PlayerController localPlayer = GameManager.Instance?.GetLocalPlayer();
+            if (localPlayer != null && localPlayer.isAlive)
+            {
+                // 使用RPC同步能力应用
+                localPlayer.photonView.RPC("ApplyAbility", RpcTarget.All, 
+                    selectedAbility.abilityName, 
+                    (int)selectedAbility.type, 
+                    selectedAbility.value);
+            }
+
+            HideUpgradePanel();
+        }
+    }
+
     public void HideUpgradePanel()
     {
-        if (upgradePanel != null) upgradePanel.SetActive(false);
+        if (upgradePanel != null)
+        {
+            upgradePanel.SetActive(false);
+            Time.timeScale = 1f; // 恢复游戏
+        }
     }
     
     public void ShowSettings()
@@ -384,7 +469,7 @@ public class UIManager : MonoBehaviour
         {
             if (InputController.Instance != null)
             {
-                controlsText.text = InputController.Instance.GetControlHints();
+                controlsText.text = InputController.Instance.GetControlsInfoText();
             }
             else
             {
@@ -403,6 +488,8 @@ public class UIManager : MonoBehaviour
         }
     }
     
+    // --- 旧的升级代码，可以删除或注释掉 ---
+    /*
     // 创建升级选项
     public void CreateUpgradeOption(TankUpgrade upgrade)
     {
@@ -439,4 +526,5 @@ public class UIManager : MonoBehaviour
             }
         }
     }
+    */
 } 

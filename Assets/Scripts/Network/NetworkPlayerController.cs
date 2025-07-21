@@ -63,12 +63,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         // 所有玩家使用统一的WASD+鼠标控制方案
         // InputController会自动设置统一的控制映射
         
-        // 注册网络事件
-        if (PhotonNetworkManager.Instance != null)
-        {
-            PhotonNetworkManager.Instance.OnPlayerMoveReceived += OnPlayerMoveReceived;
-            PhotonNetworkManager.Instance.OnPlayerShootReceived += OnPlayerShootReceived;
-        }
+        // 网络事件通过RPC直接处理，无需额外注册
         
         Debug.Log($"本地玩家设置完成，使用统一控制方案。玩家ID: {networkPlayerID}");
     }
@@ -392,11 +387,6 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     
     private void OnDestroy()
     {
-        // 注销网络事件
-        if (PhotonNetworkManager.Instance != null)
-        {
-            PhotonNetworkManager.Instance.OnPlayerMoveReceived -= OnPlayerMoveReceived;
-            PhotonNetworkManager.Instance.OnPlayerShootReceived -= OnPlayerShootReceived;
-        }
+        // NetworkPlayerController清理完成
     }
 } 

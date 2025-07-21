@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Photon.Realtime;
+using Photon.Pun;
 
 public class NetworkUIManager : MonoBehaviour
 {
@@ -36,22 +37,12 @@ public class NetworkUIManager : MonoBehaviour
     public Slider maxPlayersSlider;
     public TextMeshProUGUI maxPlayersText;
     
-    private List<GameObject> playerListItems = new List<GameObject>();
+    private readonly List<GameObject> playerListItems = new();
     
     private void Start()
     {
         InitializeUI();
         SetupEventListeners();
-        
-        // 初始化网络管理器
-        if (PhotonNetworkManager.Instance != null)
-        {
-            PhotonNetworkManager.Instance.OnConnectedToServer += OnConnectedToServer;
-            PhotonNetworkManager.Instance.OnRoomJoined += OnRoomJoined;
-            PhotonNetworkManager.Instance.OnPlayerJoined += OnPlayerJoined;
-            PhotonNetworkManager.Instance.OnPlayerLeft += OnPlayerLeft;
-        }
-        
         UpdateUI();
     }
     
@@ -60,12 +51,12 @@ public class NetworkUIManager : MonoBehaviour
         // 设置默认值
         if (playerNameInput != null)
         {
-            playerNameInput.text = PhotonNetworkManager.Instance?.playerName ?? "Player";
+            playerNameInput.text = PhotonNetwork.NickName ?? "Player";
         }
         
         if (maxPlayersSlider != null)
         {
-            maxPlayersSlider.value = PhotonNetworkManager.Instance?.maxPlayersPerRoom ?? 4;
+            maxPlayersSlider.value = 4;
             UpdateMaxPlayersText();
         }
         
@@ -123,56 +114,65 @@ public class NetworkUIManager : MonoBehaviour
     
     public void ConnectToServer()
     {
-        if (PhotonNetworkManager.Instance != null)
+        if (!PhotonNetwork.IsConnected)
         {
-            PhotonNetworkManager.Instance.ConnectToServer();
+            PhotonNetwork.ConnectUsingSettings();
             UpdateConnectionStatus("正在连接...");
         }
     }
     
     public void DisconnectFromServer()
     {
-        if (PhotonNetworkManager.Instance != null)
+        if (PhotonNetwork.IsConnected)
         {
-            PhotonNetworkManager.Instance.DisconnectFromServer();
+            PhotonNetwork.Disconnect();
             ShowConnectionPanel();
         }
     }
     
     public void CreateRoom()
     {
-        if (PhotonNetworkManager.Instance != null)
+        if (PhotonNetwork.IsConnectedAndReady)
         {
             string roomName = roomNameInput?.text ?? "TankBattle";
-            PhotonNetworkManager.Instance.CreateRoom(roomName);
+            int maxPlayers = Mathf.RoundToInt(maxPlayersSlider?.value ?? 4);
+            
+            RoomOptions roomOptions = new RoomOptions
+            {
+                MaxPlayers = maxPlayers,
+                IsVisible = true,
+                IsOpen = true
+            };
+            
+            PhotonNetwork.CreateRoom(roomName, roomOptions);
             UpdateRoomStatus("正在创建房间...");
         }
     }
     
     public void JoinRoom()
     {
-        if (PhotonNetworkManager.Instance != null)
+        if (PhotonNetwork.IsConnectedAndReady)
         {
             string roomName = roomNameInput?.text ?? "TankBattle";
-            PhotonNetworkManager.Instance.JoinRoom(roomName);
+            PhotonNetwork.JoinRoom(roomName);
             UpdateRoomStatus("正在加入房间...");
         }
     }
     
     public void JoinRandomRoom()
     {
-        if (PhotonNetworkManager.Instance != null)
+        if (PhotonNetwork.IsConnectedAndReady)
         {
-            PhotonNetworkManager.Instance.JoinRandomRoom();
+            PhotonNetwork.JoinRandomRoom();
             UpdateRoomStatus("正在加入随机房间...");
         }
     }
     
     public void LeaveRoom()
     {
-        if (PhotonNetworkManager.Instance != null)
+        if (PhotonNetwork.InRoom)
         {
-            PhotonNetworkManager.Instance.LeaveRoom();
+            PhotonNetwork.LeaveRoom();
             ShowRoomPanel();
         }
     }
@@ -189,7 +189,7 @@ public class NetworkUIManager : MonoBehaviour
     
     private void OnRoomJoined()
     {
-        UpdateRoomStatus($"已加入房间: {PhotonNetworkManager.Instance?.roomName}");
+        UpdateRoomStatus($"已加入房间: {PhotonNetwork.CurrentRoom?.Name}");
         ShowGamePanel();
         UpdatePlayerList();
     }
@@ -208,19 +208,11 @@ public class NetworkUIManager : MonoBehaviour
     
     private void OnPlayerNameChanged(string newName)
     {
-        if (PhotonNetworkManager.Instance != null)
-        {
-            PhotonNetworkManager.Instance.playerName = newName;
-        }
+        PhotonNetwork.NickName = newName;
     }
     
     private void OnMaxPlayersChanged(float value)
     {
-        int maxPlayers = Mathf.RoundToInt(value);
-        if (PhotonNetworkManager.Instance != null)
-        {
-            PhotonNetworkManager.Instance.maxPlayersPerRoom = maxPlayers;
-        }
         UpdateMaxPlayersText();
     }
     
@@ -246,7 +238,7 @@ public class NetworkUIManager : MonoBehaviour
             }
             else
             {
-                bool isConnected = PhotonNetworkManager.Instance?.isConnected ?? false;
+                bool isConnected = PhotonNetwork.IsConnected;
                 connectionStatusText.text = isConnected ? "已连接" : "未连接";
             }
         }
@@ -262,7 +254,7 @@ public class NetworkUIManager : MonoBehaviour
             }
             else
             {
-                bool inRoom = PhotonNetworkManager.Instance?.IsMasterClient() ?? false;
+                bool inRoom = PhotonNetwork.InRoom;
                 roomStatusText.text = inRoom ? "在房间中" : "未在房间中";
             }
         }
@@ -272,8 +264,8 @@ public class NetworkUIManager : MonoBehaviour
     {
         if (playerCountText != null)
         {
-            int count = PhotonNetworkManager.Instance?.GetPlayerCount() ?? 0;
-            int maxPlayers = PhotonNetworkManager.Instance?.maxPlayersPerRoom ?? 4;
+            int count = PhotonNetwork.CurrentRoom?.PlayerCount ?? 0;
+            int maxPlayers = PhotonNetwork.CurrentRoom?.MaxPlayers ?? 4;
             playerCountText.text = $"玩家: {count}/{maxPlayers}";
         }
     }
@@ -282,7 +274,7 @@ public class NetworkUIManager : MonoBehaviour
     {
         if (networkStatusText != null)
         {
-            bool isHost = PhotonNetworkManager.Instance?.isHost ?? false;
+            bool isHost = PhotonNetwork.IsMasterClient;
             networkStatusText.text = isHost ? "主机" : "客户端";
         }
     }
@@ -309,10 +301,9 @@ public class NetworkUIManager : MonoBehaviour
         playerListItems.Clear();
         
         // 获取玩家列表
-        var players = PhotonNetworkManager.Instance?.GetPlayers();
-        if (players != null && playerListContent != null)
+        if (PhotonNetwork.CurrentRoom != null && playerListContent != null)
         {
-            foreach (var player in players)
+            foreach (var player in PhotonNetwork.CurrentRoom.Players.Values)
             {
                 CreatePlayerListItem(player);
             }
@@ -376,17 +367,29 @@ public class NetworkUIManager : MonoBehaviour
         {
             UpdateUI();
         }
-    }
-    
-    private void OnDestroy()
-    {
-        // 注销事件
-        if (PhotonNetworkManager.Instance != null)
+        
+        // 自动处理Photon回调
+        if (PhotonNetwork.IsConnectedAndReady && !PhotonNetwork.InRoom)
         {
-            PhotonNetworkManager.Instance.OnConnectedToServer -= OnConnectedToServer;
-            PhotonNetworkManager.Instance.OnRoomJoined -= OnRoomJoined;
-            PhotonNetworkManager.Instance.OnPlayerJoined -= OnPlayerJoined;
-            PhotonNetworkManager.Instance.OnPlayerLeft -= OnPlayerLeft;
+            if (roomPanel != null && !roomPanel.activeSelf)
+            {
+                ShowRoomPanel();
+            }
+        }
+        else if (PhotonNetwork.InRoom)
+        {
+            if (gamePanel != null && !gamePanel.activeSelf)
+            {
+                ShowGamePanel();
+                UpdatePlayerList();
+            }
+        }
+        else if (!PhotonNetwork.IsConnected)
+        {
+            if (connectionPanel != null && !connectionPanel.activeSelf)
+            {
+                ShowConnectionPanel();
+            }
         }
     }
 } 

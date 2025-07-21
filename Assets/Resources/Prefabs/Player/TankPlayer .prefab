@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 1440207275602372943}
   - component: {fileID: 1354047085730404269}
   - component: {fileID: 7655197564905818954}
+  - component: {fileID: 7431675897218955231}
   m_Layer: 0
   m_Name: 'TankPlayer '
   m_TagString: Untagged
@@ -109,6 +110,7 @@ MonoBehaviour:
   observableSearch: 2
   ObservedComponents:
   - {fileID: 5310939928243939748}
+  - {fileID: 7431675897218955231}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
@@ -159,6 +161,31 @@ BoxCollider2D:
   serializedVersion: 2
   m_Size: {x: 1.2419884, y: 1}
   m_EdgeRadius: 0
+--- !u!114 &7431675897218955231
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 22330886017092050}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a4d893558a8643379a621000bdd4143, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  maxHealth: 100
+  currentHealth: 100
+  baseSpeed: 5
+  baseDamage: 25
+  baseFireRate: 0.5
+  baseBulletSpeed: 10
+  baseRotationSpeed: 180
+  speedMultiplier: 1
+  damageMultiplier: 1
+  fireRateMultiplier: 1
+  bulletSpeedMultiplier: 1
+  rotationSpeedMultiplier: 1
+  healthMultiplier: 1
 --- !u!1 &41813130288332193
 GameObject:
   m_ObjectHideFlags: 0
@@ -403,7 +430,7 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6936347617907835884}
-  m_LocalRotation: {x: 0, y: -0, z: 0.000087447384, w: -1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -412,4 +439,4 @@ Transform:
   - {fileID: 1351057496176976601}
   m_Father: {fileID: 5752822727496735888}
   m_RootOrder: 1
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 359.99}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

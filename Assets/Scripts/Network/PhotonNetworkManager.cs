@@ -1,128 +1,113 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 using Photon.Realtime;
-using ExitGames.Client.Photon;
+using System.Collections;
+using System.Collections.Generic;
+using System;
 
-public class PhotonNetworkManager : MonoBehaviourPunCallbacks, IOnEventCallback
+public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMatchmakingCallbacks, ILobbyCallbacks, IInRoomCallbacks
 {
-    public static PhotonNetworkManager Instance { get; private set; }
-    
-    [Header("Photon设置")]
-    public string gameVersion = "1.0";
-    public int maxPlayersPerRoom = 4;
-    
+    public static PhotonNetworkManager Instance;
+
+    [Header("网络设置")]
+    [SerializeField] private string gameVersion = "1.0";
+    [SerializeField] private int maxPlayersPerRoom = 4;
+    [SerializeField] private string defaultRoomName = "TankBattle";
+
+    [Header("玩家预制体")]
+    public GameObject playerPrefab;
+
     [Header("网络状态")]
-    public bool isConnected = false;
-    public bool isHost = false;
-    public string playerName = "Player";
-    
-    [Header("房间设置")]
-    public string roomName = "TankBattle";
-    public RoomOptions roomOptions;
-    
-    // 网络事件
-    public System.Action OnConnectedToServer;
-    public System.Action OnRoomJoined;
-    public System.Action OnPlayerJoined;
-    public System.Action OnPlayerLeft;
-    public System.Action<Vector3> OnPlayerSpawned;
-    public System.Action<Vector2, float> OnPlayerMoveReceived;
-    public System.Action<Vector2> OnPlayerShootReceived;
+    public bool isConnecting = false;
+    public bool autoConnect = true;
+
+    // 事件
+    public System.Action OnConnectedToMasterEvent;
+    public System.Action OnDisconnectedFromMasterEvent;
+    public System.Action OnJoinedRoomEvent;
+    public System.Action OnLeftRoomEvent;
+    public System.Action<Player> OnPlayerEnteredRoomEvent;
+    public System.Action<Player> OnPlayerLeftRoomEvent;
     public System.Action<int> OnGameStateChanged;
-    
-    // 自定义事件代码
-    public enum EventCodes
-    {
-        PlayerMove = 1,
-        PlayerShoot = 2,
-        GameStateChange = 3,
-        DungeonGenerated = 4,
-        PlayerSpawn = 5,
-        DoorStateChange = 6,
-        HiddenRoomDiscovered = 7
-    }
-    
+    public System.Action<Vector3> OnPlayerSpawned;
+
     private void Awake()
     {
         if (Instance == null)
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
-            InitializePhoton();
+            
+            // 确保PhotonNetwork设置正确
+            PhotonNetwork.AutomaticallySyncScene = true;
         }
         else
         {
             Destroy(gameObject);
         }
     }
-    
-    private void InitializePhoton()
+
+    private void Start()
     {
-        // 设置Photon配置
-        PhotonNetwork.AutomaticallySyncScene = true;
+        if (autoConnect && !PhotonNetwork.IsConnected)
+        {
+            ConnectToPhoton();
+        }
+    }
+
+    #region 连接管理
+    public void ConnectToPhoton()
+    {
+        if (PhotonNetwork.IsConnected) return;
+
+        isConnecting = true;
         PhotonNetwork.GameVersion = gameVersion;
-        
-        // 设置房间选项
-        roomOptions = new RoomOptions
+        PhotonNetwork.ConnectUsingSettings();
+
+        Debug.Log("正在连接到Photon服务器...");
+    }
+
+    public void DisconnectFromPhoton()
+    {
+        PhotonNetwork.Disconnect();
+    }
+    #endregion
+
+    #region 房间管理
+    public void CreateRoom(string roomName = null)
+    {
+        if (!PhotonNetwork.IsConnectedAndReady) return;
+
+        if (string.IsNullOrEmpty(roomName))
+            roomName = defaultRoomName + "_" + UnityEngine.Random.Range(1000, 9999);
+
+        RoomOptions roomOptions = new RoomOptions
         {
             MaxPlayers = maxPlayersPerRoom,
             IsVisible = true,
             IsOpen = true
         };
-        
-        Debug.Log("Photon Network Manager initialized");
+
+        PhotonNetwork.CreateRoom(roomName, roomOptions);
+        Debug.Log($"正在创建房间: {roomName}");
     }
-    
-    #region 连接管理
-    
-    public void ConnectToServer()
+
+    public void JoinRoom(string roomName)
     {
-        if (!PhotonNetwork.IsConnected)
-        {
-            PhotonNetwork.ConnectUsingSettings();
-            Debug.Log("Connecting to Photon server...");
-        }
+        if (!PhotonNetwork.IsConnectedAndReady) return;
+
+        PhotonNetwork.JoinRoom(roomName);
+        Debug.Log($"正在加入房间: {roomName}");
     }
-    
-    public void DisconnectFromServer()
-    {
-        if (PhotonNetwork.IsConnected)
-        {
-            PhotonNetwork.Disconnect();
-        }
-    }
-    
-    public void CreateRoom(string roomName = null)
-    {
-        if (PhotonNetwork.IsConnected)
-        {
-            string roomToCreate = roomName ?? this.roomName;
-            PhotonNetwork.CreateRoom(roomToCreate, roomOptions);
-            Debug.Log($"Creating room: {roomToCreate}");
-        }
-    }
-    
-    public void JoinRoom(string roomName = null)
-    {
-        if (PhotonNetwork.IsConnected)
-        {
-            string roomToJoin = roomName ?? this.roomName;
-            PhotonNetwork.JoinRoom(roomToJoin);
-            Debug.Log($"Joining room: {roomToJoin}");
-        }
-    }
-    
+
     public void JoinRandomRoom()
     {
-        if (PhotonNetwork.IsConnected)
-        {
-            PhotonNetwork.JoinRandomRoom();
-            Debug.Log("Joining random room...");
-        }
+        if (!PhotonNetwork.IsConnectedAndReady) return;
+
+        PhotonNetwork.JoinRandomRoom();
+        Debug.Log("正在加入随机房间...");
     }
-    
+
     public void LeaveRoom()
     {
         if (PhotonNetwork.InRoom)
@@ -130,305 +115,257 @@ public class PhotonNetworkManager : MonoBehaviourPunCallbacks, IOnEventCallback
             PhotonNetwork.LeaveRoom();
         }
     }
-    
     #endregion
-    
-    #region Photon回调
-    
-    public override void OnConnectedToMaster()
+
+    #region 玩家管理
+    public void SpawnPlayer()
     {
-        isConnected = true;
-        Debug.Log("Connected to Photon Master Server");
-        OnConnectedToServer?.Invoke();
-    }
-    
-    public override void OnDisconnected(DisconnectCause cause)
-    {
-        isConnected = false;
-        Debug.Log($"Disconnected from Photon: {cause}");
-    }
-    
-    public override void OnJoinedRoom()
-    {
-        isHost = PhotonNetwork.IsMasterClient;
-        Debug.Log($"Joined room: {PhotonNetwork.CurrentRoom.Name}");
-        
-        OnRoomJoined?.Invoke();
-        
-        // 如果是主机，生成地牢
-        if (isHost)
+        if (!PhotonNetwork.InRoom || playerPrefab == null) return;
+
+        Vector3 spawnPosition = GetRandomSpawnPosition();
+        GameObject player = PhotonNetwork.Instantiate(playerPrefab.name, spawnPosition, Quaternion.identity);
+
+        // 设置玩家信息
+        PlayerController playerController = player.GetComponent<PlayerController>();
+        if (playerController != null)
         {
-            GenerateDungeonOnServer();
+            playerController.playerID = PhotonNetwork.LocalPlayer.ActorNumber;
         }
+
+        OnPlayerSpawned?.Invoke(spawnPosition);
+        Debug.Log($"玩家生成成功，ID: {PhotonNetwork.LocalPlayer.ActorNumber}");
     }
-    
-    public override void OnPlayerEnteredRoom(Player newPlayer)
+
+    private Vector3 GetRandomSpawnPosition()
     {
-        Debug.Log($"Player joined: {newPlayer.NickName}");
-        OnPlayerJoined?.Invoke();
-    }
-    
-    public override void OnPlayerLeftRoom(Player otherPlayer)
-    {
-        Debug.Log($"Player left: {otherPlayer.NickName}");
-        OnPlayerLeft?.Invoke();
-    }
-    
-    public override void OnMasterClientSwitched(Player newMasterClient)
-    {
-        isHost = PhotonNetwork.IsMasterClient;
-        Debug.Log($"Master client switched to: {newMasterClient.NickName}");
-        
-        // 如果新主机，重新生成地牢
-        if (isHost)
+        // 获取随机生成位置
+        if (GameManager.Instance != null && GameManager.Instance.dungeonGenerator != null)
         {
-            GenerateDungeonOnServer();
+            // 从地牢生成器获取起始房间位置
+            return Vector3.zero; // 临时返回原点
         }
+
+        return new Vector3(UnityEngine.Random.Range(-5f, 5f), UnityEngine.Random.Range(-5f, 5f), 0);
     }
-    
     #endregion
-    
-    #region 自定义事件处理
-    
-    public void OnEvent(EventData photonEvent)
+
+    #region 网络同步
+    [PunRPC]
+    public void SyncGameState(int gameState)
     {
-        EventCodes eventCode = (EventCodes)photonEvent.Code;
-        
-        switch (eventCode)
-        {
-            case EventCodes.PlayerMove:
-                HandlePlayerMove(photonEvent);
-                break;
-            case EventCodes.PlayerShoot:
-                HandlePlayerShoot(photonEvent);
-                break;
-            case EventCodes.GameStateChange:
-                HandleGameStateChange(photonEvent);
-                break;
-            case EventCodes.DungeonGenerated:
-                HandleDungeonGenerated(photonEvent);
-                break;
-            case EventCodes.PlayerSpawn:
-                HandlePlayerSpawn(photonEvent);
-                break;
-            case EventCodes.DoorStateChange:
-                HandleDoorStateChange(photonEvent);
-                break;
-            case EventCodes.HiddenRoomDiscovered:
-                HandleHiddenRoomDiscovered(photonEvent);
-                break;
-        }
-    }
-    
-    private void HandlePlayerMove(EventData photonEvent)
-    {
-        object[] data = (object[])photonEvent.CustomData;
-        int playerID = (int)data[0];
-        Vector2 position = (Vector2)data[1];
-        float rotation = (float)data[2];
-        
-        OnPlayerMoveReceived?.Invoke(position, rotation);
-    }
-    
-    private void HandlePlayerShoot(EventData photonEvent)
-    {
-        object[] data = (object[])photonEvent.CustomData;
-        int playerID = (int)data[0];
-        Vector2 direction = (Vector2)data[1];
-        
-        OnPlayerShootReceived?.Invoke(direction);
-    }
-    
-    private void HandleGameStateChange(EventData photonEvent)
-    {
-        object[] data = (object[])photonEvent.CustomData;
-        int gameState = (int)data[0];
-        
         OnGameStateChanged?.Invoke(gameState);
     }
-    
-    private void HandleDungeonGenerated(EventData photonEvent)
+
+    [PunRPC]
+    public void SyncPlayerAbility(int playerActorNumber, string abilityName, int abilityType, float value)
     {
-        object[] data = (object[])photonEvent.CustomData;
-        int level = (int)data[0];
-        
-        // 客户端生成地牢
-        DungeonGenerator dungeonGenerator = FindObjectOfType<DungeonGenerator>();
-        if (dungeonGenerator != null)
+        // 找到对应的玩家并应用能力
+        PlayerController[] players = FindObjectsOfType<PlayerController>();
+        foreach (var player in players)
         {
-            dungeonGenerator.GenerateDungeon(level);
-        }
-    }
-    
-    private void HandlePlayerSpawn(EventData photonEvent)
-    {
-        object[] data = (object[])photonEvent.CustomData;
-        int playerID = (int)data[0];
-        Vector3 position = (Vector3)data[1];
-        
-        OnPlayerSpawned?.Invoke(position);
-    }
-    
-    private void HandleDoorStateChange(EventData photonEvent)
-    {
-        object[] data = (object[])photonEvent.CustomData;
-        Vector2Int doorPos = (Vector2Int)data[0];
-        int doorState = (int)data[1];
-        
-        // 更新门状态
-        DungeonGenerator dungeonGenerator = FindObjectOfType<DungeonGenerator>();
-        if (dungeonGenerator != null)
-        {
-            // 这里需要实现门状态更新逻辑
-        }
-    }
-    
-    private void HandleHiddenRoomDiscovered(EventData photonEvent)
-    {
-        object[] data = (object[])photonEvent.CustomData;
-        Vector2Int roomPos = (Vector2Int)data[0];
-        
-        // 发现隐藏房间
-        DungeonGenerator dungeonGenerator = FindObjectOfType<DungeonGenerator>();
-        if (dungeonGenerator != null)
-        {
-            // 这里需要实现隐藏房间发现逻辑
-        }
-    }
-    
-    #endregion
-    
-    #region 发送网络事件
-    
-    public void SendPlayerMove(Vector2 position, float rotation)
-    {
-        if (PhotonNetwork.InRoom)
-        {
-            object[] data = { PhotonNetwork.LocalPlayer.ActorNumber, position, rotation };
-            PhotonNetwork.RaiseEvent((byte)EventCodes.PlayerMove, data, RaiseEventOptions.Default, SendOptions.SendReliable);
-        }
-    }
-    
-    public void SendPlayerShoot(Vector2 direction)
-    {
-        if (PhotonNetwork.InRoom)
-        {
-            object[] data = { PhotonNetwork.LocalPlayer.ActorNumber, direction };
-            PhotonNetwork.RaiseEvent((byte)EventCodes.PlayerShoot, data, RaiseEventOptions.Default, SendOptions.SendReliable);
-        }
-    }
-    
-    public void SendGameStateChange(GameManager.GameState state)
-    {
-        if (PhotonNetwork.InRoom && isHost)
-        {
-            object[] data = { (int)state };
-            PhotonNetwork.RaiseEvent((byte)EventCodes.GameStateChange, data, RaiseEventOptions.Default, SendOptions.SendReliable);
-        }
-    }
-    
-    public void SendDungeonGenerated(int level)
-    {
-        if (PhotonNetwork.InRoom && isHost)
-        {
-            object[] data = { level };
-            PhotonNetwork.RaiseEvent((byte)EventCodes.DungeonGenerated, data, RaiseEventOptions.Default, SendOptions.SendReliable);
-        }
-    }
-    
-    public void SendPlayerSpawn(int playerID, Vector3 position)
-    {
-        if (PhotonNetwork.InRoom && isHost)
-        {
-            object[] data = { playerID, position };
-            PhotonNetwork.RaiseEvent((byte)EventCodes.PlayerSpawn, data, RaiseEventOptions.Default, SendOptions.SendReliable);
-        }
-    }
-    
-    public void SendDoorStateChange(Vector2Int doorPos, DungeonGenerator.DoorState state)
-    {
-        if (PhotonNetwork.InRoom && isHost)
-        {
-            object[] data = { doorPos, (int)state };
-            PhotonNetwork.RaiseEvent((byte)EventCodes.DoorStateChange, data, RaiseEventOptions.Default, SendOptions.SendReliable);
-        }
-    }
-    
-    public void SendHiddenRoomDiscovered(Vector2Int roomPos)
-    {
-        if (PhotonNetwork.InRoom && isHost)
-        {
-            object[] data = { roomPos };
-            PhotonNetwork.RaiseEvent((byte)EventCodes.HiddenRoomDiscovered, data, RaiseEventOptions.Default, SendOptions.SendReliable);
-        }
-    }
-    
-    #endregion
-    
-    #region 服务器逻辑
-    
-    private void GenerateDungeonOnServer()
-    {
-        if (isHost)
-        {
-            DungeonGenerator dungeonGenerator = FindObjectOfType<DungeonGenerator>();
-            if (dungeonGenerator != null)
+            if (player.photonView.Owner.ActorNumber == playerActorNumber)
             {
-                int currentLevel = GameManager.Instance?.currentLevel ?? 1;
-                
-                // 服务器生成地牢
-                dungeonGenerator.GenerateDungeon(currentLevel);
-                
-                // 通知所有客户端
-                SendDungeonGenerated(currentLevel);
-                
-                Debug.Log("Dungeon generated on server");
+                PlayerStats stats = player.GetComponent<PlayerStats>();
+                if (stats != null)
+                {
+                    stats.ApplyAbilityStats(abilityName, abilityType, value);
+                }
+                break;
             }
         }
     }
-    
-    public void SpawnPlayerOnServer(int playerID, Vector3 position)
+
+    public void SendGameState(GameManager.GameState state)
     {
-        if (isHost)
+        if (PhotonNetwork.IsMasterClient)
         {
-            // 服务器生成玩家
-            SendPlayerSpawn(playerID, position);
+            photonView.RPC("SyncGameState", RpcTarget.All, (int)state);
         }
     }
-    
+
+    public void SendPlayerAbility(int playerActorNumber, string abilityName, AbilityType abilityType, float value)
+    {
+        if (PhotonNetwork.InRoom)
+        {
+            photonView.RPC("SyncPlayerAbility", RpcTarget.All, playerActorNumber, abilityName, (int)abilityType, value);
+        }
+    }
     #endregion
-    
-    #region 工具方法
-    
-    public bool IsMasterClient()
+
+    #region Photon回调接口实现
+    public void OnConnected()
     {
-        return PhotonNetwork.IsMasterClient;
+        Debug.Log("已连接到Photon服务器");
     }
-    
-    public int GetPlayerCount()
+
+    public void OnConnectedToMaster()
     {
-        return PhotonNetwork.CurrentRoom?.PlayerCount ?? 0;
+        isConnecting = false;
+        Debug.Log("已连接到Photon主服务器");
+        OnConnectedToMasterEvent?.Invoke();
+
+        // 自动加入大厅
+        PhotonNetwork.JoinLobby();
     }
-    
-    public Player[] GetPlayers()
+
+    public void OnDisconnected(DisconnectCause cause)
     {
-        return PhotonNetwork.PlayerList;
+        isConnecting = false;
+        Debug.Log($"与Photon服务器断开连接: {cause}");
+        OnDisconnectedFromMasterEvent?.Invoke();
     }
-    
-    public Player GetLocalPlayer()
+
+    public void OnRegionListReceived(RegionHandler regionHandler)
     {
-        return PhotonNetwork.LocalPlayer;
+        Debug.Log("接收到区域列表");
     }
-    
-    public int GetLocalPlayerID()
+
+    public void OnCustomAuthenticationResponse(Dictionary<string, object> data)
     {
-        return PhotonNetwork.LocalPlayer.ActorNumber;
+        Debug.Log("收到自定义认证响应");
     }
-    
+
+    public void OnCustomAuthenticationFailed(string debugMessage)
+    {
+        Debug.LogError($"自定义认证失败: {debugMessage}");
+    }
+
+    public void OnCreatedRoom()
+    {
+        Debug.Log("房间创建成功");
+    }
+
+    public void OnJoinedRoom()
+    {
+        Debug.Log($"加入房间成功: {PhotonNetwork.CurrentRoom.Name}");
+        Debug.Log($"当前房间玩家数: {PhotonNetwork.CurrentRoom.PlayerCount}/{PhotonNetwork.CurrentRoom.MaxPlayers}");
+        
+        OnJoinedRoomEvent?.Invoke();
+
+        // 生成玩家
+        SpawnPlayer();
+    }
+
+    public void OnLeftRoom()
+    {
+        Debug.Log("离开房间");
+        OnLeftRoomEvent?.Invoke();
+    }
+
+    public void OnCreateRoomFailed(short returnCode, string message)
+    {
+        Debug.LogError($"创建房间失败: {message} (代码: {returnCode})");
+        
+        // 尝试加入随机房间
+        JoinRandomRoom();
+    }
+
+    public void OnJoinRoomFailed(short returnCode, string message)
+    {
+        Debug.LogError($"加入房间失败: {message} (代码: {returnCode})");
+        
+        // 尝试创建新房间
+        CreateRoom();
+    }
+
+    public void OnJoinRandomFailed(short returnCode, string message)
+    {
+        Debug.Log($"加入随机房间失败: {message}，正在创建新房间...");
+        
+        // 创建新房间
+        CreateRoom();
+    }
+
+    public void OnPlayerEnteredRoom(Player newPlayer)
+    {
+        Debug.Log($"玩家 {newPlayer.NickName} 加入了房间");
+        OnPlayerEnteredRoomEvent?.Invoke(newPlayer);
+    }
+
+    public void OnPlayerLeftRoom(Player otherPlayer)
+    {
+        Debug.Log($"玩家 {otherPlayer.NickName} 离开了房间");
+        OnPlayerLeftRoomEvent?.Invoke(otherPlayer);
+    }
+
+    public void OnRoomListUpdate(List<RoomInfo> roomList)
+    {
+        // 房间列表更新时的处理
+    }
+
+    public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> lobbyStatistics)
+    {
+        // 大厅统计更新时的处理
+    }
+
+    public void OnJoinedLobby()
+    {
+        Debug.Log("已加入大厅");
+    }
+
+    public void OnLeftLobby()
+    {
+        Debug.Log("已离开大厅");
+    }
+
+    public void OnFriendListUpdate(List<FriendInfo> friendList)
+    {
+        // 好友列表更新时的处理
+    }
+
+    public void OnMasterClientSwitched(Player newMasterClient)
+    {
+        Debug.Log($"主客户端切换为: {newMasterClient.NickName}");
+    }
+
+    public void OnPlayerPropertiesUpdate(Player targetPlayer, ExitGames.Client.Photon.Hashtable changedProps)
+    {
+        // 玩家属性更新时的处理
+    }
+
+    public void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable propertiesThatChanged)
+    {
+        // 房间属性更新时的处理
+    }
     #endregion
-    
-    private void OnDestroy()
+
+    #region 调试功能
+    [ContextMenu("连接到Photon")]
+    public void DebugConnect()
     {
-        DisconnectFromServer();
+        ConnectToPhoton();
     }
+
+    [ContextMenu("创建房间")]
+    public void DebugCreateRoom()
+    {
+        CreateRoom();
+    }
+
+    [ContextMenu("加入随机房间")]
+    public void DebugJoinRandomRoom()
+    {
+        JoinRandomRoom();
+    }
+
+    [ContextMenu("生成玩家")]
+    public void DebugSpawnPlayer()
+    {
+        SpawnPlayer();
+    }
+
+    [ContextMenu("显示网络状态")]
+    public void DebugShowNetworkStatus()
+    {
+        Debug.Log($"网络状态:");
+        Debug.Log($"  已连接: {PhotonNetwork.IsConnected}");
+        Debug.Log($"  在房间中: {PhotonNetwork.InRoom}");
+        Debug.Log($"  是主客户端: {PhotonNetwork.IsMasterClient}");
+        if (PhotonNetwork.CurrentRoom != null)
+        {
+            Debug.Log($"  房间名: {PhotonNetwork.CurrentRoom.Name}");
+            Debug.Log($"  玩家数: {PhotonNetwork.CurrentRoom.PlayerCount}/{PhotonNetwork.CurrentRoom.MaxPlayers}");
+        }
+    }
+    #endregion
 } 
