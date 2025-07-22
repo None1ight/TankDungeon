@@ -5,36 +5,36 @@ public class InputController : MonoBehaviour
 {
     public static InputController Instance;
 
-    [Header("统一输入映射")]
-    public UnifiedInputMap unifiedInputMap = new UnifiedInputMap();
-
-    [Header("全局控制")]
+    [Header("🎮 输入模式")]
+    public InputMode currentInputMode = InputMode.KeyboardMouse;
+    public KeyCode switchModeKey = KeyCode.F2;
+    
+    [Header("⌨️ 键鼠控制")]
+    public KeyCode moveUp = KeyCode.W;
+    public KeyCode moveDown = KeyCode.S;
+    public KeyCode moveLeft = KeyCode.A;
+    public KeyCode moveRight = KeyCode.D;
+    public KeyCode fireKey = KeyCode.Space;
+    public bool useMouseAiming = true;
+    public bool useMouseFiring = true;
+    
+    [Header("🕹️ 摇杆控制")]
+    public Joystick moveJoystick;
+    public Joystick aimJoystick;
+    public float autoFireThreshold = 0.5f;
+    
+    [Header("🌐 全局控制")]
     public KeyCode pauseKey = KeyCode.Escape;
     public KeyCode showControlsKey = KeyCode.F1;
-    public KeyCode chatKey = KeyCode.T;
-    public KeyCode scoreBoardKey = KeyCode.Tab;
+    
+    [Header("🔧 鼠标设置")]
+    public bool constrainToScreen = true;  // 限制鼠标在屏幕内
+    public float aimSensitivity = 1f;      // 瞄准灵敏度
 
-    [System.Serializable]
-    public class UnifiedInputMap
+    public enum InputMode
     {
-        [Header("玩家设置")]
-        public int playerID = 0;
-        public string playerName = "网络玩家";
-
-        [Header("移动控制")]
-        public KeyCode moveUp = KeyCode.W;
-        public KeyCode moveDown = KeyCode.S;
-        public KeyCode moveLeft = KeyCode.A;
-        public KeyCode moveRight = KeyCode.D;
-
-        [Header("瞄准和射击")]
-        public bool useMouseAiming = true;
-        public bool useMouseFiring = true;
-        public KeyCode fireKey = KeyCode.Space;
-
-        [Header("其他控制")]
-        public KeyCode interact = KeyCode.E;
-        public KeyCode sprint = KeyCode.LeftShift;
+        KeyboardMouse,
+        VirtualJoystick
     }
 
     private void Awake()
@@ -43,124 +43,156 @@ public class InputController : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            Debug.Log("InputController 初始化完成");
         }
         else
         {
             Destroy(gameObject);
         }
     }
+    
+    private void Update()
+    {
+        if (Input.GetKeyDown(switchModeKey))
+        {
+            SwitchInputMode();
+        }
+    }
+
+    public void SwitchInputMode()
+    {
+        currentInputMode = (currentInputMode == InputMode.KeyboardMouse) ? 
+            InputMode.VirtualJoystick : InputMode.KeyboardMouse;
+        
+        Debug.Log($"输入模式切换为: {GetModeDisplayName()}");
+    }
+    
+    public string GetModeDisplayName()
+    {
+        return currentInputMode == InputMode.KeyboardMouse ? "键鼠模式" : "摇杆模式";
+    }
 
     public void SetupPlayerController(PlayerController player)
     {
         if (player == null) return;
 
-        // 设置玩家的按键绑定
-        player.SetKeyBindings(
-            unifiedInputMap.moveUp,
-            unifiedInputMap.moveDown,
-            unifiedInputMap.moveLeft,
-            unifiedInputMap.moveRight,
-            unifiedInputMap.fireKey
-        );
-
-        // 设置瞄准模式
-        player.SetMouseAiming(unifiedInputMap.useMouseAiming);
+        player.SetKeyBindings(moveUp, moveDown, moveLeft, moveRight, fireKey);
+        player.SetMouseAiming(useMouseAiming);
+        
+        Debug.Log($"为玩家 {player.playerID} 设置控制映射");
     }
 
     public Vector2 GetPlayerMoveInput(int playerID)
     {
-        Vector2 moveInput = Vector2.zero;
-
-        if (Input.GetKey(unifiedInputMap.moveUp))
-            moveInput.y += 1f;
-        if (Input.GetKey(unifiedInputMap.moveDown))
-            moveInput.y -= 1f;
-        if (Input.GetKey(unifiedInputMap.moveLeft))
-            moveInput.x -= 1f;
-        if (Input.GetKey(unifiedInputMap.moveRight))
-            moveInput.x += 1f;
-
-        // 标准化输入向量
-        if (moveInput.magnitude > 1f)
+        switch (currentInputMode)
         {
-            moveInput = moveInput.normalized;
+            case InputMode.KeyboardMouse:
+                return GetKeyboardMoveInput();
+            case InputMode.VirtualJoystick:
+                return GetJoystickMoveInput();
+            default:
+                return Vector2.zero;
         }
+    }
 
-        return moveInput;
+    private Vector2 GetKeyboardMoveInput()
+    {
+        Vector2 input = Vector2.zero;
+
+        if (Input.GetKey(moveUp)) input.y += 1f;
+        if (Input.GetKey(moveDown)) input.y -= 1f;
+        if (Input.GetKey(moveLeft)) input.x -= 1f;
+        if (Input.GetKey(moveRight)) input.x += 1f;
+
+        return input.magnitude > 1f ? input.normalized : input;
+    }
+
+    private Vector2 GetJoystickMoveInput()
+    {
+        if (moveJoystick == null) return Vector2.zero;
+        return moveJoystick.Direction;
     }
 
     public Vector2 GetAimDirection(Vector3 turretPosition, Camera camera)
     {
-        if (!unifiedInputMap.useMouseAiming || camera == null)
-            return Vector2.right;
+        switch (currentInputMode)
+        {
+            case InputMode.KeyboardMouse:
+                return GetMouseAimDirection(turretPosition, camera);
+            case InputMode.VirtualJoystick:
+                return GetJoystickAimDirection();
+            default:
+                return Vector2.right;
+        }
+    }
 
-        Vector3 mouseWorldPos = camera.ScreenToWorldPoint(Input.mousePosition);
-        mouseWorldPos.z = 0f;
+    private Vector2 GetMouseAimDirection(Vector3 turretPosition, Camera camera)
+    {
+        if (!useMouseAiming || camera == null) return Vector2.right;
 
-        Vector2 direction = (mouseWorldPos - turretPosition).normalized;
-        return direction;
+        Vector3 mouseScreenPos = Input.mousePosition;
+        
+        // 确保鼠标位置在屏幕范围内
+        if (constrainToScreen)
+        {
+            mouseScreenPos.x = Mathf.Clamp(mouseScreenPos.x, 0, Screen.width);
+            mouseScreenPos.y = Mathf.Clamp(mouseScreenPos.y, 0, Screen.height);
+        }
+        
+        // 设置正确的Z值用于屏幕到世界坐标转换
+        mouseScreenPos.z = camera.WorldToScreenPoint(turretPosition).z;
+        
+        Vector3 mouseWorldPos = camera.ScreenToWorldPoint(mouseScreenPos);
+        Vector3 direction = mouseWorldPos - turretPosition;
+        
+        // 应用灵敏度
+        direction *= aimSensitivity;
+        
+        return direction.normalized;
+    }
+
+    private Vector2 GetJoystickAimDirection()
+    {
+        if (aimJoystick == null) return Vector2.right;
+        
+        Vector2 direction = aimJoystick.Direction;
+        return direction.magnitude > 0.1f ? direction.normalized : Vector2.right;
     }
 
     public bool IsPlayerFirePressed(int playerID)
     {
-        if (unifiedInputMap.useMouseFiring)
+        switch (currentInputMode)
         {
-            return Input.GetMouseButton(0) || Input.GetKey(unifiedInputMap.fireKey);
+            case InputMode.KeyboardMouse:
+                return useMouseFiring ? 
+                    (Input.GetMouseButton(0) || Input.GetKey(fireKey)) : 
+                    Input.GetKey(fireKey);
+            case InputMode.VirtualJoystick:
+                return aimJoystick != null && aimJoystick.Direction.magnitude > autoFireThreshold;
+            default:
+                return false;
         }
-        else
-        {
-            return Input.GetKey(unifiedInputMap.fireKey);
-        }
-    }
-
-    public bool IsInteractPressed()
-    {
-        return Input.GetKeyDown(unifiedInputMap.interact);
-    }
-
-    public bool IsSprintPressed()
-    {
-        return Input.GetKey(unifiedInputMap.sprint);
-    }
-
-    public bool IsPausePressed()
-    {
-        return Input.GetKeyDown(pauseKey);
-    }
-
-    public bool IsShowControlsPressed()
-    {
-        return Input.GetKeyDown(showControlsKey);
-    }
-
-    public bool IsChatPressed()
-    {
-        return Input.GetKeyDown(chatKey);
-    }
-
-    public bool IsScoreBoardPressed()
-    {
-        return Input.GetKey(scoreBoardKey);
     }
 
     public string GetControlsInfoText()
     {
-        return $"网络联机游戏控制说明:\n\n" +
-               $"移动控制:\n" +
-               $"  {unifiedInputMap.moveUp} - 向前移动\n" +
-               $"  {unifiedInputMap.moveDown} - 向后移动\n" +
-               $"  {unifiedInputMap.moveLeft} - 向左移动\n" +
-               $"  {unifiedInputMap.moveRight} - 向右移动\n\n" +
-               $"战斗控制:\n" +
-               $"  鼠标移动 - 瞄准炮塔\n" +
-               $"  鼠标左键 - 射击\n" +
-               $"  {unifiedInputMap.fireKey} - 备用射击\n\n" +
-               $"其他控制:\n" +
-               $"  {unifiedInputMap.interact} - 交互\n" +
-               $"  {unifiedInputMap.sprint} - 冲刺\n" +
-               $"  {pauseKey} - 暂停菜单\n" +
-               $"  {showControlsKey} - 显示控制说明\n" +
-               $"  {chatKey} - 聊天\n" +
-               $"  {scoreBoardKey} - 计分板\n\n";
+        switch (currentInputMode)
+        {
+            case InputMode.KeyboardMouse:
+                return $"键鼠控制:\n" +
+                       $"WASD - 移动坦克身体\n" +
+                       $"鼠标移动 - 控制炮台瞄准\n" +
+                       $"鼠标左键/空格 - 射击\n" +
+                       $"F3 - 调试信息\n" +
+                       $"{switchModeKey} - 切换控制模式";
+            case InputMode.VirtualJoystick:
+                return $"摇杆控制:\n" +
+                       $"左摇杆 - 移动坦克\n" +
+                       $"右摇杆 - 瞄准炮台\n" +
+                       $"推动右摇杆 - 自动射击\n" +
+                       $"{switchModeKey} - 切换控制模式";
+            default:
+                return "未知控制模式";
+        }
     }
 } 

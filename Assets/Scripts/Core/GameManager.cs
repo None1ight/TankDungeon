@@ -131,15 +131,29 @@ public class GameManager : MonoBehaviourPun
         OnGameStateChanged?.Invoke(newState);
     }
 
+    /// <summary>
+    /// 开始新游戏
+    /// </summary>
+    /// <param name="multiplayer">是否是多人游戏</param>
     public void StartNewGame(bool multiplayer = false)
     {
         isMultiplayer = multiplayer;
         
-        if (photonView.IsMine)
+        Debug.Log($"开始新游戏 - 是否多人模式: {multiplayer}, PhotonView存在: {photonView != null}");
+        
+        // 设置游戏状态为加载中
+        if (isMultiplayer && photonView != null && photonView.IsMine)
         {
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Loading);
             photonView.RPC("SetLevel", RpcTarget.All, 1);
             photonView.RPC("SetScore", RpcTarget.All, 0);
+        }
+        else if (!isMultiplayer)
+        {
+            // 单机模式直接设置
+            SetGameStateLocal(GameState.Loading);
+            SetLevelLocal(1);
+            SetScoreLocal(0);
         }
         
         // 生成新地牢
@@ -147,28 +161,132 @@ public class GameManager : MonoBehaviourPun
         {
             dungeonGenerator.GenerateDungeon(currentLevel);
         }
-        
-        if (photonView.IsMine)
+        else
         {
-            photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Playing);
+            Debug.LogError("DungeonGenerator 未找到！请在 GameManager 中设置 dungeonGenerator 引用。");
+        }
+        
+        // 添加玩家生成逻辑
+        StartCoroutine(SpawnPlayersAfterDungeon(multiplayer));
+
+        Debug.Log("=== 游戏开始调试信息 ===");
+        Debug.Log($"游戏状态: {currentGameState}");
+        Debug.Log($"多人模式: {isMultiplayer}");
+        Debug.Log($"激活玩家数: {activePlayers.Count}");
+
+        // 强制设置为Playing状态（调试用）
+        if (!isMultiplayer)
+        {
+            StartCoroutine(ForceSetPlayingState());
         }
     }
 
+    private IEnumerator ForceSetPlayingState()
+    {
+        yield return new WaitForSeconds(1f);
+        SetGameState(GameState.Playing);
+        Debug.Log("强制设置游戏状态为 Playing");
+    }
+
+    // 延迟生成玩家（等待地牢生成完成）
+    private IEnumerator SpawnPlayersAfterDungeon(bool isMultiplayer)
+    {
+        // 等待一帧确保地牢生成完成
+        yield return new WaitForEndOfFrame();
+        
+        if (isMultiplayer)
+        {
+            // 多人模式：通过网络生成玩家
+            if (PhotonNetworkManager.Instance != null)
+            {
+                PhotonNetworkManager.Instance.SpawnPlayer();
+            }
+            else
+            {
+                Debug.LogError("PhotonNetworkManager 未找到！无法在多人模式下生成玩家。");
+            }
+        }
+        else
+        {
+            // 单机模式：直接生成本地玩家
+            SpawnLocalPlayer();
+        }
+        
+        // 设置游戏状态为进行中
+        if (isMultiplayer && photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Playing);
+        }
+        else if (!isMultiplayer)
+        {
+            SetGameStateLocal(GameState.Playing);
+        }
+    }
+
+    // 单机模式玩家生成
+    private void SpawnLocalPlayer()
+    {
+        // 检查是否有玩家预制体
+        if (PhotonNetworkManager.Instance != null && PhotonNetworkManager.Instance.playerPrefab != null)
+        {
+            Vector3 spawnPosition = GetPlayerSpawnPosition();
+            GameObject player = Instantiate(PhotonNetworkManager.Instance.playerPrefab, spawnPosition, Quaternion.identity);
+            
+            // 设置玩家信息
+            PlayerController playerController = player.GetComponent<PlayerController>();
+            if (playerController != null)
+            {
+                playerController.playerID = 1; // 单机模式玩家ID为1
+                
+                // 禁用网络组件（单机模式不需要）
+                NetworkPlayerController networkController = player.GetComponent<NetworkPlayerController>();
+                if (networkController != null)
+                {
+                    networkController.enabled = false;
+                }
+                
+                // 确保启用本地控制
+                playerController.enabled = true;
+            }
+            
+            Debug.Log($"单机模式玩家生成成功，位置: {spawnPosition}");
+        }
+        else
+        {
+            Debug.LogError("玩家预制体未设置！请在 PhotonNetworkManager 中设置 playerPrefab。");
+        }
+    }
+
+    // 获取玩家生成位置
+    private Vector3 GetPlayerSpawnPosition()
+    {
+        // 优先从地牢生成器获取起始位置
+        if (dungeonGenerator != null)
+        {
+            // 尝试获取起始房间的位置
+            return Vector3.zero; // 这里应该根据你的地牢结构来确定起始位置
+        }
+        
+        // 备用生成位置
+        return Vector3.zero;
+    }
+
+    /// <summary>
+    /// 加载下一关
+    /// </summary>
     public void LoadNextLevel()
     {
-        if (photonView.IsMine)
+        if (isMultiplayer && photonView != null && photonView.IsMine)
         {
+            photonView.RPC("AddScore", RpcTarget.All, scorePerLevel);
+            photonView.RPC("SetLevel", RpcTarget.All, currentLevel + 1);
+            
             if (currentLevel < maxLevel)
             {
-                photonView.RPC("AddScore", RpcTarget.All, scorePerLevel);
-                photonView.RPC("SetLevel", RpcTarget.All, currentLevel + 1);
-                
-                // 触发升级选择
                 photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Upgrading);
             }
             else
             {
-                // 游戏胜利
                 photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Victory);
             }
         }
@@ -376,5 +494,32 @@ public class GameManager : MonoBehaviourPun
             PhotonNetworkManager.Instance.OnGameStateChanged -= OnNetworkGameStateChanged;
             PhotonNetworkManager.Instance.OnPlayerSpawned -= OnPlayerSpawned;
         }
+    }
+
+    /// <summary>
+    /// 本地设置游戏状态（单机模式）
+    /// </summary>
+    private void SetGameStateLocal(GameState newState)
+    {
+        currentGameState = newState;
+        OnGameStateChanged?.Invoke(newState);
+    }
+
+    /// <summary>
+    /// 本地设置等级（单机模式）
+    /// </summary>
+    private void SetLevelLocal(int level)
+    {
+        currentLevel = level;
+        OnLevelChanged?.Invoke(level);
+    }
+
+    /// <summary>
+    /// 本地设置分数（单机模式）
+    /// </summary>
+    private void SetScoreLocal(int score)
+    {
+        currentScore = score;
+        OnScoreChanged?.Invoke(score);
     }
 } 

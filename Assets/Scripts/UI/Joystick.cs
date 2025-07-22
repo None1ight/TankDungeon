@@ -50,6 +50,28 @@ public class Joystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoint
     
     public enum AxisOptions { Both, Horizontal, Vertical }
     
+    [Header("摇杆标识")]
+    public JoystickType joystickType = JoystickType.Move;
+    
+    public enum JoystickType
+    {
+        Move,  // 移动摇杆
+        Aim    // 瞄准摇杆
+    }
+    
+    // 获取摇杆是否被激活（超过死区）
+    public bool IsActive
+    {
+        get { return input.magnitude > deadZone; }
+    }
+    
+    // 获取摇杆强度（0-1）
+    public float Magnitude
+    {
+        get { return Mathf.Clamp01(input.magnitude); }
+    }
+    
+    // 为不同类型的摇杆设置不同的标签
     private void Start()
     {
         HandleRange = handleRange;
@@ -65,6 +87,17 @@ public class Joystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoint
         handle.anchorMax = center;
         handle.pivot = center;
         handle.anchoredPosition = Vector2.zero;
+        
+        // 根据摇杆类型设置标签
+        switch (joystickType)
+        {
+            case JoystickType.Move:
+                gameObject.tag = "MoveJoystick";
+                break;
+            case JoystickType.Aim:
+                gameObject.tag = "AimJoystick";
+                break;
+        }
     }
     
     public virtual void OnPointerDown(PointerEventData eventData)

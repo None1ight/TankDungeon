@@ -54,11 +54,11 @@ MonoBehaviour:
   moveSpeed: 5
   rotationSpeed: 180
   turretRotationSpeed: 200
-  bulletPrefab: {fileID: 0}
+  bulletPrefab: {fileID: 3036572740431088269, guid: 4221dc95bd97f47699e7c885823db1db, type: 3}
   firePoint: {fileID: 1351057496176976601}
   fireRate: 0.5
   bulletSpeed: 10
-  playerID: 0
+  playerID: 1
   isAlive: 1
   tankBody: {fileID: 41813130288332204}
   turret: {fileID: 4837605264581709225}
@@ -69,6 +69,14 @@ MonoBehaviour:
   fireKey: 32
   useMouseAiming: 1
   useAutoFire: 0
+  bodyFollowsMovement: 1
+  turretFollowsMouse: 1
+  smoothRotation: 1
+  bodyRotationSpeed: 5
+  turretRotationSpeed2: 8
+  forceEnableControl: 1
+  debugInput: 0
+  debugRotation: 0
   upgrades:
     damageMultiplier: 1
     speedMultiplier: 1
@@ -129,7 +137,7 @@ Rigidbody2D:
   m_Mass: 1
   m_LinearDrag: 0
   m_AngularDrag: 0.05
-  m_GravityScale: 1
+  m_GravityScale: 0
   m_Material: {fileID: 0}
   m_Interpolate: 0
   m_SleepingMode: 1

@@ -20,10 +20,16 @@ public class Bullet : MonoBehaviourPun
     private int ownerID = -1;
     private Vector2 direction;
     private float timeAlive = 0f;
+    
+    // ✅ 网络状态标记
+    private bool isNetworkBullet = false;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        
+        // ✅ 检查是否是网络子弹
+        isNetworkBullet = (photonView != null && PhotonNetwork.IsConnected && PhotonNetwork.InRoom);
         
         // 添加轨迹效果
         if (trailEffect != null)
@@ -34,11 +40,7 @@ public class Bullet : MonoBehaviourPun
 
     private void Start()
     {
-        // 设置子弹运动
-        if (rb != null && direction != Vector2.zero)
-        {
-            rb.velocity = direction * speed;
-        }
+        // Start 里不再设置 velocity，全部交给 Initialize/SetDirection
     }
 
     private void Update()
@@ -54,38 +56,36 @@ public class Bullet : MonoBehaviourPun
     /// <summary>
     /// 初始化子弹
     /// </summary>
-    /// <param name="bulletSpeed">子弹速度</param>
-    /// <param name="bulletDamage">子弹伤害</param>
-    /// <param name="shooterID">射击者ID</param>
     public void Initialize(float bulletSpeed, float bulletDamage, int shooterID)
     {
         speed = bulletSpeed;
         damage = bulletDamage;
         ownerID = shooterID;
-        
-        // 设置方向为当前朝向
-        direction = transform.right; // 假设子弹朝向右边
-        
-        if (rb != null)
-        {
-            rb.velocity = direction * speed;
-        }
-
-        Debug.Log($"子弹初始化 - 速度: {speed}, 伤害: {damage}, 射击者: {ownerID}");
+        // direction 必须由 SetDirection 设置
+        // 不在这里设置 velocity
+        Debug.Log($"子弹初始化 - 速度: {speed}, 伤害: {damage}, 射击者: {ownerID}, 网络: {isNetworkBullet}");
     }
 
     /// <summary>
     /// 设置子弹方向
     /// </summary>
-    /// <param name="newDirection">新方向</param>
     public void SetDirection(Vector2 newDirection)
     {
+        if (newDirection.magnitude < 0.1f)
+        {
+            Debug.LogWarning("子弹方向向量太小！");
+            newDirection = Vector2.right; // 默认向右
+        }
         direction = newDirection.normalized;
-        
-        // 更新子弹朝向
-        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+
+        // 如果你的子弹图片是“朝上”，请用下面这行
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+        // 如果你的子弹图片是“朝右”，请用下面这行（默认）
+        // float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+
         transform.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
-        
+
+        // 设置速度
         if (rb != null)
         {
             rb.velocity = direction * speed;
@@ -94,128 +94,111 @@ public class Bullet : MonoBehaviourPun
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        // 只有网络拥有者处理碰撞
-        if (!photonView.IsMine) return;
-        
-        HandleCollision(other);
+        // ✅ 改进的碰撞检查
+        if (ShouldHandleCollision())
+        {
+            HandleCollision(other);
+        }
     }
 
     private void OnCollisionEnter2D(Collision2D collision)
     {
-        // 只有网络拥有者处理碰撞
-        if (!photonView.IsMine) return;
-        
-        HandleCollision(collision.collider);
+        // ✅ 改进的碰撞检查
+        if (ShouldHandleCollision())
+        {
+            HandleCollision(collision.collider);
+        }
+    }
+    
+    // ✅ 新增：碰撞处理检查
+    private bool ShouldHandleCollision()
+    {
+        if (isNetworkBullet)
+        {
+            // 网络模式：只有拥有者处理碰撞
+            return photonView != null && photonView.IsMine;
+        }
+        else
+        {
+            // 单机模式：直接处理
+            return true;
+        }
     }
 
     private void HandleCollision(Collider2D other)
     {
-        // 检查是否在碰撞层
-        if (hitLayers != -1 && (hitLayers.value & (1 << other.gameObject.layer)) == 0) return;
-
-        // 不能击中自己
-        PlayerController player = other.GetComponent<PlayerController>();
-        if (player != null && player.playerID == ownerID) return;
-
-        // 处理不同类型的碰撞
-        if (other.CompareTag("Player"))
+        // 检查是否在命中层级中
+        if (!IsInLayerMask(other.gameObject, hitLayers))
         {
-            HitPlayer(other);
+            // 允许后续反弹逻辑
+            // 如果你想让子弹遇到非hitLayers物体反弹，可以在这里加反弹处理
+            return;
         }
-        else if (other.CompareTag("Enemy"))
-        {
-            HitEnemy(other);
-        }
-        else if (other.CompareTag("Wall") || other.CompareTag("Obstacle"))
-        {
-            HitWall(other);
-        }
-        else
-        {
-            // 默认碰撞处理
-            HitDefault(other);
-        }
-    }
-
-    private void HitPlayer(Collider2D playerCollider)
-    {
-        PlayerStats playerStats = playerCollider.GetComponent<PlayerStats>();
-        if (playerStats != null)
-        {
-            // 通过RPC对玩家造成伤害
-            playerStats.photonView.RPC("TakeDamage", RpcTarget.All, damage, ownerID);
-            Debug.Log($"子弹击中玩家 {playerStats.GetComponent<PlayerController>().playerID}，造成 {damage} 伤害");
-        }
-
-        CreateHitEffect(playerCollider.transform.position);
         
-        if (destroyOnHit)
+        // 避免击中自己
+        PlayerController player = other.GetComponent<PlayerController>();
+        if (player != null && player.playerID == ownerID)
         {
-            DestroyBullet();
+            return;
         }
-    }
-
-    private void HitEnemy(Collider2D enemyCollider)
-    {
-        // 处理敌人受伤逻辑
-        var enemy = enemyCollider.GetComponent<Enemy>();
+        
+        // 处理伤害
+        if (player != null)
+        {
+            player.TakeDamage(damage);
+            Debug.Log($"子弹击中玩家 {player.playerID}，造成 {damage} 伤害");
+        }
+        
+        // 处理敌人
+        Enemy enemy = other.GetComponent<Enemy>();
         if (enemy != null)
         {
             enemy.TakeDamage(damage, ownerID);
             Debug.Log($"子弹击中敌人，造成 {damage} 伤害");
         }
 
-        CreateHitEffect(enemyCollider.transform.position);
-        
-        if (destroyOnHit)
+        // 处理墙体
+        if (other.gameObject.CompareTag("Wall") || other.gameObject.layer == LayerMask.NameToLayer("Wall"))
         {
-            DestroyBullet();
+            // 这里可以加反弹逻辑
+            // 目前直接销毁
+            if (destroyOnHit)
+            {
+                DestroyBullet();
+                return;
+            }
         }
-    }
-
-    private void HitWall(Collider2D wallCollider)
-    {
-        CreateHitEffect(wallCollider.ClosestPoint(transform.position));
         
-        // 播放撞墙音效
-        AudioManager.Instance?.PlaySound("BulletHitWall");
-        
-        if (destroyOnHit)
-        {
-            DestroyBullet();
-        }
-    }
-
-    private void HitDefault(Collider2D collider)
-    {
-        CreateHitEffect(collider.ClosestPoint(transform.position));
-        
-        if (destroyOnHit)
-        {
-            DestroyBullet();
-        }
-    }
-
-    private void CreateHitEffect(Vector3 position)
-    {
+        // 创建击中效果
         if (hitEffect != null)
         {
-            GameObject effect = Instantiate(hitEffect, position, Quaternion.identity);
-            
-            // 自动销毁效果
-            Destroy(effect, 2f);
+            Vector3 hitPoint = other.ClosestPoint(transform.position);
+            Instantiate(hitEffect, hitPoint, Quaternion.identity);
         }
         
         // 播放击中音效
         AudioManager.Instance?.PlaySound("BulletHit");
+        
+        if (destroyOnHit)
+        {
+            DestroyBullet();
+        }
     }
-
+    
+    private bool IsInLayerMask(GameObject obj, LayerMask layerMask)
+    {
+        return ((layerMask.value & (1 << obj.layer)) > 0);
+    }
+    
     private void DestroyBullet()
     {
-        // 只有网络拥有者能销毁子弹
-        if (photonView.IsMine)
+        if (isNetworkBullet && photonView != null && photonView.IsMine)
         {
             PhotonNetwork.Destroy(gameObject);
+        }
+        else
+        {
+            Destroy(gameObject);
         }
     }
 

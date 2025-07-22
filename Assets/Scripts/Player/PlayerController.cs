@@ -8,7 +8,7 @@ public class PlayerController : MonoBehaviourPun
     [Header("坦克设置")]
     public float moveSpeed = 5f;
     public float rotationSpeed = 180f;
-    public float turretRotationSpeed = 200f;
+    public float turretRotationSpeed = 360f;
     
     [Header("射击设置")]
     public GameObject bulletPrefab;
@@ -17,7 +17,6 @@ public class PlayerController : MonoBehaviourPun
     public float bulletSpeed = 10f;
     
     [Header("玩家状态")]
-    [Tooltip("网络自动设置")]
     public int playerID = 0;
     public bool HasReachedEnd { get; private set; } = false;
     public bool isAlive = true;
@@ -35,6 +34,18 @@ public class PlayerController : MonoBehaviourPun
     public bool useMouseAiming = true;
     public bool useAutoFire = false;
     
+    [Header("🔧 旋转设置")]
+    public bool bodyFollowsMovement = true;  // 坦克身体是否跟随移动方向
+    public bool turretFollowsMouse = true;   // 炮台是否跟随鼠标
+    public bool smoothRotation = true;       // 是否平滑旋转
+    public float bodyRotationSpeed = 5f;     // 身体旋转速度倍数
+    public float turretRotationSpeed2 = 8f; // 炮台旋转速度倍数
+    
+    [Header("🔧 调试设置")]
+    public bool forceEnableControl = true;
+    public bool debugInput = false;
+    public bool debugRotation = false;      // 调试旋转
+    
     // 私有变量
     private Rigidbody2D rb;
     private float nextFireTime;
@@ -43,7 +54,11 @@ public class PlayerController : MonoBehaviourPun
     private Camera playerCamera;
     private PlayerStats playerStats;
     
-    // 坦克升级系统 (已弃用，使用PlayerStats替代)
+    // 旋转相关
+    private Vector2 lastMoveDirection;
+    private float targetBodyAngle;
+    private float targetTurretAngle;
+    
     [System.Serializable]
     public class TankUpgrades
     {
@@ -67,140 +82,210 @@ public class PlayerController : MonoBehaviourPun
             playerCamera = FindObjectOfType<Camera>();
         }
         
-        // 如果是本地玩家，注册到游戏管理器
-        if (photonView.IsMine)
+        // 玩家注册
+        if (GameManager.Instance != null)
         {
-            playerID = PhotonNetwork.LocalPlayer.ActorNumber;
-            
-            if (GameManager.Instance != null)
+            if (photonView != null && PhotonNetwork.IsConnected)
             {
+                if (photonView.IsMine)
+                {
+                    playerID = PhotonNetwork.LocalPlayer.ActorNumber;
+                    GameManager.Instance.RegisterPlayer(this);
+                }
+            }
+            else
+            {
+                playerID = 1;
                 GameManager.Instance.RegisterPlayer(this);
             }
         }
+        
+        Debug.Log($"PlayerController Awake - PlayerID: {playerID}");
     }
     
     private void Start()
     {
-        // 初始化坦克组件
         InitializeTankComponents();
-        
-        // 设置输入控制器
         SetupInputController();
         
-        // 如果不是本地玩家，禁用输入
-        if (!photonView.IsMine)
+        // 初始化旋转角度
+        if (tankBody != null)
         {
-            // 非本地玩家不需要处理输入
-            enabled = false;
+            targetBodyAngle = tankBody.eulerAngles.z;
         }
+        if (turret != null)
+        {
+            targetTurretAngle = turret.eulerAngles.z;
+        }
+        
+        Debug.Log($"PlayerController Start - 坦克身体: {tankBody != null}, 炮台: {turret != null}");
     }
     
     private void InitializeTankComponents()
     {
-        // 如果没有指定坦克身体，使用自身
-        if (tankBody == null)
+        // 坦克身体：如果没有指定，使用自身
+        if (tankBody == null) 
         {
             tankBody = transform;
+            Debug.Log("使用 transform 作为坦克身体");
         }
         
-        // 如果没有指定炮塔，尝试查找
+        // 炮台：查找子对象或使用身体
         if (turret == null)
         {
+            // 尝试找到名为 "Turret" 的子对象
             Transform turretChild = transform.Find("Turret");
             if (turretChild != null)
             {
                 turret = turretChild;
+                Debug.Log("找到 Turret 子对象");
             }
             else
             {
-                // 如果没有找到炮塔，创建一个简单的炮塔引用
-                turret = tankBody;
+                // 尝试找到其他可能的炮台名称
+                string[] possibleNames = { "Cannon", "Gun", "Barrel", "TurretBody", "炮台", "炮管" };
+                foreach (string name in possibleNames)
+                {
+                    turretChild = transform.Find(name);
+                    if (turretChild != null)
+                    {
+                        turret = turretChild;
+                        Debug.Log($"找到炮台对象: {name}");
+                        break;
+                    }
+                }
+                
+                // 如果还是没找到，创建一个虚拟炮台
+                if (turret == null)
+                {
+                    GameObject turretObj = new GameObject("Turret");
+                    turretObj.transform.SetParent(transform);
+                    turretObj.transform.localPosition = Vector3.zero;
+                    turret = turretObj.transform;
+                    Debug.Log("创建了虚拟炮台对象");
+                }
             }
         }
         
-        // 如果没有指定开火点，尝试查找或创建
+        // 射击点：在炮台上查找或创建
         if (firePoint == null)
         {
             Transform firePointChild = turret.Find("FirePoint");
+            if (firePointChild == null)
+            {
+                firePointChild = turret.Find("射击点");
+            }
+            
             if (firePointChild != null)
             {
                 firePoint = firePointChild;
+                Debug.Log("找到射击点");
             }
             else
             {
-                // 创建开火点
                 GameObject firePointObj = new GameObject("FirePoint");
                 firePointObj.transform.SetParent(turret);
-                firePointObj.transform.localPosition = Vector3.right; // 向右偏移
+                firePointObj.transform.localPosition = Vector3.right * 0.5f; // 向右偏移
                 firePoint = firePointObj.transform;
+                Debug.Log("创建了射击点");
             }
         }
     }
     
     private void SetupInputController()
     {
-        // 如果有InputController实例，让它设置我们的输入映射
         if (InputController.Instance != null)
         {
             InputController.Instance.SetupPlayerController(this);
         }
         else
         {
-            Debug.LogWarning($"玩家 {playerID}: InputController 未找到，使用默认控制方案");
+            Debug.LogWarning("InputController 未找到，使用默认控制");
         }
     }
     
     private void Update()
     {
-        // 只有本地玩家处理输入
-        if (!photonView.IsMine) return;
+        bool canControl = ShouldProcessInput();
         
-        if (!isAlive || GameManager.Instance.currentGameState != GameManager.GameState.Playing)
-            return;
-            
+        if (debugInput)
+        {
+            Debug.Log($"Player {playerID} - CanControl: {canControl}, Alive: {isAlive}");
+        }
+        
+        if (!canControl) return;
+        
         HandleKeyboardInput();
         HandleMouseInput();
         HandleShooting();
+        
+        // 在Update中处理旋转（更流畅）
+        if (smoothRotation)
+        {
+            HandleSmoothRotation();
+        }
+        
+        // 调试按键
+        if (Input.GetKeyDown(KeyCode.F3))
+        {
+            DebugCurrentState();
+        }
     }
     
     private void FixedUpdate()
     {
-        // 只有本地玩家处理物理
-        if (!photonView.IsMine) return;
+        if (!ShouldProcessInput()) return;
         
-        if (!isAlive || GameManager.Instance.currentGameState != GameManager.GameState.Playing)
-            return;
-            
         HandleMovement();
-        HandleTurretRotation();
+        
+        // 在FixedUpdate中处理即时旋转
+        if (!smoothRotation)
+        {
+            HandleImmediateRotation();
+        }
+    }
+    
+    private bool ShouldProcessInput()
+    {
+        if (forceEnableControl) return isAlive;
+        
+        bool hasNetworkControl = true;
+        if (photonView != null && PhotonNetwork.IsConnected)
+        {
+            hasNetworkControl = photonView.IsMine;
+        }
+        
+        bool gameStatePlaying = true;
+        if (GameManager.Instance != null)
+        {
+            gameStatePlaying = GameManager.Instance.currentGameState == GameManager.GameState.Playing;
+        }
+        
+        return hasNetworkControl && isAlive && gameStatePlaying;
     }
     
     private void HandleKeyboardInput()
     {
-        // 如果有InputController，使用它的输入映射
+        moveInput = Vector2.zero;
+        
         if (InputController.Instance != null)
         {
             moveInput = InputController.Instance.GetPlayerMoveInput(playerID);
         }
         else
         {
-            // 备用的直接键盘输入
-            moveInput = Vector2.zero;
+            if (Input.GetKey(moveUpKey)) moveInput.y += 1f;
+            if (Input.GetKey(moveDownKey)) moveInput.y -= 1f;
+            if (Input.GetKey(moveLeftKey)) moveInput.x -= 1f;
+            if (Input.GetKey(moveRightKey)) moveInput.x += 1f;
             
-            if (Input.GetKey(moveUpKey))
-                moveInput.y += 1f;
-            if (Input.GetKey(moveDownKey))
-                moveInput.y -= 1f;
-            if (Input.GetKey(moveLeftKey))
-                moveInput.x -= 1f;
-            if (Input.GetKey(moveRightKey))
-                moveInput.x += 1f;
-            
-            // 标准化输入向量，防止斜向移动过快
             if (moveInput.magnitude > 1f)
-            {
                 moveInput = moveInput.normalized;
-            }
+        }
+        
+        if (debugInput && moveInput.magnitude > 0.1f)
+        {
+            Debug.Log($"Move Input: {moveInput}");
         }
     }
     
@@ -208,20 +293,26 @@ public class PlayerController : MonoBehaviourPun
     {
         if (useMouseAiming && playerCamera != null)
         {
-            // 如果有InputController，使用它的瞄准计算
             if (InputController.Instance != null)
             {
                 aimDirection = InputController.Instance.GetAimDirection(turret.position, playerCamera);
             }
             else
             {
-                // 备用的直接鼠标输入
-                Vector3 mouseWorldPos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
-                mouseWorldPos.z = 0f;
+                // 改进的鼠标瞄准计算
+                Vector3 mouseScreenPos = Input.mousePosition;
+                Vector3 mouseWorldPos = playerCamera.ScreenToWorldPoint(mouseScreenPos);
+                mouseWorldPos.z = 0f; // 确保Z轴为0
                 
-                // 计算从炮塔到鼠标的方向
-                Vector2 direction = (mouseWorldPos - turret.position).normalized;
-                aimDirection = direction;
+                Vector3 turretWorldPos = turret.position;
+                turretWorldPos.z = 0f; // 确保Z轴为0
+                
+                aimDirection = (mouseWorldPos - turretWorldPos).normalized;
+                
+                if (debugRotation)
+                {
+                    Debug.Log($"鼠标屏幕位置: {mouseScreenPos}, 世界位置: {mouseWorldPos}, 炮台位置: {turretWorldPos}, 瞄准方向: {aimDirection}");
+                }
             }
         }
     }
@@ -230,49 +321,75 @@ public class PlayerController : MonoBehaviourPun
     {
         if (moveInput.magnitude > 0.1f)
         {
-            // 计算移动方向
             Vector2 moveDirection = moveInput.normalized;
-            
-            // 获取实际移动速度（考虑属性加成）
-            float actualSpeed = playerStats != null ? playerStats.Speed : moveSpeed * upgrades.speedMultiplier;
+            float actualSpeed = moveSpeed * upgrades.speedMultiplier;
             
             // 应用移动
-            Vector2 velocity = moveDirection * actualSpeed;
-            rb.velocity = velocity;
+            rb.velocity = moveDirection * actualSpeed;
             
-            // 坦克身体朝向移动方向
-            float angle = Mathf.Atan2(moveDirection.y, moveDirection.x) * Mathf.Rad2Deg;
-            float currentAngle = tankBody.rotation.eulerAngles.z;
-            float targetAngle = angle;
+            // 记录移动方向用于身体旋转
+            lastMoveDirection = moveDirection;
             
-            // 获取实际旋转速度
-            float actualRotationSpeed = playerStats != null ? playerStats.RotationSpeed : rotationSpeed;
-            
-            // 使用插值平滑旋转
-            float newAngle = Mathf.LerpAngle(currentAngle, targetAngle, actualRotationSpeed * Time.fixedDeltaTime / 180f);
-            tankBody.rotation = Quaternion.Euler(0, 0, newAngle);
+            if (debugInput)
+            {
+                Debug.Log($"移动方向: {moveDirection}, 速度: {actualSpeed}");
+            }
         }
         else
         {
-            // 停止移动
             rb.velocity = Vector2.zero;
         }
     }
     
-    private void HandleTurretRotation()
+    private void HandleSmoothRotation()
     {
-        if (useMouseAiming && aimDirection.magnitude > 0.1f)
+        // 平滑旋转身体
+        if (bodyFollowsMovement && lastMoveDirection.magnitude > 0.1f)
         {
-            // 计算炮塔朝向
+            float targetAngle = Mathf.Atan2(lastMoveDirection.y, lastMoveDirection.x) * Mathf.Rad2Deg;
+            targetBodyAngle = targetAngle;
+            
+            float currentAngle = tankBody.eulerAngles.z;
+            float newAngle = Mathf.LerpAngle(currentAngle, targetBodyAngle, bodyRotationSpeed * Time.deltaTime);
+            tankBody.rotation = Quaternion.Euler(0, 0, newAngle);
+            
+            if (debugRotation)
+            {
+                Debug.Log($"身体旋转 - 目标角度: {targetAngle:F1}°, 当前角度: {currentAngle:F1}°, 新角度: {newAngle:F1}°");
+            }
+        }
+        
+        // 平滑旋转炮台
+        if (turretFollowsMouse && aimDirection.magnitude > 0.1f)
+        {
+            float targetAngle = Mathf.Atan2(aimDirection.y, aimDirection.x) * Mathf.Rad2Deg;
+            targetTurretAngle = targetAngle;
+            
+            float currentAngle = turret.eulerAngles.z;
+            float newAngle = Mathf.LerpAngle(currentAngle, targetTurretAngle, turretRotationSpeed2 * Time.deltaTime);
+            turret.rotation = Quaternion.Euler(0, 0, newAngle);
+            
+            if (debugRotation)
+            {
+                Debug.Log($"炮台旋转 - 目标角度: {targetAngle:F1}°, 当前角度: {currentAngle:F1}°, 新角度: {newAngle:F1}°");
+            }
+        }
+    }
+    
+    private void HandleImmediateRotation()
+    {
+        // 即时旋转身体
+        if (bodyFollowsMovement && lastMoveDirection.magnitude > 0.1f)
+        {
+            float angle = Mathf.Atan2(lastMoveDirection.y, lastMoveDirection.x) * Mathf.Rad2Deg;
+            tankBody.rotation = Quaternion.Euler(0, 0, angle);
+        }
+        
+        // 即时旋转炮台
+        if (turretFollowsMouse && aimDirection.magnitude > 0.1f)
+        {
             float angle = Mathf.Atan2(aimDirection.y, aimDirection.x) * Mathf.Rad2Deg;
-            Quaternion targetRotation = Quaternion.Euler(0, 0, angle);
-            
-            // 获取实际炮塔旋转速度
-            float actualTurretSpeed = playerStats != null ? playerStats.RotationSpeed : turretRotationSpeed;
-            
-            // 平滑旋转炮塔
-            turret.rotation = Quaternion.RotateTowards(turret.rotation, targetRotation, 
-                actualTurretSpeed * Time.fixedDeltaTime);
+            turret.rotation = Quaternion.Euler(0, 0, angle);
         }
     }
     
@@ -280,59 +397,117 @@ public class PlayerController : MonoBehaviourPun
     {
         bool shouldFire = false;
         
-        if (useAutoFire && aimDirection.magnitude > 0.1f)
+        try
         {
-            // 自动射击模式：瞄准时自动射击
-            shouldFire = true;
-        }
-        else
-        {
-            // 手动射击模式：优先使用鼠标左键
             if (InputController.Instance != null)
             {
                 shouldFire = InputController.Instance.IsPlayerFirePressed(playerID);
             }
             else
             {
-                // 备用的直接输入检查：鼠标左键优先
                 shouldFire = Input.GetMouseButton(0) || Input.GetKey(fireKey);
             }
+            
+            float actualFireRate = fireRate;
+            if (upgrades != null)
+            {
+                actualFireRate = fireRate / upgrades.fireRateMultiplier;
+            }
+            
+            if (shouldFire && Time.time >= nextFireTime)
+            {
+                // ✅ 添加射击前检查
+                if (CanFire())
+                {
+                    Fire();
+                    nextFireTime = Time.time + actualFireRate;
+                }
+            }
         }
-        
-        // 获取实际射速
-        float actualFireRate = playerStats != null ? playerStats.FireRate : fireRate / upgrades.fireRateMultiplier;
-        
-        if (shouldFire && Time.time >= nextFireTime)
+        catch (System.Exception e)
         {
-            Fire();
-            nextFireTime = Time.time + actualFireRate;
+            Debug.LogError($"射击处理错误: {e.Message}");
         }
     }
     
-    [PunRPC]
+    private bool CanFire()
+    {
+        // 基本检查
+        return bulletPrefab != null && firePoint != null && (aimDirection.magnitude > 0.1f);
+    }
+
     public void Fire()
     {
-        if (bulletPrefab == null || firePoint == null)
-            return;
-            
-        // 创建子弹
-        GameObject bullet = PhotonNetwork.Instantiate(bulletPrefab.name, firePoint.position, firePoint.rotation);
-        Bullet bulletScript = bullet.GetComponent<Bullet>();
-        
-        if (bulletScript != null)
+        if (bulletPrefab == null || firePoint == null) 
         {
-            // 获取实际子弹速度和伤害
-            float actualBulletSpeed = playerStats != null ? playerStats.BulletSpeed : bulletSpeed;
-            float actualDamage = playerStats != null ? playerStats.Damage : upgrades.damageMultiplier * 25f;
-            
-            bulletScript.Initialize(actualBulletSpeed, actualDamage, playerID);
-            bulletScript.SetDirection(aimDirection);
+            Debug.LogWarning("子弹预制体或射击点为空！");
+            return;
         }
         
-        // 播放射击音效
-        AudioManager.Instance?.PlaySound("Shoot");
+        // ✅ 简化版：总是使用本地实例化
+        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
+        
+        if (bullet != null)
+        {
+            Bullet bulletScript = bullet.GetComponent<Bullet>();
+            if (bulletScript != null)
+            {
+                float actualBulletSpeed = bulletSpeed;
+                float actualDamage = 25f * upgrades.damageMultiplier;
+                
+                bulletScript.Initialize(actualBulletSpeed, actualDamage, playerID);
+                bulletScript.SetDirection(aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right);
+            }
+            
+            AudioManager.Instance?.PlaySound("Shoot");
+            Debug.Log($"子弹发射成功！方向: {aimDirection}");
+        }
     }
     
+    private void DebugCurrentState()
+    {
+        Debug.Log($"=== 玩家 {playerID} 状态调试 ===");
+        Debug.Log($"位置: {transform.position}");
+        Debug.Log($"移动输入: {moveInput}");
+        Debug.Log($"瞄准方向: {aimDirection}");
+        Debug.Log($"身体角度: {tankBody.eulerAngles.z:F1}°");
+        Debug.Log($"炮台角度: {turret.eulerAngles.z:F1}°");
+        Debug.Log($"摄像机: {playerCamera != null}");
+        
+        if (playerCamera != null)
+        {
+            Vector3 mousePos = Input.mousePosition;
+            Vector3 mouseWorld = playerCamera.ScreenToWorldPoint(mousePos);
+            Debug.Log($"鼠标屏幕位置: {mousePos}, 世界位置: {mouseWorld}");
+        }
+    }
+    
+    // 调试方法
+    [ContextMenu("强制启用控制")]
+    public void ForceEnableControl()
+    {
+        forceEnableControl = true;
+        isAlive = true;
+        enabled = true;
+        Debug.Log("控制已强制启用！");
+    }
+    
+    [ContextMenu("调试旋转状态")]
+    public void DebugRotationState()
+    {
+        Debug.Log($"=== 旋转调试信息 ===");
+        Debug.Log($"身体跟随移动: {bodyFollowsMovement}");
+        Debug.Log($"炮台跟随鼠标: {turretFollowsMouse}");
+        Debug.Log($"平滑旋转: {smoothRotation}");
+        Debug.Log($"身体旋转速度: {bodyRotationSpeed}");
+        Debug.Log($"炮台旋转速度: {turretRotationSpeed2}");
+        Debug.Log($"坦克身体引用: {tankBody}");
+        Debug.Log($"炮台引用: {turret}");
+        Debug.Log($"最后移动方向: {lastMoveDirection}");
+        Debug.Log($"瞄准方向: {aimDirection}");
+    }
+    
+    // 其他必要方法
     public void TakeDamage(float damage)
     {
         if (playerStats != null)
@@ -341,7 +516,6 @@ public class PlayerController : MonoBehaviourPun
         }
         else
         {
-            // 备用伤害处理
             Debug.Log($"Player {playerID} took {damage} damage");
         }
     }
@@ -350,8 +524,6 @@ public class PlayerController : MonoBehaviourPun
     {
         isAlive = false;
         gameObject.SetActive(false);
-        
-        // 通知游戏管理器
         GameManager.Instance?.CheckGameOver();
     }
     
@@ -359,70 +531,15 @@ public class PlayerController : MonoBehaviourPun
     {
         HasReachedEnd = true;
         Debug.Log($"Player {playerID} reached the end!");
-        
-        // 通知游戏管理器检查胜利条件
         GameManager.Instance?.CheckVictory();
     }
     
-    // 新的能力应用方法（支持网络同步）
-    [PunRPC]
-    public void ApplyAbility(string abilityName, int abilityType, float value)
-    {
-        if (playerStats != null)
-        {
-            playerStats.ApplyAbilityStats(abilityName, abilityType, value);
-        }
-        else
-        {
-            // 备用的旧系统
-            ApplyAbilityLegacy((AbilityType)abilityType, value);
-        }
-        
-        Debug.Log($"玩家 {playerID} 应用能力: {abilityName}");
-    }
+    // 网络和UI相关方法
+    public Vector2 GetMoveInput() => moveInput;
+    public Vector2 GetAimDirection() => aimDirection;
+    public bool IsMoving() => moveInput.magnitude > 0.1f;
+    public bool IsAiming() => aimDirection.magnitude > 0.1f;
     
-    // 旧的升级方法，兼容性保留
-    private void ApplyAbilityLegacy(AbilityType type, float value)
-    {
-        switch (type)
-        {
-            case AbilityType.Damage:
-                upgrades.damageMultiplier += value;
-                break;
-            case AbilityType.MoveSpeed:
-                upgrades.speedMultiplier += value;
-                break;
-            case AbilityType.FireRate:
-                upgrades.fireRateMultiplier += value;
-                break;
-            case AbilityType.Health:
-                upgrades.healthMultiplier += value;
-                break;
-        }
-    }
-    
-    // 网络支持方法
-    public Vector2 GetMoveInput()
-    {
-        return moveInput;
-    }
-    
-    public Vector2 GetAimDirection()
-    {
-        return aimDirection;
-    }
-    
-    public bool IsMoving()
-    {
-        return moveInput.magnitude > 0.1f;
-    }
-    
-    public bool IsAiming()
-    {
-        return aimDirection.magnitude > 0.1f;
-    }
-    
-    // 设置按键绑定（用于自定义控制）
     public void SetKeyBindings(KeyCode up, KeyCode down, KeyCode left, KeyCode right, KeyCode fire)
     {
         moveUpKey = up;
@@ -432,53 +549,11 @@ public class PlayerController : MonoBehaviourPun
         fireKey = fire;
     }
     
-    // 切换瞄准模式
-    public void SetMouseAiming(bool enabled)
-    {
-        useMouseAiming = enabled;
-    }
+    public void SetMouseAiming(bool enabled) => useMouseAiming = enabled;
+    public void SetAutoFire(bool enabled) => useAutoFire = enabled;
     
-    // 切换自动射击
-    public void SetAutoFire(bool enabled)
-    {
-        useAutoFire = enabled;
-    }
-
-    #region 网络同步
-    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
-    {
-        if (stream.IsWriting)
-        {
-            // 发送位置、旋转、动画状态
-            stream.SendNext(transform.position);
-            stream.SendNext(tankBody.rotation);
-            stream.SendNext(turret.rotation);
-            stream.SendNext(isAlive);
-            stream.SendNext(HasReachedEnd);
-        }
-        else
-        {
-            // 接收位置、旋转、动画状态
-            Vector3 networkPosition = (Vector3)stream.ReceiveNext();
-            Quaternion networkBodyRotation = (Quaternion)stream.ReceiveNext();
-            Quaternion networkTurretRotation = (Quaternion)stream.ReceiveNext();
-            isAlive = (bool)stream.ReceiveNext();
-            HasReachedEnd = (bool)stream.ReceiveNext();
-            
-            // 插值移动
-            transform.position = Vector3.Lerp(transform.position, networkPosition, Time.deltaTime * 20f);
-            tankBody.rotation = Quaternion.Lerp(tankBody.rotation, networkBodyRotation, Time.deltaTime * 20f);
-            turret.rotation = Quaternion.Lerp(turret.rotation, networkTurretRotation, Time.deltaTime * 20f);
-        }
-    }
-    #endregion
-
     private void OnDestroy()
     {
-        // 从游戏管理器注销
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.UnregisterPlayer(this);
-        }
+        GameManager.Instance?.UnregisterPlayer(this);
     }
 } 
