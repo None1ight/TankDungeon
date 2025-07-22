@@ -1,266 +1,266 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Tilemaps;
+using System.Collections.Generic;
+using Cinemachine;
 
 public class DungeonGenerator : MonoBehaviour
 {
+    [Header("预制房间设置")]
+    [Tooltip("16种门配置的房间预制体，按配置ID排序 (0-15)")]
+    public GameObject[] roomPrefabs = new GameObject[16];
+    
+    [Header("特殊房间预制体")]
+    public GameObject[] startRoomVariants = new GameObject[16];
+    public GameObject[] bossRoomVariants = new GameObject[16];
+    public GameObject[] endRoomVariants = new GameObject[16];
+    public GameObject[] treasureRoomVariants = new GameObject[16];
+    public GameObject[] shopRoomVariants = new GameObject[16];
+    
     [Header("地牢设置")]
-    public int dungeonWidth = 50;
-    public int dungeonHeight = 50;
-    public int roomCount = 10;
-    public int roomSize = 8; // 统一房间大小
+    public int roomCount = 8;
+    public Vector2 roomSize = new Vector2(30f, 16f); // 世界坐标中的房间大小
+    public float roomSpacing = 35f; // 房间间距
     
-    [Header("房间类型")]
-    public GameObject startRoomPrefab;
-    public GameObject[] normalRoomPrefabs;
-    public GameObject[] specialRoomPrefabs;
-    public GameObject bossRoomPrefab;
-    public GameObject endRoomPrefab;
-    public GameObject hiddenRoomPrefab;
-    
-    [Header("墙壁和地板")]
-    public GameObject wallPrefab;
-    public GameObject floorPrefab;
-    public GameObject doorPrefab;
-    public GameObject hiddenDoorPrefab;
-    
-    [Header("门设置")]
-    public GameObject doorNorthPrefab;
-    public GameObject doorSouthPrefab;
-    public GameObject doorEastPrefab;
-    public GameObject doorWestPrefab;
-    
-    [Header("生成设置")]
-    public int maxAttempts = 100;
-    public float roomSpacing = 2f;
-    public int hiddenRoomCount = 2; // 隐藏房间数量
+    [Header("摄像头设置")]
+    public CinemachineVirtualCamera[] roomCameras;
+    public float cameraTransitionTime = 1f;
     
     // 地牢数据
-    private Room[,] dungeonGrid;
-    private List<Room> generatedRooms = new List<Room>();
-    private List<Room> hiddenRooms = new List<Room>();
-    private Dictionary<Vector2Int, Door> doors = new Dictionary<Vector2Int, Door>();
+    private Dictionary<int, DungeonRoom> rooms = new Dictionary<int, DungeonRoom>();
+    private Dictionary<int, RoomConnection> connections = new Dictionary<int, RoomConnection>();
+    private int currentRoomID = 0;
+    private int connectionIDCounter = 0;
     
     [System.Serializable]
-    public class Room
+    public class DungeonRoom
     {
-        public Vector2Int position;
-        public Vector2Int size;
+        public int roomID;
+        public Vector2Int gridPosition;
+        public Vector3 worldPosition;
         public RoomType type;
-        public bool isConnected = false;
-        public bool isHidden = false;
-        public bool isDiscovered = false;
-        public List<Door> doors = new List<Door>();
-        public List<Vector2Int> doorPositions = new List<Vector2Int>();
+        public RoomDoorConfiguration doorConfig;
+        public GameObject roomInstance;
+        public CinemachineVirtualCamera roomCamera;
+        public List<int> connectionIDs = new List<int>();
         
-        public Room(Vector2Int pos, Vector2Int roomSize, RoomType roomType)
+        public DungeonRoom(int id, Vector2Int gridPos, Vector3 worldPos, RoomType roomType)
         {
-            position = pos;
-            size = roomSize;
+            roomID = id;
+            gridPosition = gridPos;
+            worldPosition = worldPos;
             type = roomType;
-        }
-        
-        public bool Intersects(Room other, int spacing = 0)
-        {
-            return position.x - spacing < other.position.x + other.size.x &&
-                   position.x + size.x + spacing > other.position.x &&
-                   position.y - spacing < other.position.y + other.size.y &&
-                   position.y + size.y + spacing > other.position.y;
-        }
-        
-        public Vector2Int GetCenter()
-        {
-            return position + size / 2;
-        }
-        
-        public bool HasDoorAt(Vector2Int doorPos)
-        {
-            return doorPositions.Contains(doorPos);
         }
     }
     
     [System.Serializable]
-    public class Door
+    public class RoomConnection
     {
-        public Vector2Int position;
-        public DoorDirection direction;
-        public DoorState state;
-        public Room room1;
-        public Room room2;
-        public GameObject doorObject;
+        public int connectionID;
+        public int fromRoomID;
+        public int toRoomID;
+        public DoorDirection fromDoor;
+        public DoorDirection toDoor;
+        public Transform fromSpawnPoint;
+        public Transform toSpawnPoint;
         
-        public Door(Vector2Int pos, DoorDirection dir, Room r1, Room r2)
+        public RoomConnection(int id, int fromRoom, int toRoom, DoorDirection fromDir, DoorDirection toDir)
         {
-            position = pos;
-            direction = dir;
-            room1 = r1;
-            room2 = r2;
-            state = DoorState.Closed;
+            connectionID = id;
+            fromRoomID = fromRoom;
+            toRoomID = toRoom;
+            fromDoor = fromDir;
+            toDoor = toDir;
         }
     }
     
     public enum RoomType
     {
-        Start,
-        Normal,
-        Large,      // 大房间
-        Small,      // 小房间
-        Boss,
-        End,
-        Treasure,
-        Shop,
-        Hidden      // 隐藏房间
+        Start, Normal, Boss, End, Treasure, Shop
     }
     
     public enum DoorDirection
     {
-        North,
-        South,
-        East,
-        West
-    }
-    
-    public enum DoorState
-    {
-        Open,
-        Closed,
-        Hidden,
-        Locked
-    }
-    
-    private void Start()
-    {
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.dungeonGenerator = this;
-        }
+        Up, Down, Left, Right
     }
     
     public void GenerateDungeon(int level)
     {
-        // 清理现有地牢
+        Debug.Log($"开始生成地牢 - 等级: {level}");
+        
+        try
+        {
+        ClearDungeon();
+        GenerateRoomLayout();
+        DetermineRoomConnections();
+        InstantiateRooms();
+        SetupConnections();
+        SetupCameras();
+        
+        Debug.Log($"地牢生成完成 - 房间数: {rooms.Count}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"地牢生成失败: {e.Message}");
+            Debug.LogError($"堆栈跟踪: {e.StackTrace}");
+            
+            // 创建紧急备用地牢
+            CreateEmergencyDungeon();
+        }
+    }
+
+    private void CreateEmergencyDungeon()
+    {
+        Debug.Log("创建紧急备用地牢");
+        
+        // 清理可能的残留
         ClearDungeon();
         
-        // 初始化地牢网格
-        dungeonGrid = new Room[dungeonWidth, dungeonHeight];
+        // 创建单个房间
+        Vector3 roomPos = Vector3.zero;
+        DungeonRoom emergencyRoom = new DungeonRoom(0, Vector2Int.zero, roomPos, RoomType.Start);
+        emergencyRoom.doorConfig = CreateDefaultDoorConfig();
         
-        // 生成房间
-        GenerateRooms(level);
+        rooms.Add(0, emergencyRoom);
         
-        // 连接房间
-        ConnectRooms();
-        
-        // 生成隐藏房间
-        GenerateHiddenRooms();
-        
-        // 生成门
-        GenerateDoors();
-        
-        // 放置房间内容
-        PlaceRoomContents();
-        
-        // 生成墙壁和地板
-        GenerateWallsAndFloors();
-        
-        // 放置玩家
-        PlacePlayers();
-        
-        Debug.Log($"地牢生成完成，共生成 {generatedRooms.Count} 个房间，{hiddenRooms.Count} 个隐藏房间");
+        Debug.Log("紧急备用地牢创建完成");
     }
     
-    private void GenerateRooms(int level)
+    private void GenerateRoomLayout()
     {
+        rooms.Clear();
+        currentRoomID = 0;
+        
+        // 使用更好的房间布局算法
+        GenerateNonOverlappingRooms();
+        
+        // 设置特殊房间类型
+        SetSpecialRoomTypes();
+    }
+
+    private void GenerateNonOverlappingRooms()
+    {
+        HashSet<Vector2Int> occupiedPositions = new HashSet<Vector2Int>();
+        
         // 生成起始房间
-        Room startRoom = new Room(
-            new Vector2Int(dungeonWidth / 2, dungeonHeight / 2),
-            new Vector2Int(roomSize, roomSize),
-            RoomType.Start
-        );
+        Vector2Int startGridPos = Vector2Int.zero;
+        Vector3 startWorldPos = GridToWorldPosition(startGridPos);
         
-        generatedRooms.Add(startRoom);
+        DungeonRoom startRoom = new DungeonRoom(currentRoomID++, startGridPos, startWorldPos, RoomType.Start);
+        rooms.Add(startRoom.roomID, startRoom);
+        occupiedPositions.Add(startGridPos);
         
-        // 生成其他房间
-        int attempts = 0;
-        int roomsGenerated = 1;
+        // 生成其他房间 - 使用连接的方式避免重叠
+        GenerateConnectedRooms(occupiedPositions, startRoom);
+    }
+
+    private void GenerateConnectedRooms(HashSet<Vector2Int> occupiedPositions, DungeonRoom lastRoom)
+    {
+        DoorDirection[] directions = { DoorDirection.Up, DoorDirection.Right, DoorDirection.Down, DoorDirection.Left };
         
-        while (roomsGenerated < roomCount && attempts < maxAttempts)
+        for (int i = 1; i < roomCount; i++)
         {
-            attempts++;
+            Vector2Int newGridPos = Vector2Int.zero;
+            bool foundValidPosition = false;
+            int maxAttempts = 20;
             
-            // 随机选择房间类型
-            RoomType roomType = GetRandomRoomType(level);
-            
-            // 随机选择房间位置
-            Vector2Int roomPos = new Vector2Int(
-                Random.Range(1, dungeonWidth - roomSize - 1),
-                Random.Range(1, dungeonHeight - roomSize - 1)
-            );
-            
-            Room newRoom = new Room(roomPos, new Vector2Int(roomSize, roomSize), roomType);
-            
-            // 检查房间是否与其他房间重叠
-            bool validPosition = true;
-            foreach (var existingRoom in generatedRooms)
+            // 尝试在已存在房间的邻近位置放置新房间
+            for (int attempt = 0; attempt < maxAttempts; attempt++)
             {
-                if (newRoom.Intersects(existingRoom, 2))
+                // 随机选择一个已存在的房间作为起点
+                DungeonRoom baseRoom = rooms[Random.Range(0, rooms.Count)];
+                
+                // 随机选择一个方向
+                DoorDirection direction = directions[Random.Range(0, directions.Length)];
+                newGridPos = baseRoom.gridPosition + GetGridOffset(direction);
+                
+                // 检查位置是否被占用
+                if (!occupiedPositions.Contains(newGridPos))
                 {
-                    validPosition = false;
+                    foundValidPosition = true;
                     break;
                 }
             }
             
-            if (validPosition)
+            if (!foundValidPosition)
             {
-                generatedRooms.Add(newRoom);
-                roomsGenerated++;
+                Debug.LogWarning($"无法为房间 {i} 找到合适的位置");
+                continue;
             }
+            
+            Vector3 worldPos = GridToWorldPosition(newGridPos);
+            RoomType roomType = (i == roomCount - 1) ? RoomType.End : RoomType.Normal;
+            
+            DungeonRoom newRoom = new DungeonRoom(currentRoomID++, newGridPos, worldPos, roomType);
+            rooms.Add(newRoom.roomID, newRoom);
+            occupiedPositions.Add(newGridPos);
+            
+            Debug.Log($"生成房间 {newRoom.roomID} 在位置 {newGridPos}");
         }
-        
-        // 设置特殊房间
-        SetSpecialRooms(level);
     }
     
-    private RoomType GetRandomRoomType(int level)
+    private void SetSpecialRoomTypes()
     {
-        float random = Random.value;
+        if (rooms.Count < 3) return;
         
-        if (random < 0.6f) return RoomType.Normal;
-        if (random < 0.75f) return RoomType.Small;
-        if (random < 0.85f) return RoomType.Large;
-        if (random < 0.90f) return RoomType.Treasure;
-        return RoomType.Shop;
-    }
-    
-    private void SetSpecialRooms(int level)
-    {
-        if (generatedRooms.Count < 3) return;
-        
-        // 设置Boss房间（最后一个房间）
-        Room bossRoom = generatedRooms[generatedRooms.Count - 1];
-        bossRoom.type = RoomType.Boss;
-        
-        // 设置终点房间（倒数第二个房间）
-        if (generatedRooms.Count > 2)
+        // 设置Boss房间（倒数第二个）
+        if (rooms.Count > 2)
         {
-            Room endRoom = generatedRooms[generatedRooms.Count - 2];
-            endRoom.type = RoomType.End;
+            rooms[rooms.Count - 2].type = RoomType.Boss;
+        }
+        
+        // 随机设置一些宝藏房间
+        int treasureCount = Mathf.Min(2, rooms.Count / 3);
+        var normalRooms = new List<DungeonRoom>();
+        
+        foreach (var room in rooms.Values)
+        {
+            if (room.type == RoomType.Normal)
+                normalRooms.Add(room);
+        }
+        
+        for (int i = 0; i < treasureCount && normalRooms.Count > 0; i++)
+        {
+            int randomIndex = Random.Range(0, normalRooms.Count);
+            normalRooms[randomIndex].type = RoomType.Treasure;
+            normalRooms.RemoveAt(randomIndex);
         }
     }
     
-    private void ConnectRooms()
+    private void DetermineRoomConnections()
     {
-        // 使用最小生成树算法连接房间
-        List<Room> connectedRooms = new List<Room>();
-        List<Room> unconnectedRooms = new List<Room>(generatedRooms);
+        connections.Clear();
+        connectionIDCounter = 0;
+        
+        // 使用更智能的连接策略
+        CreateSmartConnections();
+    }
+
+    private void CreateSmartConnections()
+    {
+        // 首先确保所有房间连通（使用最小生成树）
+        CreateMinimumSpanningTree();
+        
+        // 然后为每个房间分配合适的门配置
+        AssignOptimalDoorConfigurations();
+
+    }
+
+    private void CreateMinimumSpanningTree()
+    {
+        List<DungeonRoom> connectedRooms = new List<DungeonRoom>();
+        List<DungeonRoom> unconnectedRooms = new List<DungeonRoom>(rooms.Values);
         
         // 从起始房间开始
-        connectedRooms.Add(unconnectedRooms[0]);
-        unconnectedRooms.RemoveAt(0);
+        if (unconnectedRooms.Count > 0)
+        {
+            connectedRooms.Add(unconnectedRooms[0]);
+            unconnectedRooms.RemoveAt(0);
+        }
         
         while (unconnectedRooms.Count > 0)
         {
-            Room closestRoom = null;
-            Room closestConnectedRoom = null;
+            DungeonRoom closestRoom = null;
+            DungeonRoom closestConnectedRoom = null;
             float closestDistance = float.MaxValue;
             
             // 找到最近的未连接房间
@@ -268,10 +268,7 @@ public class DungeonGenerator : MonoBehaviour
             {
                 foreach (var connected in connectedRooms)
                 {
-                    float distance = Vector2Int.Distance(
-                        unconnected.GetCenter(),
-                        connected.GetCenter()
-                    );
+                    float distance = Vector2Int.Distance(unconnected.gridPosition, connected.gridPosition);
                     
                     if (distance < closestDistance)
                     {
@@ -282,484 +279,719 @@ public class DungeonGenerator : MonoBehaviour
                 }
             }
             
-            if (closestRoom != null)
+            if (closestRoom != null && closestConnectedRoom != null)
             {
-                // 连接房间
-                ConnectTwoRooms(closestConnectedRoom, closestRoom);
+                // 创建连接
+                CreateDirectConnection(closestConnectedRoom, closestRoom);
                 connectedRooms.Add(closestRoom);
                 unconnectedRooms.Remove(closestRoom);
             }
         }
     }
-    
-    private void ConnectTwoRooms(Room room1, Room room2)
+
+    private void CreateDirectConnection(DungeonRoom room1, DungeonRoom room2)
     {
-        Vector2Int center1 = room1.GetCenter();
-        Vector2Int center2 = room2.GetCenter();
-        
         // 确定连接方向
-        if (Mathf.Abs(center1.x - center2.x) > Mathf.Abs(center1.y - center2.y))
+        Vector2Int direction = room2.gridPosition - room1.gridPosition;
+        DoorDirection fromDir = GetDoorDirectionFromOffset(direction);
+        DoorDirection toDir = GetOppositeDoorDirection(fromDir);
+        
+        // 创建连接
+        RoomConnection connection = new RoomConnection(
+            connectionIDCounter++,
+            room1.roomID,
+            room2.roomID,
+            fromDir,
+            toDir
+        );
+        
+        connections.Add(connection.connectionID, connection);
+        room1.connectionIDs.Add(connection.connectionID);
+        room2.connectionIDs.Add(connection.connectionID);
+        
+        Debug.Log($"MST连接: 房间{room1.roomID}({fromDir}) <-> 房间{room2.roomID}({toDir})");
+    }
+
+    private void AssignOptimalDoorConfigurations()
+    {
+        foreach (var room in rooms.Values)
         {
-            // 水平连接
-            if (center1.x < center2.x)
+            if (room == null)
             {
-                // room1在左边，room2在右边
-                CreateDoor(room1, room2, DoorDirection.East, DoorDirection.West);
+                Debug.LogError("房间对象为空！");
+                continue;
+            }
+
+            // 根据连接确定需要的门配置
+            bool hasUp = false, hasDown = false, hasLeft = false, hasRight = false;
+            
+            foreach (int connectionID in room.connectionIDs)
+            {
+                if (!connections.ContainsKey(connectionID))
+                {
+                    Debug.LogWarning($"连接ID {connectionID} 不存在！");
+                    continue;
+                }
+                
+                RoomConnection connection = connections[connectionID];
+                
+                if (connection.fromRoomID == room.roomID)
+                {
+                    switch (connection.fromDoor)
+                    {
+                        case DoorDirection.Up: hasUp = true; break;
+                        case DoorDirection.Down: hasDown = true; break;
+                        case DoorDirection.Left: hasLeft = true; break;
+                        case DoorDirection.Right: hasRight = true; break;
+                    }
+                }
+                else if (connection.toRoomID == room.roomID)
+                {
+                    switch (connection.toDoor)
+                    {
+                        case DoorDirection.Up: hasUp = true; break;
+                        case DoorDirection.Down: hasDown = true; break;
+                        case DoorDirection.Left: hasLeft = true; break;
+                        case DoorDirection.Right: hasRight = true; break;
+                    }
+                }
+            }
+            
+            // ✅ 安全的门配置创建
+            try
+            {
+                RoomDoorConfiguration config = new RoomDoorConfiguration();
+                config.hasUpDoor = hasUp;
+                config.hasDownDoor = hasDown;
+                config.hasLeftDoor = hasLeft;
+                config.hasRightDoor = hasRight;
+                
+                room.doorConfig = config;
+                
+                int configID = config.GetConfigurationID();
+                Debug.Log($"房间 {room.roomID} 门配置: 上{hasUp} 下{hasDown} 左{hasLeft} 右{hasRight} (配置ID: {configID})");
+                
+                // ✅ 验证门配置与连接匹配
+                ValidateRoomDoorConfiguration(room);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"创建房间 {room.roomID} 门配置失败: {e.Message}");
+                
+                // 创建默认配置
+                room.doorConfig = CreateDefaultDoorConfig();
+            }
+        }
+    }
+
+    // ✅ 新增：验证房间门配置与连接的一致性
+    private void ValidateRoomDoorConfiguration(DungeonRoom room)
+    {
+        if (room.doorConfig == null) return;
+
+        foreach (int connectionID in room.connectionIDs)
+        {
+            if (!connections.ContainsKey(connectionID)) continue;
+            
+            RoomConnection connection = connections[connectionID];
+            DoorDirection requiredDoor;
+            
+            if (connection.fromRoomID == room.roomID)
+            {
+                requiredDoor = connection.fromDoor;
+            }
+            else if (connection.toRoomID == room.roomID)
+            {
+                requiredDoor = connection.toDoor;
             }
             else
             {
-                // room2在左边，room1在右边
-                CreateDoor(room2, room1, DoorDirection.East, DoorDirection.West);
+                continue;
             }
+            
+            bool hasDoor = false;
+            switch (requiredDoor)
+            {
+                case DoorDirection.Up: hasDoor = room.doorConfig.hasUpDoor; break;
+                case DoorDirection.Down: hasDoor = room.doorConfig.hasDownDoor; break;
+                case DoorDirection.Left: hasDoor = room.doorConfig.hasLeftDoor; break;
+                case DoorDirection.Right: hasDoor = room.doorConfig.hasRightDoor; break;
+            }
+            
+            if (!hasDoor)
+            {
+                Debug.LogError($"❌ 房间 {room.roomID} 缺少必需的 {requiredDoor} 门！连接ID: {connectionID}");
+            }
+            else
+            {
+                Debug.Log($"✅ 房间 {room.roomID} {requiredDoor} 门配置正确");
+                         }
+         }
+     }
+
+   
+
+    // ✅ 验证房间是否有指定方向的门
+    private bool ValidateRoomHasDoor(DungeonRoom room, DoorDirection direction)
+    {
+        if (room.doorConfig == null) return false;
+        
+        switch (direction)
+        {
+            case DoorDirection.Up: return room.doorConfig.hasUpDoor;
+            case DoorDirection.Down: return room.doorConfig.hasDownDoor;
+            case DoorDirection.Left: return room.doorConfig.hasLeftDoor;
+            case DoorDirection.Right: return room.doorConfig.hasRightDoor;
+            default: return false;
+        }
+    }
+
+    // 创建默认门配置
+    private RoomDoorConfiguration CreateDefaultDoorConfig()
+    {
+        RoomDoorConfiguration config = new RoomDoorConfiguration();
+        config.hasUpDoor = false;
+        config.hasDownDoor = false;
+        config.hasLeftDoor = false;
+        config.hasRightDoor = false;
+        return config;
+    }
+
+    private bool HasPrefabForConfig(RoomType roomType, int configID)
+    {
+        GameObject[] variants = GetRoomVariants(roomType);
+        
+        // 检查特殊房间变体
+        if (variants != null && configID < variants.Length && variants[configID] != null)
+            return true;
+        
+        // 检查普通房间
+        if (configID < roomPrefabs.Length && roomPrefabs[configID] != null)
+            return true;
+        
+        return false;
+    }
+
+    private int FindClosestAvailableConfig(RoomType roomType, int requiredConfig)
+    {
+        // 寻找包含所有必需门的配置
+        for (int config = requiredConfig; config < 16; config++)
+        {
+            // 检查这个配置是否包含所有必需的门
+            if ((config & requiredConfig) == requiredConfig && HasPrefabForConfig(roomType, config))
+            {
+                return config;
+            }
+        }
+        
+        // 如果找不到，使用四门全开作为备用
+        if (HasPrefabForConfig(roomType, 15))
+            return 15;
+        
+        // 最后的备用方案：使用任何可用的配置
+        for (int config = 0; config < 16; config++)
+        {
+            if (HasPrefabForConfig(roomType, config))
+                return config;
+        }
+        
+        Debug.LogError($"房间类型 {roomType} 没有任何可用的预制体配置！");
+        return 0;
+    }
+
+    private List<int> GetAvailableConfigsForRoom(DungeonRoom room)
+    {
+        List<int> availableConfigs = new List<int>();
+        GameObject[] variants = GetRoomVariants(room.type);
+        
+        // 检查哪些配置ID有对应的预制体
+        for (int i = 0; i < 16; i++)
+        {
+            if (variants != null && i < variants.Length && variants[i] != null)
+            {
+                availableConfigs.Add(i);
+            }
+            else if (i < roomPrefabs.Length && roomPrefabs[i] != null)
+            {
+                availableConfigs.Add(i);
+            }
+        }
+        
+        return availableConfigs;
+    }
+
+    private GameObject[] GetRoomVariants(RoomType roomType)
+    {
+        switch (roomType)
+        {
+            case RoomType.Start: return startRoomVariants;
+            case RoomType.Boss: return bossRoomVariants;
+            case RoomType.End: return endRoomVariants;
+            case RoomType.Treasure: return treasureRoomVariants;
+            case RoomType.Shop: return shopRoomVariants;
+            default: return roomPrefabs;
+        }
+    }
+
+    private void CreateConnectionsBasedOnRoomConfigs()
+    {
+        // 为每个房间找到可以连接的邻居房间
+        foreach (var room in rooms.Values)
+        {
+            ConnectRoomToNeighbors(room);
+        }
+    }
+
+    private void ConnectRoomToNeighbors(DungeonRoom room)
+    {
+        // 检查每个方向是否可以连接
+        DoorDirection[] directions = { DoorDirection.Up, DoorDirection.Down, DoorDirection.Left, DoorDirection.Right };
+        
+        foreach (DoorDirection direction in directions)
+        {
+            if (!HasDoorInDirection(room, direction))
+                continue;
+                
+            // 找到这个方向的邻居房间
+            Vector2Int neighborGridPos = room.gridPosition + GetGridOffset(direction);
+            DungeonRoom neighborRoom = FindRoomAtGridPosition(neighborGridPos);
+            
+            if (neighborRoom != null && HasDoorInDirection(neighborRoom, GetOppositeDoorDirection(direction)))
+            {
+                // 检查是否已经有连接
+                if (!HasConnectionBetweenRooms(room.roomID, neighborRoom.roomID))
+                {
+                    CreateConnection(room, neighborRoom, direction);
+                }
+            }
+        }
+    }
+
+    private bool HasDoorInDirection(DungeonRoom room, DoorDirection direction)
+    {
+        if (room.doorConfig == null) return false;
+        
+        switch (direction)
+        {
+            case DoorDirection.Up: return room.doorConfig.hasUpDoor;
+            case DoorDirection.Down: return room.doorConfig.hasDownDoor;
+            case DoorDirection.Left: return room.doorConfig.hasLeftDoor;
+            case DoorDirection.Right: return room.doorConfig.hasRightDoor;
+            default: return false;
+        }
+    }
+
+    private DungeonRoom FindRoomAtGridPosition(Vector2Int gridPos)
+    {
+        foreach (var room in rooms.Values)
+        {
+            if (room.gridPosition == gridPos)
+                return room;
+        }
+        return null;
+    }
+
+    private bool HasConnectionBetweenRooms(int roomID1, int roomID2)
+    {
+        foreach (var connection in connections.Values)
+        {
+            if ((connection.fromRoomID == roomID1 && connection.toRoomID == roomID2) ||
+                (connection.fromRoomID == roomID2 && connection.toRoomID == roomID1))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void CreateConnection(DungeonRoom room1, DungeonRoom room2, DoorDirection direction)
+    {
+        DoorDirection oppositeDirection = GetOppositeDoorDirection(direction);
+        
+        RoomConnection connection = new RoomConnection(
+            connectionIDCounter++,
+            room1.roomID,
+            room2.roomID,
+            direction,
+            oppositeDirection
+        );
+        
+        connections.Add(connection.connectionID, connection);
+        room1.connectionIDs.Add(connection.connectionID);
+        room2.connectionIDs.Add(connection.connectionID);
+        
+        Debug.Log($"创建连接: 房间{room1.roomID}({direction}) <-> 房间{room2.roomID}({oppositeDirection})");
+    }
+    
+    private RoomDoorConfiguration DetermineRoomDoorConfig(DungeonRoom room)
+    {
+        bool hasUp = false, hasDown = false, hasLeft = false, hasRight = false;
+        
+        foreach (int connectionID in room.connectionIDs)
+        {
+            RoomConnection connection = connections[connectionID];
+            
+            if (connection.fromRoomID == room.roomID)
+            {
+                // 这是从这个房间出去的连接
+                switch (connection.fromDoor)
+                {
+                    case DoorDirection.Up: hasUp = true; break;
+                    case DoorDirection.Down: hasDown = true; break;
+                    case DoorDirection.Left: hasLeft = true; break;
+                    case DoorDirection.Right: hasRight = true; break;
+                }
+            }
+            else if (connection.toRoomID == room.roomID)
+            {
+                // 这是进入这个房间的连接
+                switch (connection.toDoor)
+                {
+                    case DoorDirection.Up: hasUp = true; break;
+                    case DoorDirection.Down: hasDown = true; break;
+                    case DoorDirection.Left: hasLeft = true; break;
+                    case DoorDirection.Right: hasRight = true; break;
+                }
+            }
+        }
+        
+        RoomDoorConfiguration config = new RoomDoorConfiguration();
+        config.hasUpDoor = hasUp;
+        config.hasDownDoor = hasDown;  
+        config.hasLeftDoor = hasLeft;
+        config.hasRightDoor = hasRight;
+
+        return config;
+    }
+    
+    private void InstantiateRooms()
+    {
+        foreach (var room in rooms.Values)
+        {
+            int configID = room.doorConfig.GetConfigurationID();
+            GameObject roomPrefab = GetRoomPrefab(room.type, configID);
+            
+            if (roomPrefab != null)
+            {
+                room.roomInstance = Instantiate(roomPrefab, room.worldPosition, Quaternion.identity);
+                room.roomInstance.name = $"Room_{room.roomID}_{room.type}_Config{configID}";
+                
+                // 获取并验证房间的门配置组件
+                RoomDoorConfiguration doorConfig = room.roomInstance.GetComponent<RoomDoorConfiguration>();
+                if (doorConfig != null)
+                {
+                    // 强制设置门配置以确保匹配
+                    doorConfig.hasUpDoor = room.doorConfig.hasUpDoor;
+                    doorConfig.hasDownDoor = room.doorConfig.hasDownDoor;
+                    doorConfig.hasLeftDoor = room.doorConfig.hasLeftDoor;
+                    doorConfig.hasRightDoor = room.doorConfig.hasRightDoor;
+                    
+                    room.doorConfig = doorConfig;
+                    
+                    Debug.Log($"房间 {room.roomID} 门配置: 上{doorConfig.hasUpDoor} 下{doorConfig.hasDownDoor} 左{doorConfig.hasLeftDoor} 右{doorConfig.hasRightDoor}");
+                }
+                else
+                {
+                    Debug.LogError($"房间预制体缺少RoomDoorConfiguration组件: {roomPrefab.name}");
+                }
+            }
+            else
+            {
+                Debug.LogError($"找不到房间预制体: Type={room.type}, ConfigID={configID}");
+                // 创建备用房间
+                CreateFallbackRoom(room, configID);
+            }
+        }
+    }
+
+    private void CreateFallbackRoom(DungeonRoom room, int configID)
+    {
+        // 如果找不到对应配置的预制体，使用配置ID为15（四门全开）的预制体作为备用
+        GameObject fallbackPrefab = null;
+        
+        // 先尝试普通房间的全门配置
+        if (roomPrefabs.Length > 15 && roomPrefabs[15] != null)
+        {
+            fallbackPrefab = roomPrefabs[15];
+        }
+        // 如果全门配置也没有，使用第一个可用的预制体
+        else
+        {
+            for (int i = 0; i < roomPrefabs.Length; i++)
+            {
+                if (roomPrefabs[i] != null)
+                {
+                    fallbackPrefab = roomPrefabs[i];
+                    break;
+                }
+            }
+        }
+        
+        if (fallbackPrefab != null)
+        {
+            room.roomInstance = Instantiate(fallbackPrefab, room.worldPosition, Quaternion.identity);
+            room.roomInstance.name = $"Room_{room.roomID}_{room.type}_Fallback";
+            
+            RoomDoorConfiguration doorConfig = room.roomInstance.GetComponent<RoomDoorConfiguration>();
+            if (doorConfig != null)
+            {
+                // 强制设置正确的门配置
+                doorConfig.hasUpDoor = room.doorConfig.hasUpDoor;
+                doorConfig.hasDownDoor = room.doorConfig.hasDownDoor;
+                doorConfig.hasLeftDoor = room.doorConfig.hasLeftDoor;
+                doorConfig.hasRightDoor = room.doorConfig.hasRightDoor;
+                
+                room.doorConfig = doorConfig;
+            }
+            
+            Debug.LogWarning($"使用备用房间预制体: 原配置ID={configID}, 房间={room.roomID}");
         }
         else
         {
-            // 垂直连接
-            if (center1.y < center2.y)
-            {
-                // room1在下边，room2在上边
-                CreateDoor(room1, room2, DoorDirection.North, DoorDirection.South);
-            }
-            else
-            {
-                // room2在下边，room1在上边
-                CreateDoor(room2, room1, DoorDirection.North, DoorDirection.South);
-            }
+            Debug.LogError("没有可用的房间预制体！");
         }
     }
     
-    private void CreateDoor(Room room1, Room room2, DoorDirection dir1, DoorDirection dir2)
+    private void SetupConnections()
     {
-        Vector2Int doorPos = CalculateDoorPosition(room1, dir1);
-        
-        Door door = new Door(doorPos, dir1, room1, room2);
-        doors[doorPos] = door;
-        
-        room1.doors.Add(door);
-        room1.doorPositions.Add(doorPos);
-        room2.doors.Add(door);
-        room2.doorPositions.Add(doorPos);
-    }
-    
-    private Vector2Int CalculateDoorPosition(Room room, DoorDirection direction)
-    {
-        Vector2Int center = room.GetCenter();
-        
-        switch (direction)
+        foreach (var connection in connections.Values)
         {
-            case DoorDirection.North:
-                return new Vector2Int(center.x, room.position.y + room.size.y);
-            case DoorDirection.South:
-                return new Vector2Int(center.x, room.position.y);
-            case DoorDirection.East:
-                return new Vector2Int(room.position.x + room.size.x, center.y);
-            case DoorDirection.West:
-                return new Vector2Int(room.position.x, center.y);
-            default:
-                return center;
-        }
-    }
-    
-    private void GenerateHiddenRooms()
-    {
-        for (int i = 0; i < hiddenRoomCount; i++)
-        {
-            // 随机选择一个已生成的房间作为隐藏房间的入口
-            Room entranceRoom = generatedRooms[Random.Range(0, generatedRooms.Count)];
+            DungeonRoom fromRoom = rooms[connection.fromRoomID];
+            DungeonRoom toRoom = rooms[connection.toRoomID];
             
-            // 在入口房间附近生成隐藏房间
-            Vector2Int hiddenRoomPos = FindHiddenRoomPosition(entranceRoom);
-            
-            if (hiddenRoomPos != Vector2Int.zero)
+            // 验证门配置是否匹配连接
+            if (!ValidateRoomConnection(fromRoom, connection.fromDoor))
             {
-                Room hiddenRoom = new Room(hiddenRoomPos, new Vector2Int(roomSize, roomSize), RoomType.Hidden);
-                hiddenRoom.isHidden = true;
-                hiddenRoom.isDiscovered = false;
-                
-                hiddenRooms.Add(hiddenRoom);
-                
-                // 创建隐藏门连接
-                CreateHiddenDoor(entranceRoom, hiddenRoom);
-            }
-        }
-    }
-    
-    private Vector2Int FindHiddenRoomPosition(Room entranceRoom)
-    {
-        // 在入口房间周围寻找合适的位置
-        for (int attempt = 0; attempt < 20; attempt++)
-        {
-            Vector2Int offset = new Vector2Int(
-                Random.Range(-roomSize - 2, roomSize + 2),
-                Random.Range(-roomSize - 2, roomSize + 2)
-            );
-            
-            Vector2Int hiddenPos = entranceRoom.position + offset;
-            
-            // 检查位置是否有效
-            if (hiddenPos.x >= 0 && hiddenPos.x + roomSize < dungeonWidth &&
-                hiddenPos.y >= 0 && hiddenPos.y + roomSize < dungeonHeight)
-            {
-                Room testRoom = new Room(hiddenPos, new Vector2Int(roomSize, roomSize), RoomType.Hidden);
-                
-                bool validPosition = true;
-                foreach (var room in generatedRooms)
-                {
-                    if (testRoom.Intersects(room, 2))
-                    {
-                        validPosition = false;
-                        break;
-                    }
-                }
-                
-                if (validPosition)
-                {
-                    return hiddenPos;
-                }
-            }
-        }
-        
-        return Vector2Int.zero;
-    }
-    
-    private void CreateHiddenDoor(Room entranceRoom, Room hiddenRoom)
-    {
-        // 创建隐藏门
-        Vector2Int doorPos = CalculateDoorPosition(entranceRoom, DoorDirection.North);
-        Door hiddenDoor = new Door(doorPos, DoorDirection.North, entranceRoom, hiddenRoom);
-        hiddenDoor.state = DoorState.Hidden;
-        
-        doors[doorPos] = hiddenDoor;
-        entranceRoom.doors.Add(hiddenDoor);
-        entranceRoom.doorPositions.Add(doorPos);
-        hiddenRoom.doors.Add(hiddenDoor);
-        hiddenRoom.doorPositions.Add(doorPos);
-    }
-    
-    private void GenerateDoors()
-    {
-        foreach (var door in doors.Values)
-        {
-            GameObject doorPrefab = GetDoorPrefab(door.direction);
-            if (doorPrefab != null)
-            {
-                Vector3 doorPosition = new Vector3(door.position.x, door.position.y, 0);
-                GameObject doorObject = Instantiate(doorPrefab, doorPosition, Quaternion.identity);
-                door.doorObject = doorObject;
-                
-                // 设置门的状态
-                SetDoorState(door, door.state);
-            }
-        }
-    }
-    
-    private GameObject GetDoorPrefab(DoorDirection direction)
-    {
-        switch (direction)
-        {
-            case DoorDirection.North: return doorNorthPrefab;
-            case DoorDirection.South: return doorSouthPrefab;
-            case DoorDirection.East: return doorEastPrefab;
-            case DoorDirection.West: return doorWestPrefab;
-            default: return doorPrefab;
-        }
-    }
-    
-    public void SetDoorState(Door door, DoorState state)
-    {
-        door.state = state;
-        
-        if (door.doorObject != null)
-        {
-            switch (state)
-            {
-                case DoorState.Open:
-                    door.doorObject.SetActive(false); // 隐藏门，表示开启
-                    break;
-                case DoorState.Closed:
-                    door.doorObject.SetActive(true);
-                    // 可以添加关闭的视觉效果
-                    break;
-                case DoorState.Hidden:
-                    door.doorObject.SetActive(false);
-                    // 可以添加隐藏的视觉效果
-                    break;
-                case DoorState.Locked:
-                    door.doorObject.SetActive(true);
-                    // 可以添加锁定的视觉效果
-                    break;
-            }
-        }
-    }
-    
-    public void DiscoverHiddenRoom(Room hiddenRoom)
-    {
-        if (hiddenRoom.isHidden && !hiddenRoom.isDiscovered)
-        {
-            hiddenRoom.isDiscovered = true;
-            
-            // 显示隐藏房间的门
-            foreach (var door in hiddenRoom.doors)
-            {
-                if (door.state == DoorState.Hidden)
-                {
-                    SetDoorState(door, DoorState.Closed);
-                }
+                Debug.LogError($"房间 {fromRoom.roomID} 在 {connection.fromDoor} 方向没有门，但连接需要此门！");
+                continue;
             }
             
-            Debug.Log("发现隐藏房间！");
-        }
-    }
-    
-    private void PlaceRoomContents()
-    {
-        // 放置普通房间内容
-        foreach (var room in generatedRooms)
-        {
-            if (!room.isHidden)
+            if (!ValidateRoomConnection(toRoom, connection.toDoor))
             {
-                PlaceRoomContent(room);
+                Debug.LogError($"房间 {toRoom.roomID} 在 {connection.toDoor} 方向没有门，但连接需要此门！");
+                continue;
             }
-        }
-        
-        // 放置隐藏房间内容
-        foreach (var room in hiddenRooms)
-        {
-            PlaceHiddenRoomContent(room);
+            
+            // 获取传送点
+            connection.fromSpawnPoint = GetDoorSpawnPoint(fromRoom, connection.fromDoor);
+            connection.toSpawnPoint = GetDoorSpawnPoint(toRoom, connection.toDoor);
+            
+            if (connection.fromSpawnPoint == null)
+            {
+                Debug.LogError($"房间 {fromRoom.roomID} 缺少 {connection.fromDoor} 方向的传送点！");
+                continue;
+            }
+            
+            if (connection.toSpawnPoint == null)
+            {
+                Debug.LogError($"房间 {toRoom.roomID} 缺少 {connection.toDoor} 方向的传送点！");
+                continue;
+            }
+            
+            // 在门位置创建传送触发器
+            CreateDoorTrigger(connection, connection.fromSpawnPoint, true);
+            CreateDoorTrigger(connection, connection.toSpawnPoint, false);
+            
+            Debug.Log($"创建连接: 房间{fromRoom.roomID}({connection.fromDoor}) <-> 房间{toRoom.roomID}({connection.toDoor})");
         }
     }
     
-    private void PlaceRoomContent(Room room)
+    private GameObject GetRoomPrefab(RoomType roomType, int configID)
     {
-        Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
+        GameObject[] variants = null;
         
-        switch (room.type)
+        switch (roomType)
         {
             case RoomType.Start:
-                if (startRoomPrefab != null)
-                    Instantiate(startRoomPrefab, roomCenter, Quaternion.identity);
+                variants = startRoomVariants;
                 break;
             case RoomType.Boss:
-                if (bossRoomPrefab != null)
-                    Instantiate(bossRoomPrefab, roomCenter, Quaternion.identity);
-                PlaceBossContent(room);
+                variants = bossRoomVariants;
                 break;
             case RoomType.End:
-                if (endRoomPrefab != null)
-                    Instantiate(endRoomPrefab, roomCenter, Quaternion.identity);
+                variants = endRoomVariants;
                 break;
             case RoomType.Treasure:
-                PlaceTreasureContent(room);
+                variants = treasureRoomVariants;
                 break;
             case RoomType.Shop:
-                PlaceShopContent(room);
+                variants = shopRoomVariants;
                 break;
             default:
-                PlaceNormalContent(room);
+                variants = roomPrefabs;
                 break;
         }
-    }
-    
-    private void PlaceNormalContent(Room room)
-    {
-        Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
         
-        // 根据房间类型放置不同数量的敌人
-        int enemyCount = room.type == RoomType.Large ? Random.Range(3, 6) : 
-                        room.type == RoomType.Small ? Random.Range(1, 2) : 
-                        Random.Range(1, 4);
-        
-        for (int i = 0; i < enemyCount; i++)
+        // 如果特殊房间变体不存在，使用普通房间
+        if (variants == null || configID >= variants.Length || variants[configID] == null)
         {
-            Vector3 enemyPos = roomCenter + new Vector3(
-                Random.Range(-room.size.x / 2f + 1, room.size.x / 2f - 1),
-                Random.Range(-room.size.y / 2f + 1, room.size.y / 2f - 1),
-                0
-            );
-            
-            // 这里可以实例化敌人预制体
-            // Instantiate(enemyPrefab, enemyPos, Quaternion.identity);
+            if (configID < roomPrefabs.Length)
+                return roomPrefabs[configID];
+        }
+        else
+        {
+            return variants[configID];
         }
         
-        // 随机放置道具
-        if (Random.value < 0.3f)
+        return null;
+    }
+    
+    private Transform GetDoorSpawnPoint(DungeonRoom room, DoorDirection direction)
+    {
+        if (room.doorConfig == null) return null;
+        
+        switch (direction)
         {
-            Vector3 powerUpPos = roomCenter + new Vector3(
-                Random.Range(-room.size.x / 3f, room.size.x / 3f),
-                Random.Range(-room.size.y / 3f, room.size.y / 3f),
-                0
-            );
-            
-            // 这里可以实例化道具预制体
-            // Instantiate(powerUpPrefab, powerUpPos, Quaternion.identity);
+            case DoorDirection.Up: return room.doorConfig.upDoorSpawn;
+            case DoorDirection.Down: return room.doorConfig.downDoorSpawn;
+            case DoorDirection.Left: return room.doorConfig.leftDoorSpawn;
+            case DoorDirection.Right: return room.doorConfig.rightDoorSpawn;
+            default: return room.doorConfig.roomCenter;
         }
     }
     
-    private void PlaceBossContent(Room room)
+    private void CreateDoorTrigger(RoomConnection connection, Transform spawnPoint, bool isFromRoom)
     {
-        Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
+        GameObject triggerObj = new GameObject($"DoorTrigger_{connection.connectionID}_{(isFromRoom ? "From" : "To")}");
+        triggerObj.transform.position = spawnPoint.position;
+        triggerObj.transform.SetParent(spawnPoint);
         
-        // 放置Boss
-        // Instantiate(bossPrefab, roomCenter, Quaternion.identity);
+        BoxCollider2D trigger = triggerObj.AddComponent<BoxCollider2D>();
+        trigger.isTrigger = true;
+        trigger.size = Vector2.one * 2f;
+        
+        RoomTeleporter teleporter = triggerObj.AddComponent<RoomTeleporter>();
+        teleporter.Initialize(connection, isFromRoom, this);
+        
+        triggerObj.tag = "DoorTrigger";
     }
     
-    private void PlaceTreasureContent(Room room)
+    private void SetupCameras()
     {
-        Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
-        
-        // 放置宝箱和道具
-        // Instantiate(treasureChestPrefab, roomCenter, Quaternion.identity);
-    }
-    
-    private void PlaceShopContent(Room room)
-    {
-        Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
-        
-        // 放置商店NPC和商品
-        // Instantiate(shopKeeperPrefab, roomCenter, Quaternion.identity);
-    }
-    
-    private void PlaceHiddenRoomContent(Room room)
-    {
-        Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
-        
-        if (hiddenRoomPrefab != null)
-            Instantiate(hiddenRoomPrefab, roomCenter, Quaternion.identity);
-        
-        // 隐藏房间通常包含特殊奖励
-        // Instantiate(specialRewardPrefab, roomCenter, Quaternion.identity);
-    }
-    
-    private void GenerateWallsAndFloors()
-    {
-        // 为每个房间生成墙壁和地板
-        foreach (var room in generatedRooms)
+        int cameraIndex = 0;
+        foreach (var room in rooms.Values)
         {
-            GenerateRoomWallsAndFloor(room);
-        }
-        
-        foreach (var room in hiddenRooms)
-        {
-            GenerateRoomWallsAndFloor(room);
-        }
-    }
-    
-    private void GenerateRoomWallsAndFloor(Room room)
-    {
-        // 生成地板
-        for (int x = room.position.x; x < room.position.x + room.size.x; x++)
-        {
-            for (int y = room.position.y; y < room.position.y + room.size.y; y++)
+            if (cameraIndex < roomCameras.Length && roomCameras[cameraIndex] != null)
             {
-                Vector3 floorPos = new Vector3(x, y, 0);
-                if (floorPrefab != null)
-                {
-                    Instantiate(floorPrefab, floorPos, Quaternion.identity);
-                }
+                room.roomCamera = roomCameras[cameraIndex];
+                room.roomCamera.transform.position = room.worldPosition + Vector3.back * 10f;
+                
+                // 只有起始房间的摄像头开始时是激活的
+                room.roomCamera.Priority = (room.type == RoomType.Start) ? 10 : 0;
+                cameraIndex++;
             }
         }
-        
-        // 生成墙壁（房间边界）
-        // 这里可以添加墙壁生成逻辑
     }
     
-    private void PlacePlayers()
+    // 辅助方法
+    private Vector3 GridToWorldPosition(Vector2Int gridPos)
     {
-        // 在起始房间放置玩家
-        if (generatedRooms.Count > 0)
+        return new Vector3(gridPos.x * roomSpacing, gridPos.y * roomSpacing, 0);
+    }
+    
+    private Vector2Int GetGridOffset(DoorDirection direction)
+    {
+        switch (direction)
         {
-            Room startRoom = generatedRooms[0];
-            Vector3 playerSpawnPos = new Vector3(
-                startRoom.position.x + startRoom.size.x / 2f,
-                startRoom.position.y + startRoom.size.y / 2f,
-                0
-            );
-            
-            // 这里可以实例化玩家预制体
-            // Instantiate(playerPrefab, playerSpawnPos, Quaternion.identity);
+            case DoorDirection.Up: return Vector2Int.up;
+            case DoorDirection.Down: return Vector2Int.down;
+            case DoorDirection.Left: return Vector2Int.left;
+            case DoorDirection.Right: return Vector2Int.right;
+            default: return Vector2Int.zero;
+        }
+    }
+    
+    private DoorDirection GetDoorDirectionFromOffset(Vector2Int offset)
+    {
+        if (offset.y > 0) return DoorDirection.Up;
+        if (offset.y < 0) return DoorDirection.Down;
+        if (offset.x < 0) return DoorDirection.Left;
+        return DoorDirection.Right;
+    }
+    
+    private DoorDirection GetOppositeDoorDirection(DoorDirection direction)
+    {
+        switch (direction)
+        {
+            case DoorDirection.Up: return DoorDirection.Down;
+            case DoorDirection.Down: return DoorDirection.Up;
+            case DoorDirection.Left: return DoorDirection.Right;
+            case DoorDirection.Right: return DoorDirection.Left;
+            default: return DoorDirection.Up;
         }
     }
     
     private void ClearDungeon()
     {
-        // 清理现有的地牢对象
-        GameObject[] dungeonObjects = GameObject.FindGameObjectsWithTag("Dungeon");
-        foreach (var obj in dungeonObjects)
+        // 清理现有房间
+        foreach (var room in rooms.Values)
         {
-            DestroyImmediate(obj);
-        }
-        
-        generatedRooms.Clear();
-        hiddenRooms.Clear();
-        doors.Clear();
-    }
-    
-    // 公共方法：动态调整地图
-    public void AddNewRoom(Vector2Int position, RoomType type)
-    {
-        Room newRoom = new Room(position, new Vector2Int(roomSize, roomSize), type);
-        generatedRooms.Add(newRoom);
-        
-        // 连接到最近的房间
-        Room nearestRoom = FindNearestRoom(newRoom);
-        if (nearestRoom != null)
-        {
-            ConnectTwoRooms(nearestRoom, newRoom);
-        }
-        
-        // 生成房间内容
-        PlaceRoomContent(newRoom);
-        GenerateRoomWallsAndFloor(newRoom);
-    }
-    
-    private Room FindNearestRoom(Room targetRoom)
-    {
-        Room nearestRoom = null;
-        float nearestDistance = float.MaxValue;
-        
-        foreach (var room in generatedRooms)
-        {
-            if (room == targetRoom) continue;
-            
-            float distance = Vector2Int.Distance(targetRoom.GetCenter(), room.GetCenter());
-            if (distance < nearestDistance)
+            if (room.roomInstance != null)
             {
-                nearestDistance = distance;
-                nearestRoom = room;
+                DestroyImmediate(room.roomInstance);
             }
         }
         
-        return nearestRoom;
+        // 清理门触发器
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        foreach (var trigger in triggers)
+        {
+            DestroyImmediate(trigger);
+        }
+        
+        rooms.Clear();
+        connections.Clear();
     }
     
-    // 调试方法：在Scene视图中显示地牢布局
+    // 公共方法
+    public DungeonRoom GetRoom(int roomID)
+    {
+        return rooms.ContainsKey(roomID) ? rooms[roomID] : null;
+    }
+    
+    public void SwitchToRoom(int roomID)
+    {
+        DungeonRoom targetRoom = GetRoom(roomID);
+        if (targetRoom?.roomCamera != null)
+        {
+            // 降低所有摄像头优先级
+            foreach (var camera in roomCameras)
+            {
+                if (camera != null) camera.Priority = 0;
+            }
+            
+            // 提高目标房间摄像头优先级
+            targetRoom.roomCamera.Priority = 10;
+        }
+    }
+    
+    // 调试可视化
     private void OnDrawGizmos()
     {
-        if (generatedRooms == null) return;
+        if (rooms == null) return;
         
-        // 绘制普通房间
-        foreach (var room in generatedRooms)
+        foreach (var room in rooms.Values)
         {
-            Color roomColor = GetRoomColor(room.type);
-            Gizmos.color = roomColor;
-            Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
-            Gizmos.DrawWireCube(roomCenter, new Vector3(room.size.x, room.size.y, 1));
+            // 绘制房间区域
+            Gizmos.color = GetRoomColor(room.type);
+            Gizmos.DrawWireCube(room.worldPosition, new Vector3(roomSize.x, roomSize.y, 1));
+            
+            // 绘制房间ID
+            #if UNITY_EDITOR
+            UnityEditor.Handles.Label(room.worldPosition, room.roomID.ToString());
+            #endif
         }
         
-        // 绘制隐藏房间
-        foreach (var room in hiddenRooms)
-        {
-            Gizmos.color = Color.magenta;
-            Vector3 roomCenter = new Vector3(room.position.x + room.size.x / 2f, room.position.y + room.size.y / 2f, 0);
-            Gizmos.DrawWireCube(roomCenter, new Vector3(room.size.x, room.size.y, 1));
-        }
-        
-        // 绘制门
+        // 绘制连接
         Gizmos.color = Color.yellow;
-        foreach (var door in doors.Values)
+        foreach (var connection in connections.Values)
         {
-            Vector3 doorPos = new Vector3(door.position.x, door.position.y, 0);
-            Gizmos.DrawSphere(doorPos, 0.2f);
+            if (rooms.ContainsKey(connection.fromRoomID) && rooms.ContainsKey(connection.toRoomID))
+            {
+                Vector3 fromPos = rooms[connection.fromRoomID].worldPosition;
+                Vector3 toPos = rooms[connection.toRoomID].worldPosition;
+                Gizmos.DrawLine(fromPos, toPos);
+            }
         }
     }
     
@@ -772,9 +1004,21 @@ public class DungeonGenerator : MonoBehaviour
             case RoomType.End: return Color.blue;
             case RoomType.Treasure: return Color.yellow;
             case RoomType.Shop: return Color.cyan;
-            case RoomType.Large: return Color.gray;
-            case RoomType.Small: return Color.white;
             default: return Color.white;
+        }
+    }
+
+    private bool ValidateRoomConnection(DungeonRoom room, DoorDirection direction)
+    {
+        if (room.doorConfig == null) return false;
+        
+        switch (direction)
+        {
+            case DoorDirection.Up: return room.doorConfig.hasUpDoor;
+            case DoorDirection.Down: return room.doorConfig.hasDownDoor;
+            case DoorDirection.Left: return room.doorConfig.hasLeftDoor;
+            case DoorDirection.Right: return room.doorConfig.hasRightDoor;
+            default: return false;
         }
     }
 } 

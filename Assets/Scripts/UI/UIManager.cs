@@ -57,6 +57,11 @@ public class UIManager : MonoBehaviour
     public Slider sfxVolumeSlider;
     public Toggle fullscreenToggle;
     
+    [Header("房间传送效果")]
+    private GameObject fadePanel;
+    private UnityEngine.UI.Image fadeImage;
+    private Canvas fadeCanvas;
+    
     // 控制说明文本（网络联机统一方案）
     private readonly string controlsInfo = 
         "网络联机游戏控制说明:\n\n" +
@@ -527,4 +532,86 @@ public class UIManager : MonoBehaviour
         }
     }
     */
+    
+    /// <summary>
+    /// 淡出效果
+    /// </summary>
+    /// <param name="duration">淡出时间</param>
+    /// <param name="onComplete">淡出完成回调</param>
+    public void FadeOut(float duration, System.Action onComplete = null)
+    {
+        CreateFadePanelIfNeeded();
+        StartCoroutine(FadeCoroutine(0f, 1f, duration, onComplete));
+    }
+
+    /// <summary>
+    /// 淡入效果
+    /// </summary>
+    /// <param name="duration">淡入时间</param>
+    /// <param name="onComplete">淡入完成回调</param>
+    public void FadeIn(float duration, System.Action onComplete = null)
+    {
+        CreateFadePanelIfNeeded();
+        StartCoroutine(FadeCoroutine(1f, 0f, duration, onComplete));
+    }
+
+    private void CreateFadePanelIfNeeded()
+    {
+        if (fadePanel != null) return;
+        
+        // 创建专用的淡入淡出Canvas
+        GameObject canvasObj = new GameObject("FadeCanvas");
+        fadeCanvas = canvasObj.AddComponent<Canvas>();
+        fadeCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        fadeCanvas.sortingOrder = 1000; // 确保在最顶层
+        canvasObj.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+        DontDestroyOnLoad(canvasObj);
+        
+        // 创建淡入淡出面板
+        fadePanel = new GameObject("FadePanel");
+        fadePanel.transform.SetParent(canvasObj.transform, false);
+        
+        // 添加RectTransform并设置为全屏
+        RectTransform rectTransform = fadePanel.AddComponent<RectTransform>();
+        rectTransform.anchorMin = Vector2.zero;
+        rectTransform.anchorMax = Vector2.one;
+        rectTransform.offsetMin = Vector2.zero;
+        rectTransform.offsetMax = Vector2.zero;
+        
+        // 添加Image组件
+        fadeImage = fadePanel.AddComponent<UnityEngine.UI.Image>();
+        fadeImage.color = new Color(0, 0, 0, 0); // 黑色，初始透明
+        
+        // 初始状态为不可见
+        fadePanel.SetActive(false);
+    }
+
+    private IEnumerator FadeCoroutine(float startAlpha, float targetAlpha, float duration, System.Action onComplete)
+    {
+        CreateFadePanelIfNeeded();
+        
+        if (fadePanel != null) fadePanel.SetActive(true);
+        
+        float elapsed = 0f;
+        Color color = fadeImage.color;
+        
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float alpha = Mathf.Lerp(startAlpha, targetAlpha, elapsed / duration);
+            color.a = alpha;
+            fadeImage.color = color;
+            yield return null;
+        }
+        
+        color.a = targetAlpha;
+        fadeImage.color = color;
+        
+        if (targetAlpha <= 0f && fadePanel != null)
+        {
+            fadePanel.SetActive(false);
+        }
+        
+        onComplete?.Invoke();
+    }
 } 

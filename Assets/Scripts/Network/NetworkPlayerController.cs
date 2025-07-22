@@ -38,20 +38,91 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         playerController = GetComponent<PlayerController>();
         rb = GetComponent<Rigidbody2D>();
         
+        // 检查PhotonView和Owner是否有效
+        if (photonView == null)
+        {
+            Debug.LogError("NetworkPlayerController: PhotonView组件未找到！");
+            return;
+        }
+        
         // 检查是否是本地玩家
         isLocalPlayer = photonView.IsMine;
-        networkPlayerID = photonView.Owner.ActorNumber;
+        
+        // 安全获取网络玩家ID
+        if (photonView.Owner != null)
+        {
+            networkPlayerID = photonView.Owner.ActorNumber;
+        }
+        else
+        {
+            // 如果Owner为空，使用备用方案
+            if (isLocalPlayer && PhotonNetwork.LocalPlayer != null)
+            {
+                networkPlayerID = PhotonNetwork.LocalPlayer.ActorNumber;
+            }
+            else
+            {
+                networkPlayerID = -1; // 默认值
+                Debug.LogWarning("NetworkPlayerController: PhotonView.Owner为空，使用默认ID");
+            }
+        }
         
         if (isLocalPlayer)
         {
             // 本地玩家设置
-            playerController.playerID = networkPlayerID;
+            if (playerController != null)
+            {
+                playerController.playerID = networkPlayerID;
+            }
             SetupLocalPlayer();
         }
         else
         {
-            // 远程玩家设置
+            // 远程玩家设置 
             SetupRemotePlayer();
+        }
+    }
+    
+    private void Start()
+    {
+        // 检查PhotonView和Owner是否有效
+        if (photonView == null)
+        {
+            Debug.LogError("NetworkPlayerController: PhotonView组件未找到！");
+            return;
+        }
+        
+        // ✅ 修复：更好的本地玩家检测
+        if (PhotonNetwork.IsConnected)
+        {
+            // 网络模式
+            isLocalPlayer = photonView.IsMine;
+            
+            if (photonView.Owner != null)
+            {
+                networkPlayerID = photonView.Owner.ActorNumber;
+            }
+            else if (isLocalPlayer && PhotonNetwork.LocalPlayer != null)
+            {
+                networkPlayerID = PhotonNetwork.LocalPlayer.ActorNumber;
+            }
+            
+            if (isLocalPlayer)
+            {
+                SetupLocalPlayer();
+            }
+            else
+            {
+                SetupRemotePlayer();
+            }
+        }
+        else
+        {
+            // ✅ 单机模式：不干预PlayerController
+            Debug.Log("单机模式：NetworkPlayerController 不干预 PlayerController");
+            isLocalPlayer = true;
+            networkPlayerID = 1;
+            // 不禁用PlayerController，让它正常工作
         }
     }
     
