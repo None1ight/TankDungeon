@@ -185,8 +185,24 @@ public class UIManager : MonoBehaviour
     
     public void ShowGameUI()
     {
+        Debug.Log("UIManager: 显示游戏UI");
         HideAllPanels();
-        if (gameUIPanel != null) gameUIPanel.SetActive(true);
+        
+        if (gameUIPanel != null) 
+        {
+            gameUIPanel.SetActive(true);
+            Debug.Log("游戏UI面板已激活");
+        }
+        else
+        {
+            Debug.LogError("gameUIPanel is null!");
+        }
+        
+        // 通知游戏管理器进入游戏状态
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.SetGameState(GameManager.GameState.Playing);
+        }
     }
     
     public void ShowPauseMenu()
@@ -330,6 +346,8 @@ public class UIManager : MonoBehaviour
     
     private void HideAllPanels()
     {
+        Debug.Log("隐藏所有网络UI面板");
+        
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (gameUIPanel != null) gameUIPanel.SetActive(false);
         if (pausePanel != null) pausePanel.SetActive(false);
@@ -338,6 +356,13 @@ public class UIManager : MonoBehaviour
         if (upgradePanel != null) upgradePanel.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (controlsPanel != null) controlsPanel.SetActive(false);
+        
+        // 隐藏网络相关面板
+        NetworkUIManager networkUI = FindObjectOfType<NetworkUIManager>();
+        if (networkUI != null)
+        {
+            networkUI.HideAllPanels();
+        }
     }
     
     public void UpdateLevelText(int level)
@@ -361,14 +386,43 @@ public class UIManager : MonoBehaviour
     // 按钮事件处理
     private void OnStartGameClicked()
     {
-        GameManager.Instance?.StartNewGame(false);
-        ShowGameUI();
+        Debug.Log("单人游戏按钮被点击");
+        
+        // 隐藏主菜单
+        HideAllPanels();
+        
+        // 启动单人游戏
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.StartNewGame(false); // false表示单人游戏
+        }
+        else
+        {
+            Debug.LogError("GameManager实例未找到！");
+        }
     }
     
     private void OnMultiplayerClicked()
     {
-        GameManager.Instance?.StartNewGame(true);
-        ShowGameUI();
+        // 显示网络连接界面，而不是直接开始游戏
+        ShowNetworkConnectionUI();
+    }
+
+    // 新增方法：显示网络连接界面
+    public void ShowNetworkConnectionUI()
+    {
+        HideAllPanels();
+        
+        // 找到NetworkUIManager并显示连接界面
+        NetworkUIManager networkUI = FindObjectOfType<NetworkUIManager>();
+        if (networkUI != null)
+        {
+            networkUI.ShowConnectionPanel();
+        }
+        else
+        {
+            Debug.LogError("NetworkUIManager未找到！");
+        }
     }
     
     private void OnSettingsClicked()

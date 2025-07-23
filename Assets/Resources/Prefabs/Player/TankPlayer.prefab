@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 7655197564905818954}
   - component: {fileID: 7431675897218955231}
   m_Layer: 0
-  m_Name: 'TankPlayer '
+  m_Name: TankPlayer
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

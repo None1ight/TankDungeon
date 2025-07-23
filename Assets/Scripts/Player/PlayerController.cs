@@ -70,6 +70,43 @@ public class PlayerController : MonoBehaviourPun
     
     public TankUpgrades upgrades = new TankUpgrades();
     
+    // 新增：统一的控制检查方法
+    private bool CanPlayerControl()
+    {
+        // 如果是多人游戏模式
+        if (isMultiplayerGame())
+        {
+            // 多人模式：只有拥有者可以控制
+            if (photonView != null)
+            {
+                return photonView.IsMine;
+            }
+            else
+            {
+                Debug.LogWarning("多人模式下玩家没有PhotonView组件");
+                return false;
+            }
+        }
+        else
+        {
+            // 单人模式：可以直接控制
+            return true;
+        }
+    }
+
+    // 新增：检查是否是多人游戏
+    private bool isMultiplayerGame()
+    {
+        // 检查GameManager中的多人模式标记
+        if (GameManager.Instance != null)
+        {
+            return GameManager.Instance.isMultiplayer;
+        }
+        
+        // 备用检查：是否连接到Photon并在房间中
+        return PhotonNetwork.IsConnected && PhotonNetwork.InRoom;
+    }
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -85,7 +122,7 @@ public class PlayerController : MonoBehaviourPun
         // 玩家注册
         if (GameManager.Instance != null)
         {
-            if (photonView != null && PhotonNetwork.IsConnected)
+            if (isMultiplayerGame() && photonView != null && PhotonNetwork.IsConnected)
             {
                 if (photonView.IsMine)
                 {
@@ -95,12 +132,13 @@ public class PlayerController : MonoBehaviourPun
             }
             else
             {
+                // 单人模式
                 playerID = 1;
                 GameManager.Instance.RegisterPlayer(this);
             }
         }
         
-        Debug.Log($"PlayerController Awake - PlayerID: {playerID}");
+        Debug.Log($"PlayerController Awake - PlayerID: {playerID}, IsMultiplayer: {isMultiplayerGame()}");
     }
     
     private void Start()
@@ -119,6 +157,9 @@ public class PlayerController : MonoBehaviourPun
         }
         
         Debug.Log($"PlayerController Start - 坦克身体: {tankBody != null}, 炮台: {turret != null}");
+        
+        // 调试控制状态
+        DebugPlayerControlState();
     }
     
     private void InitializeTankComponents()
@@ -204,13 +245,15 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
+    // 修改Update方法，正确处理单人/多人模式
     private void Update()
     {
-        bool canControl = ShouldProcessInput();
+        // 检查是否可以控制（区分单人和多人模式）
+        bool canControl = CanPlayerControl();
         
         if (debugInput)
         {
-            Debug.Log($"Player {playerID} - CanControl: {canControl}, Alive: {isAlive}");
+            Debug.Log($"Player {playerID} - CanControl: {canControl}, Alive: {isAlive}, IsMultiplayer: {isMultiplayerGame()}, IsMine: {photonView?.IsMine}");
         }
         
         if (!canControl) return;
@@ -231,9 +274,12 @@ public class PlayerController : MonoBehaviourPun
             DebugCurrentState();
         }
     }
-    
+
     private void FixedUpdate()
     {
+        // 检查是否可以控制物理
+        if (!CanPlayerControl()) return;
+        
         if (!ShouldProcessInput()) return;
         
         HandleMovement();
@@ -507,6 +553,24 @@ public class PlayerController : MonoBehaviourPun
         Debug.Log($"瞄准方向: {aimDirection}");
     }
     
+    // 添加调试方法
+    [ContextMenu("调试玩家控制状态")]
+    public void DebugPlayerControlState()
+    {
+        Debug.Log("=== 玩家控制状态调试 ===");
+        Debug.Log($"PlayerID: {playerID}");
+        Debug.Log($"IsAlive: {isAlive}");
+        Debug.Log($"IsMultiplayerGame: {isMultiplayerGame()}");
+        Debug.Log($"PhotonView存在: {photonView != null}");
+        Debug.Log($"PhotonView.IsMine: {photonView?.IsMine}");
+        Debug.Log($"CanPlayerControl: {CanPlayerControl()}");
+        Debug.Log($"ShouldProcessInput: {ShouldProcessInput()}");
+        Debug.Log($"ForceEnableControl: {forceEnableControl}");
+        Debug.Log($"GameManager.isMultiplayer: {GameManager.Instance?.isMultiplayer}");
+        Debug.Log($"PhotonNetwork.IsConnected: {PhotonNetwork.IsConnected}");
+        Debug.Log($"PhotonNetwork.InRoom: {PhotonNetwork.InRoom}");
+    }
+    
     // 其他必要方法
     public void TakeDamage(float damage)
     {
@@ -555,5 +619,33 @@ public class PlayerController : MonoBehaviourPun
     private void OnDestroy()
     {
         GameManager.Instance?.UnregisterPlayer(this);
+    }
+
+    // 修改网络同步方法，添加空值检查
+    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
+    {
+        // 只在多人模式下进行网络同步
+        if (!isMultiplayerGame()) return;
+        
+        if (stream.IsWriting)
+        {
+            // 发送数据
+            stream.SendNext(transform.position);
+            stream.SendNext(transform.rotation);
+            if (tankBody != null)
+                stream.SendNext(tankBody.rotation);
+            if (turret != null)
+                stream.SendNext(turret.rotation);
+        }
+        else
+        {
+            // 接收数据
+            transform.position = (Vector3)stream.ReceiveNext();
+            transform.rotation = (Quaternion)stream.ReceiveNext();
+            if (tankBody != null)
+                tankBody.rotation = (Quaternion)stream.ReceiveNext();
+            if (turret != null)
+                turret.rotation = (Quaternion)stream.ReceiveNext();
+        }
     }
 } 

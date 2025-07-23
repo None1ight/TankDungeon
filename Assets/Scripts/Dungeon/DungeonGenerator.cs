@@ -30,6 +30,7 @@ public class DungeonGenerator : MonoBehaviour
     private Dictionary<int, RoomConnection> connections = new Dictionary<int, RoomConnection>();
     private int currentRoomID = 0;
     private int connectionIDCounter = 0;
+    private Transform dungeonParent; // 地牢父物体
     
     [System.Serializable]
     public class DungeonRoom
@@ -89,14 +90,15 @@ public class DungeonGenerator : MonoBehaviour
         
         try
         {
-        ClearDungeon();
-        GenerateRoomLayout();
-        DetermineRoomConnections();
-        InstantiateRooms();
-        SetupConnections();
-        SetupCameras();
-        
-        Debug.Log($"地牢生成完成 - 房间数: {rooms.Count}");
+            ClearDungeon();
+            CreateDungeonParent();
+            GenerateRoomLayout();
+            DetermineRoomConnections();
+            InstantiateRooms();
+            SetupConnections();
+            SetupCameras();
+            
+            Debug.Log($"地牢生成完成 - 房间数: {rooms.Count}");
         }
         catch (System.Exception e)
         {
@@ -108,12 +110,25 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
+    private void CreateDungeonParent()
+    {
+        // 创建地牢父物体
+        GameObject dungeonParentObj = new GameObject($"Dungeon_Level_{Time.time}");
+        dungeonParent = dungeonParentObj.transform;
+        dungeonParent.position = Vector3.zero;
+        
+        Debug.Log($"创建地牢父物体: {dungeonParentObj.name}");
+    }
+    
     private void CreateEmergencyDungeon()
     {
         Debug.Log("创建紧急备用地牢");
         
         // 清理可能的残留
         ClearDungeon();
+        
+        // 创建地牢父物体
+        CreateDungeonParent();
         
         // 创建单个房间
         Vector3 roomPos = Vector3.zero;
@@ -673,7 +688,7 @@ public class DungeonGenerator : MonoBehaviour
             
             if (roomPrefab != null)
             {
-                room.roomInstance = Instantiate(roomPrefab, room.worldPosition, Quaternion.identity);
+                room.roomInstance = Instantiate(roomPrefab, room.worldPosition, Quaternion.identity, dungeonParent);
                 room.roomInstance.name = $"Room_{room.roomID}_{room.type}_Config{configID}";
                 
                 // 获取并验证房间的门配置组件
@@ -729,7 +744,7 @@ public class DungeonGenerator : MonoBehaviour
         
         if (fallbackPrefab != null)
         {
-            room.roomInstance = Instantiate(fallbackPrefab, room.worldPosition, Quaternion.identity);
+            room.roomInstance = Instantiate(fallbackPrefab, room.worldPosition, Quaternion.identity, dungeonParent);
             room.roomInstance.name = $"Room_{room.roomID}_{room.type}_Fallback";
             
             RoomDoorConfiguration doorConfig = room.roomInstance.GetComponent<RoomDoorConfiguration>();
@@ -864,6 +879,8 @@ public class DungeonGenerator : MonoBehaviour
         teleporter.Initialize(connection, isFromRoom, this);
         
         triggerObj.tag = "DoorTrigger";
+        
+        Debug.Log($"创建门触发器: {triggerObj.name} 在房间 {spawnPoint.parent.name} 的 {spawnPoint.name} 位置");
     }
     
     private void SetupCameras()
@@ -937,6 +954,13 @@ public class DungeonGenerator : MonoBehaviour
         foreach (var trigger in triggers)
         {
             DestroyImmediate(trigger);
+        }
+        
+        // 清理地牢父物体
+        if (dungeonParent != null)
+        {
+            DestroyImmediate(dungeonParent.gameObject);
+            dungeonParent = null;
         }
         
         rooms.Clear();

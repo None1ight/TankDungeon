@@ -40,6 +40,9 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             
             // 确保PhotonNetwork设置正确
             PhotonNetwork.AutomaticallySyncScene = true;
+            
+            // 注册预制体
+            RegisterPrefabs();
         }
         else
         {
@@ -118,22 +121,63 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     #endregion
 
     #region 玩家管理
+    // 修改SpawnPlayer方法，让每个玩家都生成自己的坦克
     public void SpawnPlayer()
     {
-        if (!PhotonNetwork.InRoom || playerPrefab == null) return;
-
-        Vector3 spawnPosition = GetRandomSpawnPosition();
-        GameObject player = PhotonNetwork.Instantiate(playerPrefab.name, spawnPosition, Quaternion.identity);
-
-        // 设置玩家信息
-        PlayerController playerController = player.GetComponent<PlayerController>();
-        if (playerController != null)
+        Debug.Log("PhotonNetworkManager: 开始生成玩家");
+        
+        if (!PhotonNetwork.InRoom)
         {
-            playerController.playerID = PhotonNetwork.LocalPlayer.ActorNumber;
+            Debug.LogError("不在房间中，无法生成玩家");
+            return;
+        }
+        
+        if (playerPrefab == null)
+        {
+            Debug.LogError("玩家预制体未设置");
+            return;
         }
 
-        OnPlayerSpawned?.Invoke(spawnPosition);
-        Debug.Log($"玩家生成成功，ID: {PhotonNetwork.LocalPlayer.ActorNumber}");
+        // 检查是否已经生成过
+        if (hasSpawnedInThisSession)
+        {
+            Debug.Log("本次会话已经生成过玩家，跳过重复生成");
+            return;
+        }
+
+        // 每个客户端都生成自己的玩家，不限制只有主机生成
+        Debug.Log($"玩家 {PhotonNetwork.LocalPlayer.ActorNumber} 开始生成自己的坦克");
+
+        // 获取预制体名称和路径
+        string prefabName = playerPrefab.name.Trim();
+        string resourcePath = GetResourcePath(playerPrefab);
+        
+        Debug.Log($"生成预制体: '{prefabName}'");
+        Debug.Log($"资源路径: '{resourcePath}'");
+
+        Vector3 spawnPosition = GetRandomSpawnPosition();
+        Debug.Log($"生成位置: {spawnPosition}");
+        
+        try
+        {
+            // 每个玩家生成自己的坦克
+            GameObject player = PhotonNetwork.Instantiate(resourcePath, spawnPosition, Quaternion.identity);
+            
+            if (player != null)
+            {
+                hasSpawnedInThisSession = true; // 设置生成标记
+                SetupPlayer(player);
+            }
+            else
+            {
+                Debug.LogError("玩家生成失败");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"生成玩家时发生错误: {e.Message}");
+            TryAlternativeSpawnMethod(prefabName, spawnPosition);
+        }
     }
 
     private Vector3 GetRandomSpawnPosition()
@@ -235,6 +279,7 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         Debug.Log("房间创建成功");
     }
 
+    // 修改OnJoinedRoom方法，移除自动生成
     public void OnJoinedRoom()
     {
         Debug.Log($"加入房间成功: {PhotonNetwork.CurrentRoom.Name}");
@@ -242,14 +287,20 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         
         OnJoinedRoomEvent?.Invoke();
 
-        // 生成玩家
-        SpawnPlayer();
+        // 移除自动生成，改为在游戏开始时生成
+        // if (PhotonNetwork.IsMasterClient)
+        // {
+        //     SpawnPlayer();
+        // }
     }
 
     public void OnLeftRoom()
     {
         Debug.Log("离开房间");
         OnLeftRoomEvent?.Invoke();
+        
+        // 重置生成标记
+        hasSpawnedInThisSession = false;
     }
 
     public void OnCreateRoomFailed(short returnCode, string message)
@@ -276,10 +327,17 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         CreateRoom();
     }
 
+    // 修改OnPlayerEnteredRoom方法，新玩家加入时由主机生成
     public void OnPlayerEnteredRoom(Player newPlayer)
     {
         Debug.Log($"玩家 {newPlayer.NickName} 加入了房间");
         OnPlayerEnteredRoomEvent?.Invoke(newPlayer);
+        
+        // 移除为新玩家生成的逻辑，让每个玩家自己生成
+        // if (PhotonNetwork.IsMasterClient && newPlayer.ActorNumber != PhotonNetwork.LocalPlayer.ActorNumber)
+        // {
+        //     StartCoroutine(SpawnPlayerForNewPlayer(newPlayer.ActorNumber));
+        // }
     }
 
     public void OnPlayerLeftRoom(Player otherPlayer)
@@ -368,4 +426,96 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         }
     }
     #endregion
+
+    // 新增：注册预制体方法
+    private void RegisterPrefabs()
+    {
+        if (playerPrefab != null)
+        {
+            string prefabName = playerPrefab.name.Trim();
+            Debug.Log($"注册玩家预制体: {prefabName}");
+            
+            // 检查预制体是否在Resources文件夹中
+            string resourcePath = GetResourcePath(playerPrefab);
+            Debug.Log($"预制体资源路径: {resourcePath}");
+            
+            // 验证预制体是否可以加载
+            GameObject testPrefab = Resources.Load<GameObject>(resourcePath);
+            if (testPrefab != null)
+            {
+                Debug.Log($"预制体加载成功: {resourcePath}");
+            }
+            else
+            {
+                Debug.LogError($"无法从Resources加载预制体: {resourcePath}");
+            }
+        }
+        else
+        {
+            Debug.LogError("playerPrefab未设置！");
+        }
+    }
+
+    // 新增：获取预制体的Resources路径
+    private string GetResourcePath(GameObject prefab)
+    {
+        string assetPath = UnityEditor.AssetDatabase.GetAssetPath(prefab);
+        Debug.Log($"预制体完整路径: {assetPath}");
+        
+        // 查找"Resources"在路径中的位置
+        int resourcesIndex = assetPath.IndexOf("/Resources/");
+        if (resourcesIndex != -1)
+        {
+            // 提取Resources文件夹后的路径，去掉.prefab扩展名
+            string resourcePath = assetPath.Substring(resourcesIndex + 11); // "/Resources/" 长度为11
+            resourcePath = resourcePath.Replace(".prefab", "");
+            return resourcePath;
+        }
+        else
+        {
+            Debug.LogError($"预制体不在Resources文件夹中: {assetPath}");
+            return prefab.name;
+        }
+    }
+
+    // 修改备用生成方法
+    private void TryAlternativeSpawnMethod(string prefabName, Vector3 spawnPosition)
+    {
+        Debug.Log("尝试备用生成方法...");
+        
+        try
+        {
+            // 方法1：直接使用预制体名称
+            GameObject player = PhotonNetwork.Instantiate(prefabName, spawnPosition, Quaternion.identity);
+            if (player != null)
+            {
+                Debug.Log("备用方法1成功");
+                hasSpawnedInThisSession = true;
+                SetupPlayer(player);
+                return;
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"备用方法1失败: {e.Message}");
+        }
+        
+        Debug.LogError("所有生成方法都失败了");
+    }
+
+    // 新增：设置玩家
+    private void SetupPlayer(GameObject player)
+    {
+        PlayerController playerController = player.GetComponent<PlayerController>();
+        if (playerController != null)
+        {
+            playerController.playerID = PhotonNetwork.LocalPlayer.ActorNumber;
+            Debug.Log($"玩家设置成功，ID: {PhotonNetwork.LocalPlayer.ActorNumber}");
+        }
+        
+        OnPlayerSpawned?.Invoke(player.transform.position);
+    }
+
+    // 新增：生成标记
+    private bool hasSpawnedInThisSession = false;
 } 

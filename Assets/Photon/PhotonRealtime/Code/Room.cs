@@ -347,6 +347,10 @@ namespace Photon.Realtime
             this.autoCleanUp = (roomFlags & (int)RoomOptionBit.DeleteCacheOnLeave) != 0;
         }
 
+        /// <summary>
+        /// 缓存属性
+        /// </summary>
+        /// <param name="propertiesToCache"></param>
         protected internal override void InternalCacheProperties(Hashtable propertiesToCache)
         {
             int oldMasterId = this.masterClientId;
