@@ -12,20 +12,20 @@ public class NetworkUIManager : MonoBehaviour
     public GameObject connectionPanel;
     public Button connectButton;
     public Button disconnectButton;
-    public TextMeshProUGUI connectionStatusText;
+    public Text connectionStatusText;
     
     [Header("房间界面")]
     public GameObject roomPanel;
     public Button createRoomButton;
     public Button joinRoomButton;
     public Button joinRandomButton;
-    public TMP_InputField roomNameInput;
-    public TextMeshProUGUI roomStatusText;
+    public InputField roomNameInput;
+    public Text roomStatusText;
     
     [Header("游戏界面")]
-    public GameObject gamePanel;
-    public TextMeshProUGUI playerCountText;
-    public TextMeshProUGUI networkStatusText;
+    public GameObject gameConnectPanel;
+    public Text playerCountText;
+    public Text networkStatusText;
     public Button leaveRoomButton;
     
     [Header("玩家列表")]
@@ -33,9 +33,9 @@ public class NetworkUIManager : MonoBehaviour
     public GameObject playerListItemPrefab;
     
     [Header("设置")]
-    public TMP_InputField playerNameInput;
+    public InputField playerNameInput;
     public Slider maxPlayersSlider;
-    public TextMeshProUGUI maxPlayersText;
+    public Text maxPlayersText;
     
     private readonly List<GameObject> playerListItems = new();
     
@@ -315,7 +315,7 @@ public class NetworkUIManager : MonoBehaviour
         if (playerListItemPrefab != null && playerListContent != null)
         {
             GameObject item = Instantiate(playerListItemPrefab, playerListContent);
-            TextMeshProUGUI nameText = item.GetComponentInChildren<TextMeshProUGUI>();
+            Text nameText = item.GetComponentInChildren<Text>();
             
             if (nameText != null)
             {
@@ -341,21 +341,21 @@ public class NetworkUIManager : MonoBehaviour
     {
         if (connectionPanel != null) connectionPanel.SetActive(true);
         if (roomPanel != null) roomPanel.SetActive(false);
-        if (gamePanel != null) gamePanel.SetActive(false);
+        if (gameConnectPanel != null) gameConnectPanel.SetActive(false);
     }
     
     private void ShowRoomPanel()
     {
         if (connectionPanel != null) connectionPanel.SetActive(false);
         if (roomPanel != null) roomPanel.SetActive(true);
-        if (gamePanel != null) gamePanel.SetActive(false);
+        if (gameConnectPanel != null) gameConnectPanel.SetActive(false);
     }
     
     private void ShowGamePanel()
     {
         if (connectionPanel != null) connectionPanel.SetActive(false);
         if (roomPanel != null) roomPanel.SetActive(false);
-        if (gamePanel != null) gamePanel.SetActive(true);
+        if (gameConnectPanel != null) gameConnectPanel.SetActive(true);
     }
     
     #endregion
@@ -378,7 +378,7 @@ public class NetworkUIManager : MonoBehaviour
         }
         else if (PhotonNetwork.InRoom)
         {
-            if (gamePanel != null && !gamePanel.activeSelf)
+            if (gameConnectPanel != null && !gameConnectPanel.activeSelf)
             {
                 ShowGamePanel();
                 UpdatePlayerList();
