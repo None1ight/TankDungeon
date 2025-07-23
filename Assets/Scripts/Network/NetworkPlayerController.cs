@@ -189,10 +189,12 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
         
         // 发送射击数据到服务器
+        /*
         if (isAiming && (Input.GetKeyDown(playerController.fireKey) || Input.GetMouseButtonDown(0)))
         {
             photonView.RPC("FireBullet", RpcTarget.All, aimDirection, networkPlayerID);
         }
+        */
     }
     
     private void ApplyNetworkInput()
@@ -308,6 +310,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     }
     
     // RPC方法：服务器权威的射击
+    /*
     [PunRPC]
     public void FireBullet(Vector2 direction, int shooterID)
     {
@@ -330,6 +333,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
             playerController.Fire();
         }
     }
+    */
     
     // RPC方法：服务器权威的伤害
     [PunRPC]

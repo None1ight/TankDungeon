@@ -415,6 +415,12 @@ public class PlayerController : MonoBehaviourPun
             float newAngle = Mathf.LerpAngle(currentAngle, targetTurretAngle, turretRotationSpeed2 * Time.deltaTime);
             turret.rotation = Quaternion.Euler(0, 0, newAngle);
             
+            // ✅ 新增：同步炮台角度到其他客户端
+            if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+            {
+                photonView.RPC("SyncTurretRotation", RpcTarget.Others, newAngle);
+            }
+            
             if (debugRotation)
             {
                 Debug.Log($"炮台旋转 - 目标角度: {targetAngle:F1}°, 当前角度: {currentAngle:F1}°, 新角度: {newAngle:F1}°");
@@ -490,23 +496,55 @@ public class PlayerController : MonoBehaviourPun
             return;
         }
         
-        // ✅ 简化版：总是使用本地实例化
-        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
+        // ✅ 检查是否已经是RPC调用（避免重复发射）
+        if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+        {
+            // 只有拥有者才发送RPC
+            Vector3 firePosition = firePoint.position;
+            Vector2 direction = aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right;
+            float actualBulletSpeed = bulletSpeed;
+            float actualDamage = 25f * upgrades.damageMultiplier;
+            
+            photonView.RPC("FireBulletRPC", RpcTarget.All, 
+                firePosition.x, firePosition.y, 
+                direction.x, direction.y, 
+                actualBulletSpeed, actualDamage, playerID);
+            
+            // 注意：本地子弹由RPC创建，这里不再直接创建
+        }
+        else if (!isMultiplayerGame())
+        {
+            // 单人模式：直接创建子弹
+            CreateBulletLocal(firePoint.position, aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right, bulletSpeed, 25f * upgrades.damageMultiplier, playerID);
+        }
+        
+        AudioManager.Instance?.PlaySound("Shoot");
+        Debug.Log($"子弹发射成功！方向: {aimDirection}");
+    }
+
+    // ✅ 新增：网络同步子弹发射RPC
+    [PunRPC]
+    void FireBulletRPC(float posX, float posY, float dirX, float dirY, float speed, float damage, int shooterID)
+    {
+        Vector3 position = new Vector3(posX, posY, 0);
+        Vector2 direction = new Vector2(dirX, dirY);
+        
+        CreateBulletLocal(position, direction, speed, damage, shooterID);
+    }
+
+    // ✅ 新增：本地创建子弹的统一方法
+    private void CreateBulletLocal(Vector3 position, Vector2 direction, float speed, float damage, int shooterID)
+    {
+        GameObject bullet = Instantiate(bulletPrefab, position, Quaternion.identity);
         
         if (bullet != null)
         {
             Bullet bulletScript = bullet.GetComponent<Bullet>();
             if (bulletScript != null)
             {
-                float actualBulletSpeed = bulletSpeed;
-                float actualDamage = 25f * upgrades.damageMultiplier;
-                
-                bulletScript.Initialize(actualBulletSpeed, actualDamage, playerID);
-                bulletScript.SetDirection(aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right);
+                bulletScript.Initialize(speed, damage, shooterID);
+                bulletScript.SetDirection(direction);
             }
-            
-            AudioManager.Instance?.PlaySound("Shoot");
-            Debug.Log($"子弹发射成功！方向: {aimDirection}");
         }
     }
     
@@ -646,6 +684,16 @@ public class PlayerController : MonoBehaviourPun
                 tankBody.rotation = (Quaternion)stream.ReceiveNext();
             if (turret != null)
                 turret.rotation = (Quaternion)stream.ReceiveNext();
+        }
+    }
+
+    // ✅ 新增：同步炮台旋转RPC
+    [PunRPC]
+    void SyncTurretRotation(float angle)
+    {
+        if (turret != null && !photonView.IsMine)
+        {
+            turret.rotation = Quaternion.Euler(0, 0, angle);
         }
     }
 } 
