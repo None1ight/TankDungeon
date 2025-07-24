@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.Tilemaps;
 using System.Collections.Generic;
 using Cinemachine;
+using Photon.Pun;
 
 public class DungeonGenerator : MonoBehaviour
 {
@@ -22,7 +23,6 @@ public class DungeonGenerator : MonoBehaviour
     public float roomSpacing = 35f; // 房间间距
     
     [Header("摄像头设置")]
-    public CinemachineVirtualCamera[] roomCameras;
     public float cameraTransitionTime = 1f;
     
     // 地牢数据
@@ -50,6 +50,25 @@ public class DungeonGenerator : MonoBehaviour
             gridPosition = gridPos;
             worldPosition = worldPos;
             type = roomType;
+        }
+        
+        // 新增：从房间实例获取摄像头
+        public CinemachineVirtualCamera GetRoomCamera()
+        {
+            if (roomInstance != null)
+            {
+                // 从房间实例中查找VirtualCamera
+                CinemachineVirtualCamera camera = roomInstance.GetComponentInChildren<CinemachineVirtualCamera>();
+                if (camera != null)
+                {
+                    return camera;
+                }
+                else
+                {
+                    Debug.LogWarning($"房间 {roomID} 实例中没有找到CinemachineVirtualCamera组件");
+                }
+            }
+            return null;
         }
     }
     
@@ -209,7 +228,7 @@ public class DungeonGenerator : MonoBehaviour
             rooms.Add(newRoom.roomID, newRoom);
             occupiedPositions.Add(newGridPos);
             
-            Debug.Log($"生成房间 {newRoom.roomID} 在位置 {newGridPos}");
+            //Debug.Log($"生成房间 {newRoom.roomID} 在位置 {newGridPos}");
         }
     }
     
@@ -324,7 +343,7 @@ public class DungeonGenerator : MonoBehaviour
         room1.connectionIDs.Add(connection.connectionID);
         room2.connectionIDs.Add(connection.connectionID);
         
-        Debug.Log($"MST连接: 房间{room1.roomID}({fromDir}) <-> 房间{room2.roomID}({toDir})");
+        //Debug.Log($"MST连接: 房间{room1.roomID}({fromDir}) <-> 房间{room2.roomID}({toDir})");
     }
 
     private void AssignOptimalDoorConfigurations()
@@ -372,7 +391,7 @@ public class DungeonGenerator : MonoBehaviour
                 }
             }
             
-            // ✅ 安全的门配置创建
+            // 安全的门配置创建
             try
             {
                 RoomDoorConfiguration config = new RoomDoorConfiguration();
@@ -853,50 +872,206 @@ public class DungeonGenerator : MonoBehaviour
     
     private Transform GetDoorSpawnPoint(DungeonRoom room, DoorDirection direction)
     {
-        if (room.doorConfig == null) return null;
+        if (room.doorConfig == null)
+        {
+            Debug.LogError($"房间 {room.roomID} 的 doorConfig 为空！");
+            return null;
+        }
+        
+        Transform spawnPoint = null;
+        switch (direction)
+        {
+            case DoorDirection.Up: 
+                spawnPoint = room.doorConfig.upDoorSpawn;
+                break;
+            case DoorDirection.Down: 
+                spawnPoint = room.doorConfig.downDoorSpawn;
+                break;
+            case DoorDirection.Left: 
+                spawnPoint = room.doorConfig.leftDoorSpawn;
+                break;
+            case DoorDirection.Right: 
+                spawnPoint = room.doorConfig.rightDoorSpawn;
+                break;
+            default: 
+                spawnPoint = room.doorConfig.roomCenter;
+                break;
+        }
+        
+        if (spawnPoint == null)
+        {
+            Debug.LogError($"房间 {room.roomID} 在 {direction} 方向缺少传送点！");
+            // 创建默认传送点
+            spawnPoint = CreateDefaultSpawnPoint(room, direction);
+        }
+        
+        Debug.Log($"获取传送点: 房间{room.roomID} {direction}方向 -> {spawnPoint?.name ?? "null"} 位置:{spawnPoint?.position}");
+        return spawnPoint;
+    }
+
+    // 新增：创建默认传送点
+    private Transform CreateDefaultSpawnPoint(DungeonRoom room, DoorDirection direction)
+    {
+        if (room.roomInstance == null)
+        {
+            Debug.LogError($"房间 {room.roomID} 的实例为空，无法创建传送点！");
+            return null;
+        }
+        
+        Vector3 localPosition = Vector3.zero;
+        string spawnName = "";
         
         switch (direction)
         {
-            case DoorDirection.Up: return room.doorConfig.upDoorSpawn;
-            case DoorDirection.Down: return room.doorConfig.downDoorSpawn;
-            case DoorDirection.Left: return room.doorConfig.leftDoorSpawn;
-            case DoorDirection.Right: return room.doorConfig.rightDoorSpawn;
-            default: return room.doorConfig.roomCenter;
+            case DoorDirection.Up:
+                localPosition = Vector3.up * 6f;
+                spawnName = "UpSpawn";
+                break;
+            case DoorDirection.Down:
+                localPosition = Vector3.down * 6f;
+                spawnName = "DownSpawn";
+                break;
+            case DoorDirection.Left:
+                localPosition = Vector3.left * 13f;
+                spawnName = "LeftSpawn";
+                break;
+            case DoorDirection.Right:
+                localPosition = Vector3.right * 13f;
+                spawnName = "RightSpawn";
+                break;
         }
+        
+        GameObject spawnObj = new GameObject(spawnName);
+        spawnObj.transform.SetParent(room.roomInstance.transform);
+        spawnObj.transform.localPosition = localPosition;
+        
+        Debug.Log($"创建默认传送点: {spawnName} 在房间 {room.roomID} 位置 {spawnObj.transform.position}");
+        return spawnObj.transform;
     }
-    
+    /// <summary>
+    /// 创建门触发器
+    /// </summary>
+    /// <param name="connection"> 连接</param>
+    /// <param name="spawnPoint"> 传送点 </param>
+    /// <param name="isFromRoom">  </param>
     private void CreateDoorTrigger(RoomConnection connection, Transform spawnPoint, bool isFromRoom)
     {
+        if (spawnPoint == null)
+        {
+            Debug.LogError($"无法创建门触发器：传送点为空！连接ID: {connection.connectionID}");
+            return;
+        }
+        
         GameObject triggerObj = new GameObject($"DoorTrigger_{connection.connectionID}_{(isFromRoom ? "From" : "To")}");
         triggerObj.transform.position = spawnPoint.position;
         triggerObj.transform.SetParent(spawnPoint);
         
         BoxCollider2D trigger = triggerObj.AddComponent<BoxCollider2D>();
         trigger.isTrigger = true;
-        trigger.size = Vector2.one * 2f;
+        trigger.size = Vector2.one * 2f; // 减小触发器大小，避免重叠
         
         RoomTeleporter teleporter = triggerObj.AddComponent<RoomTeleporter>();
         teleporter.Initialize(connection, isFromRoom, this);
         
         triggerObj.tag = "DoorTrigger";
         
-        Debug.Log($"创建门触发器: {triggerObj.name} 在房间 {spawnPoint.parent.name} 的 {spawnPoint.name} 位置");
+        Debug.Log($"创建门触发器: {triggerObj.name} 在位置 {spawnPoint.position} (房间: {spawnPoint.parent?.name})");
     }
     
     private void SetupCameras()
     {
-        int cameraIndex = 0;
+        DungeonRoom startRoom = null;
+        
+        // 首先找到起始房间
         foreach (var room in rooms.Values)
         {
-            if (cameraIndex < roomCameras.Length && roomCameras[cameraIndex] != null)
+            if (room.type == RoomType.Start)
             {
-                room.roomCamera = roomCameras[cameraIndex];
-                room.roomCamera.transform.position = room.worldPosition + Vector3.back * 10f;
-                
-                // 只有起始房间的摄像头开始时是激活的
-                room.roomCamera.Priority = (room.type == RoomType.Start) ? 10 : 0;
-                cameraIndex++;
+                startRoom = room;
+                break;
             }
+        }
+        
+        // 设置所有摄像头
+        foreach (var room in rooms.Values)
+        {
+            // 从房间实例中获取摄像头
+            room.roomCamera = room.GetRoomCamera();
+            
+            if (room.roomCamera != null)
+            {
+                // 设置摄像头为固定位置模式
+                SetupFixedCamera(room.roomCamera, room.worldPosition);
+                
+                // 设置优先级：起始房间高优先级，其他房间低优先级
+                bool isStartRoom = (room.type == RoomType.Start);
+                room.roomCamera.Priority = isStartRoom ? 10 : 0;
+                
+                // 如果是起始房间，确保摄像头立即激活
+                if (isStartRoom)
+                {
+                    Debug.Log($"设置起始房间摄像头: 房间{room.roomID} 位置{room.worldPosition}");
+                }
+            }
+            else
+            {
+                Debug.LogError($"房间 {room.roomID} 没有找到摄像头！请确保房间预制体包含CinemachineVirtualCamera组件");
+            }
+        }
+        
+        // 确保起始房间摄像头正确激活
+        if (startRoom != null && startRoom.roomCamera != null)
+        {
+            // 强制激活起始房间摄像头
+            ForceActivateCamera(startRoom.roomCamera);
+            Debug.Log($"起始房间摄像头已激活: 房间{startRoom.roomID}");
+        }
+    }
+
+    // 新增：设置固定摄像头
+    private void SetupFixedCamera(CinemachineVirtualCamera camera, Vector3 roomPosition)
+    {
+        // 设置摄像头位置为房间中心
+        camera.transform.position = roomPosition + Vector3.back * 10f;
+        
+        // 移除Follow和LookAt，使摄像头不跟随任何目标
+        camera.Follow = null;
+        camera.LookAt = null;
+        
+        // 获取Body组件并设置为固定位置
+        var body = camera.GetCinemachineComponent<CinemachineFramingTransposer>();
+        if (body != null)
+        {
+            // 设置为固定位置模式
+            body.m_XDamping = 0f;
+            body.m_YDamping = 0f;
+            body.m_ZDamping = 0f;
+            
+            // 设置固定的跟踪偏移
+            body.m_TrackedObjectOffset = Vector3.zero;
+        }
+        
+        // 确保摄像头使用正交投影（2D游戏）
+        camera.m_Lens.Orthographic = true;
+        
+        // 设置合适的视野大小
+        camera.m_Lens.OrthographicSize = 8f;
+        
+        Debug.Log($"设置固定摄像头: 位置{roomPosition}");
+    }
+
+    // 新增：强制激活摄像头
+    private void ForceActivateCamera(CinemachineVirtualCamera camera)
+    {
+        // 确保摄像头优先级最高
+        camera.Priority = 10;
+        
+        // 立即更新摄像头状态
+        var brain = Camera.main?.GetComponent<CinemachineBrain>();
+        if (brain != null)
+        {
+            brain.enabled = false;
+            brain.enabled = true;
         }
     }
     
@@ -950,11 +1125,7 @@ public class DungeonGenerator : MonoBehaviour
         }
         
         // 清理门触发器
-        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
-        foreach (var trigger in triggers)
-        {
-            DestroyImmediate(trigger);
-        }
+        ClearDoorTriggers();
         
         // 清理地牢父物体
         if (dungeonParent != null)
@@ -973,20 +1144,48 @@ public class DungeonGenerator : MonoBehaviour
         return rooms.ContainsKey(roomID) ? rooms[roomID] : null;
     }
     
-    public void SwitchToRoom(int roomID)
+    public void SwitchToRoom(int roomID, Camera playerCamera)
     {
+        // Ignore calls from non-local players
+        if (playerCamera == null) return;
+
         DungeonRoom targetRoom = GetRoom(roomID);
-        if (targetRoom?.roomCamera != null)
+        if (targetRoom == null) return;
+        
+        // Deactivate all virtual cameras first to avoid conflicts
+        foreach (var room in rooms.Values)
         {
-            // 降低所有摄像头优先级
-            foreach (var camera in roomCameras)
+            var vcam = room.GetRoomCamera();
+            if (vcam != null)
             {
-                if (camera != null) camera.Priority = 0;
+                vcam.Priority = 0;
             }
-            
-            // 提高目标房间摄像头优先级
-            targetRoom.roomCamera.Priority = 10;
         }
+        
+        // Activate the target room's camera
+        var targetVcam = targetRoom.GetRoomCamera();
+        if (targetVcam != null)
+        {
+            targetVcam.Priority = 10;
+
+            // Force the specific player's brain to update
+            var brain = playerCamera.GetComponent<Cinemachine.CinemachineBrain>();
+            if (brain != null)
+            {
+                brain.enabled = false;
+                brain.enabled = true;
+            }
+        }
+    }
+
+    // 新增：重置摄像头到固定位置
+    private void ResetCameraToFixedPosition(CinemachineVirtualCamera camera, Vector3 roomPosition)
+    {
+        camera.transform.position = roomPosition + Vector3.back * 10f;
+        
+        // 确保摄像头不跟随任何目标
+        camera.Follow = null;
+        camera.LookAt = null;
     }
     
     // 调试可视化
@@ -1044,5 +1243,461 @@ public class DungeonGenerator : MonoBehaviour
             case DoorDirection.Right: return room.doorConfig.hasRightDoor;
             default: return false;
         }
+    }
+
+    // 新增：调试摄像头状态
+    [ContextMenu("调试摄像头状态")]
+    public void DebugCameraStatus()
+    {
+        Debug.Log("=== 摄像头状态调试 ===");
+        
+        foreach (var room in rooms.Values)
+        {
+            if (room.roomCamera != null)
+            {
+                Debug.Log($"房间 {room.roomID} ({room.type}): " +
+                         $"摄像头优先级={room.roomCamera.Priority}, " +
+                         $"位置={room.roomCamera.transform.position}, " +
+                         $"Follow={room.roomCamera.Follow}, " +
+                         $"LookAt={room.roomCamera.LookAt}");
+            }
+        }
+        
+        // 检查当前激活的摄像头
+        var brain = Camera.main?.GetComponent<CinemachineBrain>();
+        if (brain != null)
+        {
+            var activeCamera = brain.ActiveVirtualCamera;
+            if (activeCamera != null)
+            {
+                Debug.Log($"当前激活的摄像头: {activeCamera.Name}");
+            }
+        }
+        
+        Debug.Log("=== 调试完成 ===");
+    }
+
+    // 新增：手动激活起始房间摄像头
+    [ContextMenu("激活起始房间摄像头")]
+    public void ActivateStartRoomCamera()
+    {
+        foreach (var room in rooms.Values)
+        {
+            if (room.type == RoomType.Start && room.roomCamera != null)
+            {
+                // 降低所有摄像头优先级
+                // 移除这些行
+                // foreach (var camera in roomCameras)
+                // {
+                //     if (camera != null) camera.Priority = 0;
+                // }
+                
+                // 激活起始房间摄像头
+                room.roomCamera.Priority = 10;
+                Debug.Log($"手动激活起始房间摄像头: 房间{room.roomID}");
+                break;
+            }
+        }
+    }
+
+    // 新增：测试传送功能
+    [ContextMenu("测试房间传送")]
+    public void TestRoomTeleportation()
+    {
+        Debug.Log("=== 测试房间传送 ===");
+        
+        // 找到玩家
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            Debug.LogError("找不到玩家！确保玩家有 'Player' 标签");
+            return;
+        }
+        
+        // 找到起始房间
+        DungeonRoom startRoom = null;
+        foreach (var room in rooms.Values)
+        {
+            if (room.type == RoomType.Start)
+            {
+                startRoom = room;
+                break;
+            }
+        }
+        
+        if (startRoom == null)
+        {
+            Debug.LogError("找不到起始房间！");
+            return;
+        }
+        
+        // 找到第一个连接
+        if (startRoom.connectionIDs.Count > 0)
+        {
+            int connectionID = startRoom.connectionIDs[0];
+            if (connections.ContainsKey(connectionID))
+            {
+                RoomConnection connection = connections[connectionID];
+                int targetRoomID = (connection.fromRoomID == startRoom.roomID) ? 
+                                  connection.toRoomID : connection.fromRoomID;
+                
+                Debug.Log($"测试传送: 从房间{startRoom.roomID} 到房间{targetRoomID}");
+                // 传入本地玩家的Camera
+                SwitchToRoom(targetRoomID, player.GetComponent<Camera>());
+            }
+        }
+        
+        Debug.Log("=== 传送测试完成 ===");
+    }
+
+    // 新增：列出所有门触发器
+    [ContextMenu("列出所有门触发器")]
+    public void ListAllDoorTriggers()
+    {
+        Debug.Log("=== 所有门触发器 ===");
+        
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        Debug.Log($"找到 {triggers.Length} 个门触发器:");
+        
+        foreach (var trigger in triggers)
+        {
+            RoomTeleporter teleporter = trigger.GetComponent<RoomTeleporter>();
+            if (teleporter != null)
+            {
+                Debug.Log($"触发器: {trigger.name} 位置: {trigger.transform.position}");
+            }
+        }
+        
+        Debug.Log("=== 门触发器列表完成 ===");
+    }
+
+    // 新增：调试传送点
+    [ContextMenu("调试传送点")]
+    public void DebugSpawnPoints()
+    {
+        Debug.Log("=== 传送点调试 ===");
+        
+        foreach (var room in rooms.Values)
+        {
+            Debug.Log($"房间 {room.roomID} ({room.type}):");
+            
+            if (room.doorConfig != null)
+            {
+                Debug.Log($"  上门传送点: {room.doorConfig.upDoorSpawn?.position ?? Vector3.zero}");
+                Debug.Log($"  下门传送点: {room.doorConfig.downDoorSpawn?.position ?? Vector3.zero}");
+                Debug.Log($"  左门传送点: {room.doorConfig.leftDoorSpawn?.position ?? Vector3.zero}");
+                Debug.Log($"  右门传送点: {room.doorConfig.rightDoorSpawn?.position ?? Vector3.zero}");
+            }
+            else
+            {
+                Debug.LogError($"  房间 {room.roomID} 的 doorConfig 为空！");
+            }
+            
+            // 检查连接
+            foreach (int connectionID in room.connectionIDs)
+            {
+                if (connections.ContainsKey(connectionID))
+                {
+                    RoomConnection conn = connections[connectionID];
+                    Debug.Log($"  连接 {connectionID}: 房间{conn.fromRoomID} -> 房间{conn.toRoomID}");
+                }
+            }
+        }
+        
+        Debug.Log("=== 传送点调试完成 ===");
+    }
+
+    // 新增：测试玩家传送
+    [ContextMenu("测试玩家传送到下一个房间")]
+    public void TestPlayerTeleportation()
+    {
+        Debug.Log("=== 测试玩家传送 ===");
+        
+        // 找到玩家
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            Debug.LogError("找不到玩家！");
+            return;
+        }
+        
+        // 找到玩家当前所在的房间
+        DungeonRoom currentRoom = FindRoomContainingPlayer(player);
+        if (currentRoom == null)
+        {
+            Debug.LogError("找不到玩家所在的房间！");
+            return;
+        }
+        
+        Debug.Log($"玩家当前在房间 {currentRoom.roomID}");
+        
+        // 找到第一个连接
+        if (currentRoom.connectionIDs.Count > 0)
+        {
+            int connectionID = currentRoom.connectionIDs[0];
+            if (connections.ContainsKey(connectionID))
+            {
+                RoomConnection connection = connections[connectionID];
+                int targetRoomID = (connection.fromRoomID == currentRoom.roomID) ? 
+                                  connection.toRoomID : connection.fromRoomID;
+                
+                Debug.Log($"测试传送: 从房间{currentRoom.roomID} 到房间{targetRoomID}");
+                
+                // 手动执行传送
+                StartCoroutine(ManualTeleportPlayer(player, targetRoomID));
+            }
+        }
+        
+        Debug.Log("=== 传送测试完成 ===");
+    }
+
+    // 新增：查找玩家所在房间
+    private DungeonRoom FindRoomContainingPlayer(GameObject player)
+    {
+        Vector3 playerPos = player.transform.position;
+        
+        foreach (var room in rooms.Values)
+        {
+            // 简单的距离检查
+            float distance = Vector3.Distance(playerPos, room.worldPosition);
+            if (distance < roomSpacing * 0.5f) // 在房间范围内
+            {
+                return room;
+            }
+        }
+        
+        return null;
+    }
+
+    // 新增：手动传送玩家
+    private System.Collections.IEnumerator ManualTeleportPlayer(GameObject player, int targetRoomID)
+    {
+        DungeonRoom targetRoom = GetRoom(targetRoomID);
+        if (targetRoom == null)
+        {
+            Debug.LogError($"目标房间 {targetRoomID} 不存在！");
+            yield break;
+        }
+        
+        // 使用房间中心作为传送点
+        Vector3 targetPosition = targetRoom.worldPosition;
+        
+        Debug.Log($"手动传送玩家到房间 {targetRoomID} 位置 {targetPosition}");
+        
+        // 传送玩家
+        player.transform.position = targetPosition;
+        
+        // 切换摄像头
+        SwitchToRoom(targetRoomID, player.GetComponent<Camera>());
+        
+        yield return new WaitForSeconds(1f);
+        
+        Debug.Log("手动传送完成");
+    }
+
+    // 新增：强制更新摄像头
+    private void ForceCameraUpdate()
+    {
+        var brain = Camera.main?.GetComponent<CinemachineBrain>();
+        if (brain != null)
+        {
+            // 强制刷新摄像头状态
+            brain.enabled = false;
+            brain.enabled = true;
+            
+            // 等待一帧后再次确认
+            StartCoroutine(ConfirmCameraSwitch());
+        }
+    }
+
+    // 新增：确认摄像头切换
+    private System.Collections.IEnumerator ConfirmCameraSwitch()
+    {
+        yield return null; // 等待一帧
+        
+        var brain = Camera.main?.GetComponent<CinemachineBrain>();
+        if (brain != null && brain.ActiveVirtualCamera != null)
+        {
+            Debug.Log($"确认摄像头切换完成: {brain.ActiveVirtualCamera.Name}");
+        }
+        else
+        {
+            Debug.LogWarning("摄像头切换可能未成功完成");
+        }
+    }
+
+    // 新增：清理门触发器
+    private void ClearDoorTriggers()
+    {
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        foreach (var trigger in triggers)
+        {
+            if (trigger != null)
+            {
+                DestroyImmediate(trigger);
+                Debug.Log($"清理门触发器: {trigger.name}");
+            }
+        }
+    }
+
+    // 新增：获取特定连接的门触发器
+    public RoomTeleporter[] GetDoorTriggersForConnection(int connectionID)
+    {
+        List<RoomTeleporter> teleporters = new List<RoomTeleporter>();
+        
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        foreach (var trigger in triggers)
+        {
+            RoomTeleporter teleporter = trigger.GetComponent<RoomTeleporter>();
+            if (teleporter != null)
+            {
+                // 这里需要添加方法来获取连接ID，或者通过名称判断
+                if (trigger.name.Contains($"DoorTrigger_{connectionID}_"))
+                {
+                    teleporters.Add(teleporter);
+                }
+            }
+        }
+        
+        return teleporters.ToArray();
+    }
+
+    // 新增：禁用特定房间的所有门触发器
+    public void DisableRoomDoorTriggers(int roomID)
+    {
+        DungeonRoom room = GetRoom(roomID);
+        if (room == null) return;
+        
+        foreach (int connectionID in room.connectionIDs)
+        {
+            RoomTeleporter[] teleporters = GetDoorTriggersForConnection(connectionID);
+            foreach (var teleporter in teleporters)
+            {
+                teleporter.DisableThisTrigger();
+            }
+        }
+    }
+
+    // 新增：启用特定房间的所有门触发器
+    public void EnableRoomDoorTriggers(int roomID)
+    {
+        DungeonRoom room = GetRoom(roomID);
+        if (room == null) return;
+        
+        foreach (int connectionID in room.connectionIDs)
+        {
+            RoomTeleporter[] teleporters = GetDoorTriggersForConnection(connectionID);
+            foreach (var teleporter in teleporters)
+            {
+                teleporter.EnableThisTrigger();
+            }
+        }
+    }
+
+    // 新增：调试门触发器状态
+    [ContextMenu("调试门触发器状态")]
+    public void DebugDoorTriggerStatus()
+    {
+        Debug.Log("=== 门触发器状态调试 ===");
+        
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        Debug.Log($"找到 {triggers.Length} 个门触发器:");
+        
+        foreach (var trigger in triggers)
+        {
+            Collider2D collider = trigger.GetComponent<Collider2D>();
+            RoomTeleporter teleporter = trigger.GetComponent<RoomTeleporter>();
+            
+            Debug.Log($"触发器: {trigger.name}");
+            Debug.Log($"  位置: {trigger.transform.position}");
+            Debug.Log($"  碰撞体启用: {collider?.enabled}");
+            Debug.Log($"  父物体: {trigger.transform.parent?.name}");
+        }
+        
+        Debug.Log("=== 门触发器状态调试完成 ===");
+    }
+
+    // 新增：禁用所有门触发器
+    [ContextMenu("禁用所有门触发器")]
+    public void DisableAllDoorTriggers()
+    {
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        foreach (var trigger in triggers)
+        {
+            Collider2D collider = trigger.GetComponent<Collider2D>();
+            if (collider != null)
+            {
+                collider.enabled = false;
+                Debug.Log($"禁用门触发器: {trigger.name}");
+            }
+        }
+    }
+
+    // 新增：启用所有门触发器
+    [ContextMenu("启用所有门触发器")]
+    public void EnableAllDoorTriggers()
+    {
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        foreach (var trigger in triggers)
+        {
+            Collider2D collider = trigger.GetComponent<Collider2D>();
+            if (collider != null)
+            {
+                collider.enabled = true;
+                Debug.Log($"启用门触发器: {trigger.name}");
+            }
+        }
+    }
+
+    // 新增：调试房间摄像头
+    [ContextMenu("调试房间摄像头")]
+    public void DebugRoomCameras()
+    {
+        Debug.Log("=== 房间摄像头调试 ===");
+        
+        foreach (var room in rooms.Values)
+        {
+            CinemachineVirtualCamera camera = room.GetRoomCamera();
+            
+            if (camera != null)
+            {
+                Debug.Log($"房间 {room.roomID} ({room.type}): 摄像头={camera.name}, 优先级={camera.Priority}, 位置={camera.transform.position}");
+            }
+            else
+            {
+                Debug.LogError($"房间 {room.roomID} ({room.type}): 没有找到摄像头！");
+            }
+        }
+        
+        Debug.Log("=== 房间摄像头调试完成 ===");
+    }
+
+    // 新增：验证所有房间都有摄像头
+    [ContextMenu("验证房间摄像头")]
+    public void ValidateRoomCameras()
+    {
+        Debug.Log("=== 验证房间摄像头 ===");
+        
+        bool allValid = true;
+        foreach (var room in rooms.Values)
+        {
+            CinemachineVirtualCamera camera = room.GetRoomCamera();
+            if (camera == null)
+            {
+                Debug.LogError($"房间 {room.roomID} ({room.type}) 缺少摄像头！");
+                allValid = false;
+            }
+        }
+        
+        if (allValid)
+        {
+            Debug.Log("✅ 所有房间都有摄像头");
+        }
+        else
+        {
+            Debug.LogError("❌ 部分房间缺少摄像头");
+        }
+        
+        Debug.Log("=== 验证完成 ===");
     }
 } 

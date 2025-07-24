@@ -51,7 +51,6 @@ public class RoomDoorConfiguration : MonoBehaviour
             configID = 0;
         }
         
-        // ✅ 修复：正确的位标志映射
         hasUpDoor = (configID & 1) != 0;     // bit 0 = 1
         hasDownDoor = (configID & 2) != 0;   // bit 1 = 2
         hasLeftDoor = (configID & 4) != 0;   // bit 2 = 4
@@ -182,6 +181,9 @@ public class RoomDoorConfiguration : MonoBehaviour
     }
 }
 
+/// <summary>
+/// 门方向
+/// </summary>
 public enum DoorDirection
 {
     Up = 0,

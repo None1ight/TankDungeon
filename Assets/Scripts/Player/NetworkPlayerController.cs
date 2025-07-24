@@ -2,9 +2,17 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
+using Cinemachine; // 引入Cinemachine
 
 public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
 {
+    // 创建一个静态变量来持有本地玩家的实例
+    public static NetworkPlayerController LocalPlayerInstance { get; private set; }
+
+    [Header("本地玩家组件")]
+    public Camera playerCamera; // 在Inspector中拖入玩家预制体下的摄像头
+    public CinemachineBrain playerBrain; // 在Inspector中拖入玩家预制体下的CinemachineBrain
+
     [Header("网络优化设置")]
     [SerializeField] private float syncInterval = 0.1f; // 同步间隔，减少到0.1秒
     [SerializeField] private float positionThreshold = 0.5f; // 位置同步阈值
@@ -75,6 +83,20 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         else
         {
             SetupRemotePlayer();
+        }
+
+        // 关键：当这个脚本实例属于本地玩家时，设置静态引用
+        if (photonView.IsMine)
+        {
+            LocalPlayerInstance = this;
+            if (playerCamera != null) playerCamera.gameObject.SetActive(true);
+            if (playerBrain != null) playerBrain.enabled = true;
+        }
+        else
+        {
+            // 如果不是本地玩家，禁用摄像头和Brain，避免冲突
+            if (playerCamera != null) playerCamera.gameObject.SetActive(false);
+            if (playerBrain != null) playerBrain.enabled = false;
         }
     }
     

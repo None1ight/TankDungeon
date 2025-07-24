@@ -459,6 +459,7 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     // 新增：获取预制体的Resources路径
     private string GetResourcePath(GameObject prefab)
     {
+#if UNITY_EDITOR
         string assetPath = UnityEditor.AssetDatabase.GetAssetPath(prefab);
         Debug.Log($"预制体完整路径: {assetPath}");
         
@@ -476,6 +477,11 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             Debug.LogError($"预制体不在Resources文件夹中: {assetPath}");
             return prefab.name;
         }
+#else
+        // 运行时使用预制体名称作为备用方案
+        Debug.Log($"运行时使用预制体名称: {prefab.name}");
+        return prefab.name;
+#endif
     }
 
     // 修改备用生成方法

@@ -56,6 +56,15 @@ MonoBehaviour:
   - SyncPlayerAbility
   - OnGameStarted
   - SetPlayerReady
+  - FireBulletRPC
+  - SyncTurretRotation
+  - SyncPlayerState
+  - ReceiveConnectionData
+  - ReceiveDungeonSeed
+  - ReceiveRoomData
+  - StartClientDungeonInstantiation
+  - OnDungeonGenerationComplete
+  - SyncDungeonSeed
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

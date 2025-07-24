@@ -156,29 +156,41 @@ public class GameManager : MonoBehaviourPun
             SetScoreLocal(0);
         }
         
-        // 生成新地牢
-        if (dungeonGenerator != null)
+        // 🔥 修复地牢生成同步问题
+        if (isMultiplayer)
         {
-            dungeonGenerator.GenerateDungeon(currentLevel);
+            // 多人模式：只有主客户端生成地牢并同步
+            if (PhotonNetwork.IsMasterClient && dungeonGenerator != null)
+            {
+                Debug.Log("[主客户端] 开始生成地牢并同步给所有客户端");
+                
+                // 生成唯一的随机种子
+                int dungeonSeed = UnityEngine.Random.Range(1000, 999999);
+                Debug.Log($"[主客户端] 地牢种子: {dungeonSeed}");
+                
+                // 将种子同步给所有客户端（包括自己）
+                photonView.RPC("SyncDungeonSeed", RpcTarget.All, dungeonSeed, currentLevel);
+                
+                // 延迟通知地牢生成完成
+                StartCoroutine(NotifyDungeonComplete());
+            }
+            else
+            {
+                Debug.Log("[客户端] 等待主客户端同步地牢数据...");
+                // 客户端等待RPC调用，不执行任何操作
+            }
         }
         else
         {
-            Debug.LogError("DungeonGenerator 未找到！请在 GameManager 中设置 dungeonGenerator 引用。");
+            // 单机模式：直接生成地牢
+            if (dungeonGenerator != null)
+            {
+                dungeonGenerator.GenerateDungeon(currentLevel);
+                SetGameState(GameState.Playing);
+            }
         }
         
-        // 添加玩家生成逻辑
-        StartCoroutine(SpawnPlayersAfterDungeon(multiplayer));
-
-        Debug.Log("=== 游戏开始调试信息 ===");
-        Debug.Log($"游戏状态: {currentGameState}");
-        Debug.Log($"多人模式: {isMultiplayer}");
-        Debug.Log($"激活玩家数: {activePlayers.Count}");
-
-        // 强制设置为Playing状态（调试用）
-        if (!isMultiplayer)
-        {
-            StartCoroutine(ForceSetPlayingState());
-        }
+        Debug.Log($"游戏初始化完成 - 关卡: {currentLevel}");
     }
 
     private IEnumerator ForceSetPlayingState()
@@ -321,6 +333,68 @@ public class GameManager : MonoBehaviourPun
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Playing);
         }
     }
+    #endregion
+
+    #region 地牢生成网络同步
+    
+    /// <summary>
+    /// 同步地牢种子给所有客户端
+    /// </summary>
+    [PunRPC]
+    void SyncDungeonSeed(int seed, int level)
+    {
+        Debug.Log($"[客户端] 接收到地牢种子: {seed}, 关卡: {level}");
+        
+        // 使用相同的种子生成地牢
+        UnityEngine.Random.InitState(seed);
+        
+        if (dungeonGenerator != null)
+        {
+            dungeonGenerator.GenerateDungeon(level);
+            Debug.Log($"[客户端] 使用种子 {seed} 生成地牢完成");
+        }
+        else
+        {
+            Debug.LogError("[客户端] DungeonGenerator 未找到！");
+        }
+    }
+    
+    /// <summary>
+    /// 通知所有客户端地牢生成完成
+    /// </summary>
+    [PunRPC]
+    void OnDungeonGenerationComplete()
+    {
+        Debug.Log("地牢生成完成，开始游戏");
+        
+        // 显示游戏UI
+        UIManager.Instance?.ShowGameUI();
+        
+        // 播放游戏音乐
+        AudioManager.Instance?.PlayGameplayMusic();
+        
+        // 设置游戏状态为进行中
+        SetGameState(GameState.Playing);
+        
+        // 生成玩家
+        if (PhotonNetworkManager.Instance != null)
+        {
+            PhotonNetworkManager.Instance.SpawnPlayer();
+        }
+    }
+    
+    /// <summary>
+    /// 延迟通知地牢生成完成（给地牢生成一些时间）
+    /// </summary>
+    private IEnumerator NotifyDungeonComplete()
+    {
+        // 等待1秒确保所有客户端完成地牢生成
+        yield return new WaitForSeconds(1f);
+        
+        Debug.Log("[主客户端] 通知所有客户端地牢生成完成");
+        photonView.RPC("OnDungeonGenerationComplete", RpcTarget.All);
+    }
+    
     #endregion
 
     #region 分数系统

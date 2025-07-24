@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using Photon.Pun;
 
 public class RoomTeleporter : MonoBehaviour
 {
@@ -7,7 +8,8 @@ public class RoomTeleporter : MonoBehaviour
     private bool isFromRoom;
     private DungeonGenerator dungeonGenerator;
     private bool canTeleport = true;
-    private float teleportCooldown = 1f;
+    private float teleportCooldown = 2f; // 增加冷却时间
+    private bool isTeleporting = false; // 新增：防止重复传送
     
     public void Initialize(DungeonGenerator.RoomConnection roomConnection, bool fromRoom, DungeonGenerator generator)
     {
@@ -16,27 +18,45 @@ public class RoomTeleporter : MonoBehaviour
         dungeonGenerator = generator;
     }
     
-    private void OnTriggerEnter2D(Collider2D other)
+   private void OnTriggerEnter2D(Collider2D other)
+{
+    // 只有带有 "Player" 标签的对象才能触发
+    if (!other.CompareTag("Player")) return;
+
+    PhotonView pv = other.GetComponent<PhotonView>();
+
+    // 关键：只有本地玩家才能触发传送和视角切换！
+    if (pv != null && pv.IsMine && canTeleport && !isTeleporting)
     {
-        if (other.CompareTag("Player") && canTeleport)
-        {
-            StartCoroutine(TeleportPlayer(other.gameObject));
-        }
+        Debug.Log($"本地玩家 {other.name} 触发了传送门 {gameObject.name}。");
+        StartCoroutine(TeleportPlayer(other.gameObject));
     }
+}
     
     private IEnumerator TeleportPlayer(GameObject player)
     {
+        // 防止重复传送
+        isTeleporting = true;
         canTeleport = false;
+        
+        Debug.Log($"开始传送玩家: {player.name}");
         
         // 确定目标房间和传送点
         int targetRoomID = isFromRoom ? connection.toRoomID : connection.fromRoomID;
         Transform targetSpawnPoint = isFromRoom ? connection.toSpawnPoint : connection.fromSpawnPoint;
         
+        Debug.Log($"传送信息: 从房间{connection.fromRoomID} 到房间{targetRoomID}");
+        Debug.Log($"目标传送点: {targetSpawnPoint?.name ?? "null"} 位置: {targetSpawnPoint?.position}");
+        
         if (targetSpawnPoint == null)
         {
             Debug.LogError("目标传送点为空！");
+            ResetTeleportState();
             yield break;
         }
+        
+        // 立即禁用所有门触发器，防止重复触发
+        DisableAllDoorTriggers();
         
         // 播放传送音效
         AudioManager.Instance?.PlaySound("UIClick");
@@ -46,6 +66,7 @@ public class RoomTeleporter : MonoBehaviour
         if (playerController != null)
         {
             playerController.enabled = false;
+            Debug.Log("玩家控制已禁用");
         }
         
         // 淡出效果
@@ -53,10 +74,15 @@ public class RoomTeleporter : MonoBehaviour
         yield return new WaitForSeconds(0.3f);
         
         // 传送玩家
-        player.transform.position = targetSpawnPoint.position;
+        Vector3 oldPosition = player.transform.position;
+        Vector3 newPosition = targetSpawnPoint.position;
+        
+        player.transform.position = newPosition;
+        Debug.Log($"玩家传送: {oldPosition} -> {newPosition}");
         
         // 切换摄像头
-        dungeonGenerator.SwitchToRoom(targetRoomID);
+        yield return new WaitForSeconds(0.1f);
+        dungeonGenerator.SwitchToRoom(targetRoomID, player.GetComponentInChildren<Camera>());
         
         // 等待摄像头切换
         yield return new WaitForSeconds(dungeonGenerator.cameraTransitionTime);
@@ -69,12 +95,73 @@ public class RoomTeleporter : MonoBehaviour
         if (playerController != null)
         {
             playerController.enabled = true;
+            Debug.Log("玩家控制已重新启用");
         }
         
-        Debug.Log($"玩家传送到房间 {targetRoomID}");
+        Debug.Log($"玩家传送到房间 {targetRoomID} 完成");
         
-        // 重置传送冷却
+        // 延迟重新启用门触发器
         yield return new WaitForSeconds(teleportCooldown);
+        
+        // 重新启用门触发器
+        EnableAllDoorTriggers();
+        ResetTeleportState();
+    }
+    
+    // 新增：禁用所有门触发器
+    private void DisableAllDoorTriggers()
+    {
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        foreach (var trigger in triggers)
+        {
+            Collider2D collider = trigger.GetComponent<Collider2D>();
+            if (collider != null)
+            {
+                collider.enabled = false;
+                Debug.Log($"禁用门触发器: {trigger.name}");
+            }
+        }
+    }
+    
+    // 新增：启用所有门触发器
+    private void EnableAllDoorTriggers()
+    {
+        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
+        foreach (var trigger in triggers)
+        {
+            Collider2D collider = trigger.GetComponent<Collider2D>();
+            if (collider != null)
+            {
+                collider.enabled = true;
+                Debug.Log($"启用门触发器: {trigger.name}");
+            }
+        }
+    }
+    
+    // 新增：重置传送状态
+    private void ResetTeleportState()
+    {
+        isTeleporting = false;
         canTeleport = true;
+    }
+    
+    // 新增：手动禁用此触发器
+    public void DisableThisTrigger()
+    {
+        Collider2D collider = GetComponent<Collider2D>();
+        if (collider != null)
+        {
+            collider.enabled = false;
+        }
+    }
+    
+    // 新增：手动启用此触发器
+    public void EnableThisTrigger()
+    {
+        Collider2D collider = GetComponent<Collider2D>();
+        if (collider != null)
+        {
+            collider.enabled = true;
+        }
     }
 } 
