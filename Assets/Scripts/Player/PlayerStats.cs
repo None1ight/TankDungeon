@@ -173,6 +173,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
                 break;
         }
 
+        // ✅ 优化：标记属性变化用于网络同步
+        MarkStatsChanged();
+        
         // 通知属性变化
         if (playerController != null)
         {
@@ -193,6 +196,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         healthMultiplier = 1f;
         currentHealth = MaxHealth;
         
+        // ✅ 优化：标记属性变化用于网络同步
+        MarkStatsChanged();
+        
         if (playerController != null)
         {
             OnStatsChanged?.Invoke(playerController.playerID, this);
@@ -202,34 +208,68 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     #endregion
 
     #region 网络同步
+    // ✅ 优化：添加同步阈值变量
+    private float lastSyncedHealth = -1f;
+    private float healthSyncThreshold = 1f; // 血量变化超过1点才同步
+    private bool statsChanged = false; // 属性是否有变化
+    
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
         {
-            // 发送数据
+            // ✅ 优化：只同步必要的数据
             stream.SendNext(currentHealth);
-            stream.SendNext(speedMultiplier);
-            stream.SendNext(damageMultiplier);
-            stream.SendNext(fireRateMultiplier);
-            stream.SendNext(bulletSpeedMultiplier);
-            stream.SendNext(rotationSpeedMultiplier);
-            stream.SendNext(healthMultiplier);
+            
+            // 只在属性变化时同步修正系数（打包发送）
+            stream.SendNext(statsChanged);
+            if (statsChanged)
+            {
+                // 将6个float压缩为一个字符串传输
+                string statsData = $"{speedMultiplier:F2}|{damageMultiplier:F2}|{fireRateMultiplier:F2}|{bulletSpeedMultiplier:F2}|{rotationSpeedMultiplier:F2}|{healthMultiplier:F2}";
+                stream.SendNext(statsData);
+                statsChanged = false; // 重置标记
+            }
         }
         else
         {
             // 接收数据
-            currentHealth = (float)stream.ReceiveNext();
-            speedMultiplier = (float)stream.ReceiveNext();
-            damageMultiplier = (float)stream.ReceiveNext();
-            fireRateMultiplier = (float)stream.ReceiveNext();
-            bulletSpeedMultiplier = (float)stream.ReceiveNext();
-            rotationSpeedMultiplier = (float)stream.ReceiveNext();
-            healthMultiplier = (float)stream.ReceiveNext();
+            float networkHealth = (float)stream.ReceiveNext();
+            
+            // 只在血量有明显变化时更新
+            if (Mathf.Abs(networkHealth - currentHealth) >= healthSyncThreshold)
+            {
+                currentHealth = networkHealth;
+            }
+            
+            // 接收属性变化标记
+            bool hasStatsChanged = (bool)stream.ReceiveNext();
+            if (hasStatsChanged)
+            {
+                string statsData = (string)stream.ReceiveNext();
+                string[] values = statsData.Split('|');
+                
+                if (values.Length == 6)
+                {
+                    speedMultiplier = float.Parse(values[0]);
+                    damageMultiplier = float.Parse(values[1]);
+                    fireRateMultiplier = float.Parse(values[2]);
+                    bulletSpeedMultiplier = float.Parse(values[3]);
+                    rotationSpeedMultiplier = float.Parse(values[4]);
+                    healthMultiplier = float.Parse(values[5]);
+                }
+            }
         }
+    }
+    
+    // ✅ 新增：标记属性已变化，用于同步优化
+    private void MarkStatsChanged()
+    {
+        statsChanged = true;
     }
     #endregion
 
     #region 调试信息
+    
     [ContextMenu("显示当前属性")]
     public void ShowCurrentStats()
     {

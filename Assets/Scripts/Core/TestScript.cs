@@ -4,6 +4,7 @@ using UnityEngine;
 
 public class TestScript : MonoBehaviour
 {
+    [System.Obsolete]
     private void Start()
     {
         Debug.Log("测试脚本启动成功！");
@@ -34,10 +35,7 @@ public class TestScript : MonoBehaviour
             Debug.Log("PhotonNetworkManager 单例正常");
         }
         
-        if (NetworkManager.Instance != null)
-        {
-            Debug.Log("NetworkManager 单例正常");
-        }
+
         
         // 测试地牢生成器
         DungeonGenerator dungeonGenerator = FindObjectOfType<DungeonGenerator>();

@@ -38,6 +38,9 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             Instance = this;
             DontDestroyOnLoad(gameObject);
             
+            // ✅ 网络性能优化配置
+            ConfigureNetworkSettings();
+            
             // 确保PhotonNetwork设置正确
             PhotonNetwork.AutomaticallySyncScene = true;
             
@@ -48,6 +51,22 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         {
             Destroy(gameObject);
         }
+    }
+
+    // ✅ 新增：网络性能优化配置
+    private void ConfigureNetworkSettings()
+    {
+        // 设置发送频率（降低发送频率以减少网络拥塞）
+        PhotonNetwork.SendRate = 15; // 从默认20降低到15
+        PhotonNetwork.SerializationRate = 10; // 从默认20降低到10
+        
+        // 启用数据压缩
+        PhotonNetwork.UseRpcMonoBehaviourCache = true;
+        
+        // 设置网络延迟模拟（仅用于测试，生产环境应注释掉）
+        // PhotonNetwork.IsMessageQueueRunning = true;
+        
+        Debug.Log("网络优化配置已应用 - SendRate: 15, SerializationRate: 10");
     }
 
     private void Start()

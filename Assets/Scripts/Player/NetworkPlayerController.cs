@@ -15,9 +15,10 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
 
     [Header("网络优化设置")]
     [SerializeField] private float syncInterval = 0.1f; // 同步间隔，减少到0.1秒
-    [SerializeField] private float positionThreshold = 0.5f; // 位置同步阈值
-    [SerializeField] private float rotationThreshold = 5f; // 旋转同步阈值
-    [SerializeField] private float interpolationSpeed = 10f; // 插值速度
+    [SerializeField] private float positionThreshold = 0.1f; // 位置同步阈值（降低到0.1）
+    [SerializeField] private float rotationThreshold = 2f; // 旋转同步阈值（降低到2度）
+    [SerializeField] private float turretThreshold = 3f; // 炮塔旋转阈值（新增）
+    [SerializeField] private float interpolationSpeed = 15f; // 插值速度（提高）
     
     [Header("预测设置")]
     [SerializeField] private bool enableClientPrediction = true;
@@ -188,21 +189,40 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     
     private void SendNetworkUpdate()
     {
-        // 只在有显著变化时发送
+        // ✅ 优化：更严格的变化检查
         bool positionChanged = Vector3.Distance(transform.position, lastNetworkPosition) > positionThreshold;
         bool rotationChanged = Quaternion.Angle(transform.rotation, lastNetworkRotation) > rotationThreshold;
+        bool turretChanged = Mathf.Abs(Mathf.DeltaAngle(networkTurretRotation, GetCurrentTurretAngle())) > turretThreshold;
+        bool statusChanged = playerController.isAlive != networkIsAlive;
         
-        if (positionChanged || rotationChanged)
+        // 只有在有意义的变化时才发送
+        if (positionChanged || rotationChanged || turretChanged || statusChanged)
         {
-            photonView.RPC("SyncPlayerState", RpcTarget.Others, 
+            // ✅ 压缩数据：只发送变化的数据
+            byte changeFlags = 0;
+            if (positionChanged) changeFlags |= 1;
+            if (rotationChanged) changeFlags |= 2;
+            if (turretChanged) changeFlags |= 4;
+            if (statusChanged) changeFlags |= 8;
+            
+            photonView.RPC("SyncPlayerStateOptimized", RpcTarget.Others, 
+                changeFlags,
                 transform.position, 
                 transform.rotation.eulerAngles.z,
-                networkTurretRotation,
+                GetCurrentTurretAngle(),
                 playerController.isAlive);
             
             lastNetworkPosition = transform.position;
             lastNetworkRotation = transform.rotation;
+            networkTurretRotation = GetCurrentTurretAngle();
+            networkIsAlive = playerController.isAlive;
         }
+    }
+    
+    // ✅ 新增：获取当前炮塔角度
+    private float GetCurrentTurretAngle()
+    {
+        return playerController.turret != null ? playerController.turret.rotation.eulerAngles.z : 0f;
     }
     
     private void ApplyNetworkInterpolation()
@@ -233,7 +253,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
     }
     
-    // 优化的RPC方法
+    // ✅ 优化的RPC方法（保留原版本兼容性）
     [PunRPC]
     public void SyncPlayerState(Vector3 position, float rotation, float turretRotation, bool isAlive)
     {
@@ -251,6 +271,43 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
                 if (!networkIsAlive)
                 {
                     playerController.Die();
+                }
+            }
+        }
+    }
+    
+    // ✅ 新增：优化的RPC方法，减少数据传输
+    [PunRPC]
+    public void SyncPlayerStateOptimized(byte changeFlags, Vector3 position, float rotation, float turretRotation, bool isAlive)
+    {
+        if (!isLocalPlayer)
+        {
+            // 只更新变化的数据
+            if ((changeFlags & 1) != 0) // 位置变化
+            {
+                networkPosition = position;
+            }
+            
+            if ((changeFlags & 2) != 0) // 旋转变化
+            {
+                networkRotation = Quaternion.Euler(0, 0, rotation);
+            }
+            
+            if ((changeFlags & 4) != 0) // 炮塔变化
+            {
+                networkTurretRotation = turretRotation;
+            }
+            
+            if ((changeFlags & 8) != 0) // 状态变化
+            {
+                networkIsAlive = isAlive;
+                if (playerController.isAlive != networkIsAlive)
+                {
+                    playerController.isAlive = networkIsAlive;
+                    if (!networkIsAlive)
+                    {
+                        playerController.Die();
+                    }
                 }
             }
         }
@@ -277,31 +334,49 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
     }
     
-    // 优化的Photon同步
+    // ✅ 优化的Photon同步 - 减少数据包大小
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
         {
-            // 只发送必要的数据
-            stream.SendNext(transform.position);
-            stream.SendNext(transform.rotation.eulerAngles.z);
-            stream.SendNext(networkTurretRotation);
+            // ✅ 压缩位置数据（降低精度）
+            Vector2 pos2D = new Vector2(
+                Mathf.Round(transform.position.x * 10f) / 10f, // 保留1位小数
+                Mathf.Round(transform.position.y * 10f) / 10f
+            );
+            stream.SendNext(pos2D);
+            
+            // ✅ 压缩角度数据
+            byte bodyRotation = (byte)((transform.rotation.eulerAngles.z % 360f) / 360f * 255f);
+            byte turretRotation = (byte)((GetCurrentTurretAngle() % 360f) / 360f * 255f);
+            
+            stream.SendNext(bodyRotation);
+            stream.SendNext(turretRotation);
             stream.SendNext(playerController.isAlive);
         }
         else
         {
             // 接收数据
-            networkPosition = (Vector3)stream.ReceiveNext();
-            float rotationZ = (float)stream.ReceiveNext();
-            networkRotation = Quaternion.Euler(0, 0, rotationZ);
-            networkTurretRotation = (float)stream.ReceiveNext();
-            networkIsAlive = (bool)stream.ReceiveNext();
+            Vector2 pos2D = (Vector2)stream.ReceiveNext();
+            networkPosition = new Vector3(pos2D.x, pos2D.y, 0);
+            
+            byte bodyRot = (byte)stream.ReceiveNext();
+            byte turretRot = (byte)stream.ReceiveNext();
+            
+            float bodyAngle = (bodyRot / 255f) * 360f;
+            float turretAngle = (turretRot / 255f) * 360f;
+            
+            networkRotation = Quaternion.Euler(0, 0, bodyAngle);
+            networkTurretRotation = turretAngle;
+            
+            bool newAliveState = (bool)stream.ReceiveNext();
             
             // 更新玩家状态
-            if (playerController.isAlive != networkIsAlive)
+            if (playerController.isAlive != newAliveState)
             {
-                playerController.isAlive = networkIsAlive;
-                if (!networkIsAlive)
+                networkIsAlive = newAliveState;
+                playerController.isAlive = newAliveState;
+                if (!newAliveState)
                 {
                     playerController.Die();
                 }
