@@ -35,10 +35,7 @@ public class TestScript : MonoBehaviour
             Debug.Log("PhotonNetworkManager 单例正常");
         }
         
-        if (NetworkManager.Instance != null)
-        {
-            Debug.Log("NetworkManager 单例正常");
-        }
+
         
         // 测试地牢生成器
         DungeonGenerator dungeonGenerator = FindObjectOfType<DungeonGenerator>();

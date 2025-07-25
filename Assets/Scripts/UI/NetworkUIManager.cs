@@ -5,7 +5,7 @@ using UnityEngine.UI;
 using TMPro;
 using Photon.Realtime;
 using Photon.Pun;
-using System.Linq; // Added for .Select()
+using System.Linq;
 
 public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchmakingCallbacks, ILobbyCallbacks, IInRoomCallbacks
 {

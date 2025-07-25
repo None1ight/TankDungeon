@@ -269,6 +269,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     #endregion
 
     #region 调试信息
+    
     [ContextMenu("显示当前属性")]
     public void ShowCurrentStats()
     {
