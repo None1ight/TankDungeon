@@ -59,6 +59,18 @@ public class PlayerController : MonoBehaviourPun
     private float targetBodyAngle;
     private float targetTurretAngle;
     
+    // ✅ 优化：添加炮塔同步限制变量
+    private float lastTurretSyncTime = 0f;
+    private float turretSyncInterval = 0.1f; // 每0.1秒最多同步一次炮塔
+    private float lastSyncedTurretAngle = 0f;
+    private float turretAngleThreshold = 5f; // 角度变化超过5度才同步
+
+    // ✅ 新增：身体角度同步变量
+    private float lastBodySyncTime = 0f;
+    private float bodySyncInterval = 0.1f; // 每0.1秒最多同步一次身体
+    private float lastSyncedBodyAngle = 0f;
+    private float bodyAngleThreshold = 3f; // 角度变化超过3度才同步
+    
     [System.Serializable]
     public class TankUpgrades
     {
@@ -399,6 +411,20 @@ public class PlayerController : MonoBehaviourPun
             float newAngle = Mathf.LerpAngle(currentAngle, targetBodyAngle, bodyRotationSpeed * Time.deltaTime);
             tankBody.rotation = Quaternion.Euler(0, 0, newAngle);
             
+            // ✅ 新增：同步身体角度到其他客户端
+            if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+            {
+                bool timeToSync = Time.time - lastBodySyncTime >= bodySyncInterval;
+                bool angleChanged = Mathf.Abs(Mathf.DeltaAngle(newAngle, lastSyncedBodyAngle)) >= bodyAngleThreshold;
+                
+                if (timeToSync && angleChanged)
+                {
+                    photonView.RPC("SyncBodyRotation", RpcTarget.Others, newAngle);
+                    lastBodySyncTime = Time.time;
+                    lastSyncedBodyAngle = newAngle;
+                }
+            }
+            
             if (debugRotation)
             {
                 Debug.Log($"身体旋转 - 目标角度: {targetAngle:F1}°, 当前角度: {currentAngle:F1}°, 新角度: {newAngle:F1}°");
@@ -415,10 +441,18 @@ public class PlayerController : MonoBehaviourPun
             float newAngle = Mathf.LerpAngle(currentAngle, targetTurretAngle, turretRotationSpeed2 * Time.deltaTime);
             turret.rotation = Quaternion.Euler(0, 0, newAngle);
             
-            // ✅ 新增：同步炮台角度到其他客户端
+            // ✅ 优化：限制炮台角度同步频率
             if (isMultiplayerGame() && photonView != null && photonView.IsMine)
             {
-                photonView.RPC("SyncTurretRotation", RpcTarget.Others, newAngle);
+                bool timeToSync = Time.time - lastTurretSyncTime >= turretSyncInterval;
+                bool angleChanged = Mathf.Abs(Mathf.DeltaAngle(newAngle, lastSyncedTurretAngle)) >= turretAngleThreshold;
+                
+                if (timeToSync && angleChanged)
+                {
+                    photonView.RPC("SyncTurretRotation", RpcTarget.Others, newAngle);
+                    lastTurretSyncTime = Time.time;
+                    lastSyncedTurretAngle = newAngle;
+                }
             }
             
             if (debugRotation)
@@ -694,6 +728,21 @@ public class PlayerController : MonoBehaviourPun
         if (turret != null && !photonView.IsMine)
         {
             turret.rotation = Quaternion.Euler(0, 0, angle);
+        }
+    }
+
+    // ✅ 新增：同步身体旋转RPC
+    [PunRPC]
+    void SyncBodyRotation(float angle)
+    {
+        if (tankBody != null && !photonView.IsMine)
+        {
+            tankBody.rotation = Quaternion.Euler(0, 0, angle);
+            
+            if (debugRotation)
+            {
+                Debug.Log($"远程客户端身体角度同步: {angle:F1}°");
+            }
         }
     }
 } 

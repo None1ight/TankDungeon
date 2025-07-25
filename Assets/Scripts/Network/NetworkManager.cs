@@ -2,10 +2,14 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+// ✅ 网络优化：此类已废弃，请使用PhotonNetworkManager
+// 为避免网络管理器冲突，此类现在默认禁用
+[System.Obsolete("使用PhotonNetworkManager替代此类以避免网络冲突")]
 public class NetworkManager : MonoBehaviour
 {
     public static NetworkManager Instance { get; private set; }
     
+    [Header("⚠️ 已废弃 - 使用PhotonNetworkManager")]
     [Header("网络设置")]
     public string serverAddress = "localhost";
     public int serverPort = 7777;
@@ -20,6 +24,10 @@ public class NetworkManager : MonoBehaviour
     public bool isHost = false;
     public string playerName = "Player";
     
+    // ✅ 新增：控制是否启用此管理器
+    [Header("废弃控制")]
+    public bool forceEnable = false; // 强制启用（仅用于调试）
+    
     // 网络事件
     public System.Action OnConnected;
     public System.Action OnDisconnected;
@@ -31,11 +39,20 @@ public class NetworkManager : MonoBehaviour
     
     private void Awake()
     {
+        // ✅ 网络优化：防止冲突，默认禁用
+        if (!forceEnable)
+        {
+            Debug.LogWarning("NetworkManager已被禁用以避免与PhotonNetworkManager冲突。如需启用，请设置forceEnable=true");
+            enabled = false;
+            return;
+        }
+        
         if (Instance == null)
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
             InitializeNetwork();
+            Debug.LogWarning("⚠️ NetworkManager已启用，但建议使用PhotonNetworkManager");
         }
         else
         {

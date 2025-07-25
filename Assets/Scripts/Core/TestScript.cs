@@ -4,6 +4,7 @@ using UnityEngine;
 
 public class TestScript : MonoBehaviour
 {
+    [System.Obsolete]
     private void Start()
     {
         Debug.Log("测试脚本启动成功！");
