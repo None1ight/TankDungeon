@@ -1,7 +1,6 @@
 using UnityEngine;
 
 /// <summary>
-/// 测试脚本
 /// 武器掉落示例脚本
 /// 演示如何在敌人死亡时触发武器/升级掉落
 /// </summary>

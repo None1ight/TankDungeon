@@ -16,6 +16,9 @@ public class WeaponConfig : ScriptableObject
     public WeaponData penetrator;
     public WeaponData explosive;
     
+    [Header("子弹预制体配置")]
+    public BulletPrefabConfig bulletPrefabConfig;
+    
     public static WeaponConfig CreateDefaultConfig()
     {
         var config = CreateInstance<WeaponConfig>();

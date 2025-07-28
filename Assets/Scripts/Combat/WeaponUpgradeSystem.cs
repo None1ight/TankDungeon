@@ -269,10 +269,20 @@ public class WeaponUpgradeSystem : MonoBehaviour
             
             // 通知武器系统装备新武器
             var weaponSystem = FindObjectOfType<WeaponSystem>();
-            if (weaponSystem != null)
+                    if (weaponSystem != null)
+        {
+            weaponSystem.OnWeaponUnlocked(weaponID);
+        }
+        
+        // 通知UI系统显示武器解锁
+        if (UIManager.Instance != null)
+        {
+            var unlockedWeapon = GetWeaponData(weaponID);
+            if (unlockedWeapon != null)
             {
-                weaponSystem.OnWeaponUnlocked(weaponID);
+                UIManager.Instance.ShowWeaponUnlockedNotification(unlockedWeapon.weaponName);
             }
+        }
             
             return true;
         }

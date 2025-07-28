@@ -237,15 +237,22 @@ public class Bullet : MonoBehaviourPun
     private void HandleEnemyCollision(NetworkEnemy enemy)
     {
         // 造成伤害
-        if (photonView != null && PhotonNetwork.IsConnected)
-        {
-            enemy.photonView.RPC("TakeDamage", RpcTarget.All, damage, ownerID);
-        }
-        else
-        {
-            enemy.TakeDamage(damage, ownerID);
-        }
-        
+            if (photonView != null && PhotonNetwork.IsConnected)
+            {
+                enemy.photonView.RPC("TakeDamage", RpcTarget.All, damage, ownerID);
+            }
+            else
+            {
+                enemy.TakeDamage(damage, ownerID);
+            }
+            
+            // 显示伤害数字（如果UI管理器可用）
+            if (UIManager.Instance != null)
+            {
+                bool isCritical = Random.Range(0f, 1f) < 0.1f; // 10%暴击率示例
+                UIManager.Instance.CreateDamageNumberUI(transform.position, damage, isCritical);
+            }
+            
         // 检查穿透
         if (canPenetrate && currentPenetrations < maxPenetrations)
         {
@@ -253,18 +260,18 @@ public class Bullet : MonoBehaviourPun
             Debug.Log($"子弹穿透! 穿透次数: {currentPenetrations}/{maxPenetrations}");
         }
         else if (destroyOnHit)
-        {
-            DestroyBullet();
+            {
+                DestroyBullet();
+            }
         }
-    }
-    
-    private void HandlePlayerCollision(PlayerController player)
-    {
-        player.TakeDamage(damage);
         
-        if (destroyOnHit)
+    private void HandlePlayerCollision(PlayerController player)
         {
-            DestroyBullet();
+            player.TakeDamage(damage);
+            
+            if (destroyOnHit)
+            {
+                DestroyBullet();
         }
     }
     

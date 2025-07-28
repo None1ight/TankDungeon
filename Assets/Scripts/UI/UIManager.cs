@@ -95,6 +95,15 @@ public partial class UIManager : MonoBehaviour
         
         // 加载设置
         LoadSettings();
+        
+        // 初始化武器系统UI
+        InitializeWeaponUI();
+        
+        // 初始化商店系统UI
+        InitializeShopUI();
+        
+        // 验证UI配置
+        ValidateUIConfiguration();
     }
     
 
@@ -569,4 +578,689 @@ public partial class UIManager : MonoBehaviour
         
         onComplete?.Invoke();
     }
+    
+    #region 武器系统UI管理
+    
+    private WeaponSystem weaponSystem;
+    
+    /// <summary>
+    /// 初始化武器UI
+    /// </summary>
+    private void InitializeWeaponUI()
+    {
+        weaponSystem = FindObjectOfType<WeaponSystem>();
+        
+        // 设置装弹按钮
+        if (reloadButton != null)
+        {
+            reloadButton.onClick.AddListener(() => 
+            {
+                weaponSystem?.StartReload();
+            });
+        }
+        
+        // 设置武器切换按钮
+        for (int i = 0; i < weaponSwitchButtons.Length; i++)
+        {
+            int index = i;
+            if (weaponSwitchButtons[i] != null)
+            {
+                weaponSwitchButtons[i].onClick.AddListener(() => 
+                {
+                    SwitchWeapon(index);
+                });
+            }
+        }
+        
+        // 设置商店切换按钮
+        if (toggleShopButton != null)
+        {
+            toggleShopButton.onClick.AddListener(ToggleShopDisplay);
+        }
+    }
+    
+    /// <summary>
+    /// 更新武器UI显示
+    /// </summary>
+    public void UpdateWeaponUI()
+    {
+        if (weaponSystem == null) return;
+        
+        // 更新武器状态文本
+        if (weaponStatusText != null)
+        {
+            weaponStatusText.text = weaponSystem.GetWeaponStatusText();
+        }
+        
+        // 更新武器图标
+        if (weaponIcon != null && weaponSystem.CurrentWeapon != null)
+        {
+            weaponIcon.sprite = weaponSystem.CurrentWeapon.weaponIcon;
+        }
+        
+        // 更新装弹进度
+        if (reloadProgressBar != null)
+        {
+            float progress = weaponSystem.GetReloadProgress();
+            reloadProgressBar.value = progress;
+            reloadProgressBar.gameObject.SetActive(weaponSystem.IsReloading);
+        }
+        
+        // 更新装弹按钮状态
+        if (reloadButton != null)
+        {
+            var weapon = weaponSystem.CurrentWeapon;
+            bool canReload = weapon != null && 
+                           !weaponSystem.IsReloading && 
+                           weaponSystem.CurrentAmmo < weapon.GetFinalMaxAmmo();
+            reloadButton.interactable = canReload;
+        }
+        
+        // 更新武器提示文本
+        if (weaponHintText != null)
+        {
+            weaponHintText.text = GetWeaponSwitchHint();
+        }
+    }
+    
+    /// <summary>
+    /// 切换武器
+    /// </summary>
+    private void SwitchWeapon(int weaponIndex)
+    {
+        if (weaponSystem != null)
+        {
+            weaponSystem.SwitchWeapon(weaponIndex);
+        }
+    }
+    
+    /// <summary>
+    /// 获取武器切换提示文本
+    /// </summary>
+    private string GetWeaponSwitchHint()
+    {
+        if (weaponSystem == null) return "";
+        
+        string hint = "武器切换:\n";
+        var equippedWeapons = weaponSystem.equippedWeaponIDs;
+        
+        for (int i = 0; i < equippedWeapons.Count && i < 5; i++)
+        {
+            var weapon = WeaponUpgradeSystem.Instance?.GetWeaponData(equippedWeapons[i]);
+            if (weapon != null)
+            {
+                string prefix = (i == weaponSystem.currentWeaponIndex) ? "► " : "  ";
+                hint += $"{prefix}{i + 1}. {weapon.weaponName}\n";
+            }
+        }
+        
+        hint += "\n鼠标滚轮或数字键切换\nR键装弹，右键瞄准";
+        return hint;
+    }
+    
+    /// <summary>
+    /// 处理武器相关输入
+    /// </summary>
+    public void HandleWeaponInput()
+    {
+        if (weaponSystem == null) return;
+        
+        // 武器切换快捷键
+        if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchWeapon(0);
+        if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchWeapon(1);
+        if (Input.GetKeyDown(KeyCode.Alpha3)) SwitchWeapon(2);
+        if (Input.GetKeyDown(KeyCode.Alpha4)) SwitchWeapon(3);
+        if (Input.GetKeyDown(KeyCode.Alpha5)) SwitchWeapon(4);
+        
+        // 鼠标滚轮切换武器
+        float scroll = Input.GetAxis("Mouse ScrollWheel");
+        if (scroll > 0f)
+        {
+            weaponSystem.NextWeapon();
+        }
+        else if (scroll < 0f)
+        {
+            weaponSystem.PreviousWeapon();
+        }
+        
+        // 装弹快捷键
+        if (Input.GetKeyDown(KeyCode.R))
+        {
+            weaponSystem.StartReload();
+        }
+        
+        // 瞄准状态
+        bool isAiming = Input.GetMouseButton(1); // 右键瞄准
+        weaponSystem.SetAiming(isAiming);
+        
+        // 商店快捷键
+        if (Input.GetKeyDown(KeyCode.Tab))
+        {
+            ToggleShopDisplay();
+        }
+    }
+    
+    #endregion
+    
+    #region 商店系统UI管理
+    
+    private bool isShopDisplayed = false;
+    
+    /// <summary>
+    /// 初始化商店UI
+    /// </summary>
+    private void InitializeShopUI()
+    {
+        // 设置刷新商店按钮
+        if (refreshShopButton != null)
+        {
+            refreshShopButton.onClick.AddListener(() =>
+            {
+                WeaponShopSystem.Instance?.RefreshShopWithCost();
+                UpdateShopDisplay();
+            });
+        }
+        
+        // 设置商店物品按钮
+        for (int i = 0; i < shopItemButtons.Length; i++)
+        {
+            int index = i;
+            if (shopItemButtons[i] != null)
+            {
+                shopItemButtons[i].onClick.AddListener(() =>
+                {
+                    PurchaseShopItem(index);
+                });
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 更新商店显示
+    /// </summary>
+    public void UpdateShopDisplay()
+    {
+        if (WeaponShopSystem.Instance == null) return;
+        
+        // 更新商店状态文本
+        if (shopStatusText != null)
+        {
+            shopStatusText.text = WeaponShopSystem.Instance.GetShopStatusText();
+        }
+        
+        // 更新金币显示
+        if (playerCoinsText != null)
+        {
+            playerCoinsText.text = $"金币: {WeaponUpgradeSystem.Instance?.playerCoins ?? 0}";
+        }
+        
+        // 如果有UI配置，使用动态创建的商店物品
+        if (uiPrefabConfig != null && uiPrefabConfig.shopItemPrefab != null)
+        {
+            UpdateShopDisplayWithPrefabs();
+        }
+        else
+        {
+            // 使用传统的按钮数组方式
+            UpdateShopDisplayTraditional();
+        }
+    }
+    
+    /// <summary>
+    /// 使用预制体动态创建商店显示
+    /// </summary>
+    private void UpdateShopDisplayWithPrefabs()
+    {
+        var shopItems = WeaponShopSystem.Instance.currentShopItems;
+        
+        // 清理现有的商店物品UI
+        if (shopUIPanel != null)
+        {
+            var existingItems = shopUIPanel.GetComponentsInChildren<Button>();
+            foreach (var item in existingItems)
+            {
+                if (item.name.Contains("ShopItem"))
+                {
+                    Destroy(item.gameObject);
+                }
+            }
+        }
+        
+        // 创建新的商店物品UI
+        Transform parent = shopUIPanel?.transform ?? transform;
+        for (int i = 0; i < shopItems.Count; i++)
+        {
+            var shopItem = shopItems[i];
+            GameObject itemUI = CreateShopItemUI(parent, shopItem);
+            
+            if (itemUI != null)
+            {
+                itemUI.name = $"ShopItem_{i}";
+                
+                // 设置购买逻辑
+                var button = itemUI.GetComponent<Button>();
+                if (button != null)
+                {
+                    int itemIndex = i; // 捕获索引
+                    button.onClick.RemoveAllListeners();
+                    button.onClick.AddListener(() => PurchaseShopItem(itemIndex));
+                    
+                    // 设置按钮可交互性
+                    button.interactable = !shopItem.isPurchased && 
+                        (WeaponUpgradeSystem.Instance?.playerCoins ?? 0) >= shopItem.price;
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 传统方式更新商店显示
+    /// </summary>
+    private void UpdateShopDisplayTraditional()
+    {
+        var shopItems = WeaponShopSystem.Instance.currentShopItems;
+        for (int i = 0; i < shopItemButtons.Length; i++)
+        {
+            if (shopItemButtons[i] != null)
+            {
+                bool hasItem = i < shopItems.Count;
+                shopItemButtons[i].gameObject.SetActive(hasItem);
+                
+                if (hasItem && i < shopItemTexts.Length && shopItemTexts[i] != null)
+                {
+                    var item = shopItems[i];
+                    shopItemTexts[i].text = $"{item.GetDisplayName()}\n价格: {item.price}\n{item.GetDescription()}";
+                    shopItemButtons[i].interactable = !item.isPurchased && 
+                        (WeaponUpgradeSystem.Instance?.playerCoins ?? 0) >= item.price;
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 购买商店物品
+    /// </summary>
+    private void PurchaseShopItem(int itemIndex)
+    {
+        if (WeaponShopSystem.Instance != null)
+        {
+            bool success = WeaponShopSystem.Instance.PurchaseItem(itemIndex);
+            if (success)
+            {
+                UpdateShopDisplay();
+                ShowNotification("购买成功！");
+            }
+            else
+            {
+                ShowNotification("购买失败：金币不足或物品已售出");
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 切换商店显示
+    /// </summary>
+    public void ToggleShopDisplay()
+    {
+        isShopDisplayed = !isShopDisplayed;
+        
+        if (shopUIPanel != null)
+        {
+            shopUIPanel.SetActive(isShopDisplayed);
+        }
+        
+        if (isShopDisplayed)
+        {
+            UpdateShopDisplay();
+        }
+    }
+    
+    #endregion
+    
+    #region 通知系统
+    
+    /// <summary>
+    /// 显示通知
+    /// </summary>
+    public void ShowNotification(string message)
+    {
+        if (notificationText != null)
+        {
+            notificationText.text = message;
+        }
+        
+        if (notificationPanel != null)
+        {
+            notificationPanel.SetActive(true);
+            StartCoroutine(HideNotificationAfterDelay());
+        }
+        
+        Debug.Log($"通知: {message}");
+    }
+    
+    /// <summary>
+    /// 显示升级通知
+    /// </summary>
+    public void ShowUpgradeNotification(string weaponName, string upgradeName, int level)
+    {
+        string message = $"升级获得: {weaponName} - {upgradeName} 等级 {level}";
+        
+        // 优先使用预制体通知
+        if (uiPrefabConfig != null && uiPrefabConfig.upgradeNotifyPrefab != null)
+        {
+            ShowNotificationWithPrefab(message, NotificationType.Upgrade);
+        }
+        else
+        {
+            ShowNotification(message);
+        }
+    }
+    
+    /// <summary>
+    /// 显示武器解锁通知
+    /// </summary>
+    public void ShowWeaponUnlockedNotification(string weaponName)
+    {
+        string message = $"新武器解锁: {weaponName}";
+        
+        // 优先使用预制体通知
+        if (uiPrefabConfig != null && uiPrefabConfig.weaponUnlockPrefab != null)
+        {
+            ShowNotificationWithPrefab(message, NotificationType.WeaponUnlock);
+        }
+        else
+        {
+            ShowNotification(message);
+        }
+    }
+    
+    private IEnumerator HideNotificationAfterDelay()
+    {
+        yield return new WaitForSeconds(notificationDuration);
+        
+        if (notificationPanel != null)
+        {
+            notificationPanel.SetActive(false);
+        }
+    }
+    
+    #endregion
+    
+    #region Update循环
+    
+    private void Update()
+    {
+        // 更新武器UI
+        UpdateWeaponUI();
+        
+        // 处理武器输入
+        HandleWeaponInput();
+    }
+    
+    #endregion
+    
+    #region UI配置和动态创建
+    
+    /// <summary>
+    /// 验证UI配置
+    /// </summary>
+    private void ValidateUIConfiguration()
+    {
+        if (uiPrefabConfig != null)
+        {
+            bool isValid = uiPrefabConfig.ValidateConfig();
+            if (isValid)
+            {
+                Debug.Log("UI配置验证通过");
+            }
+            else
+            {
+                Debug.LogWarning("UI配置存在问题，请检查UIPrefabConfig");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("UIPrefabConfig未分配");
+        }
+    }
+    
+    /// <summary>
+    /// 动态创建商店物品UI
+    /// </summary>
+    public GameObject CreateShopItemUI(Transform parent, WeaponShopSystem.ShopItem shopItem)
+    {
+        if (uiPrefabConfig?.shopItemPrefab == null)
+        {
+            Debug.LogError("商店物品预制体未配置");
+            return null;
+        }
+        
+        GameObject itemUI = Instantiate(uiPrefabConfig.shopItemPrefab, parent);
+        
+        // 配置商店物品UI
+        var itemText = itemUI.GetComponentInChildren<Text>();
+        if (itemText != null)
+        {
+            itemText.text = $"{shopItem.GetDisplayName()}\n价格: {shopItem.price}\n{shopItem.GetDescription()}";
+        }
+        
+        var itemButton = itemUI.GetComponent<Button>();
+        if (itemButton != null)
+        {
+            itemButton.onClick.AddListener(() => {
+                // 这里可以添加购买逻辑
+                Debug.Log($"点击购买: {shopItem.GetDisplayName()}");
+            });
+        }
+        
+        return itemUI;
+    }
+    
+    /// <summary>
+    /// 动态创建武器槽UI
+    /// </summary>
+    public GameObject CreateWeaponSlotUI(Transform parent, string weaponID, int slotIndex)
+    {
+        if (uiPrefabConfig?.weaponSlotPrefab == null)
+        {
+            Debug.LogError("武器槽预制体未配置");
+            return null;
+        }
+        
+        GameObject slotUI = Instantiate(uiPrefabConfig.weaponSlotPrefab, parent);
+        
+        // 配置武器槽UI
+        var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
+        if (weaponData != null)
+        {
+            var iconImage = slotUI.GetComponentInChildren<Image>();
+            if (iconImage != null && weaponData.weaponIcon != null)
+            {
+                iconImage.sprite = weaponData.weaponIcon;
+            }
+            
+            var slotButton = slotUI.GetComponent<Button>();
+            if (slotButton != null)
+            {
+                slotButton.onClick.AddListener(() => {
+                    SwitchWeapon(slotIndex);
+                });
+            }
+        }
+        
+        return slotUI;
+    }
+    
+    /// <summary>
+    /// 动态创建通知UI
+    /// </summary>
+    public GameObject CreateNotificationUI(string message, NotificationType type = NotificationType.Info)
+    {
+        GameObject prefab = GetNotificationPrefab(type);
+        if (prefab == null)
+        {
+            Debug.LogError($"通知预制体未配置: {type}");
+            return null;
+        }
+        
+        GameObject notificationUI = Instantiate(prefab, notificationPanel?.transform ?? transform);
+        
+        var notificationText = notificationUI.GetComponentInChildren<Text>();
+        if (notificationText != null)
+        {
+            notificationText.text = message;
+        }
+        
+        // 自动销毁通知
+        StartCoroutine(DestroyNotificationAfterDelay(notificationUI, notificationDuration));
+        
+        return notificationUI;
+    }
+    
+    /// <summary>
+    /// 根据通知类型获取预制体
+    /// </summary>
+    private GameObject GetNotificationPrefab(NotificationType type)
+    {
+        if (uiPrefabConfig == null) return null;
+        
+        switch (type)
+        {
+            case NotificationType.WeaponUnlock:
+                return uiPrefabConfig.weaponUnlockPrefab;
+            case NotificationType.Upgrade:
+                return uiPrefabConfig.upgradeNotifyPrefab;
+            case NotificationType.Info:
+            default:
+                return uiPrefabConfig.notificationPrefab;
+        }
+    }
+    
+    /// <summary>
+    /// 创建升级选项UI
+    /// </summary>
+    public GameObject CreateUpgradeOptionUI(Transform parent, WeaponUpgrade upgrade)
+    {
+        if (uiPrefabConfig?.upgradeOptionPrefab == null)
+        {
+            Debug.LogError("升级选项预制体未配置");
+            return null;
+        }
+        
+        GameObject optionUI = Instantiate(uiPrefabConfig.upgradeOptionPrefab, parent);
+        
+        // 配置升级选项UI
+        var texts = optionUI.GetComponentsInChildren<Text>();
+        if (texts.Length >= 2)
+        {
+            texts[0].text = upgrade.upgradeName;
+            texts[1].text = upgrade.description;
+        }
+        
+        var button = optionUI.GetComponent<Button>();
+        if (button != null)
+        {
+            button.onClick.AddListener(() => {
+                Debug.Log($"选择升级: {upgrade.upgradeName}");
+                // 这里可以添加升级逻辑
+            });
+        }
+        
+        return optionUI;
+    }
+    
+    /// <summary>
+    /// 创建伤害数字UI
+    /// </summary>
+    public GameObject CreateDamageNumberUI(Vector3 worldPosition, float damage, bool isCritical = false)
+    {
+        if (uiPrefabConfig?.damageNumberPrefab == null)
+        {
+            Debug.LogError("伤害数字预制体未配置");
+            return null;
+        }
+        
+        GameObject damageUI = Instantiate(uiPrefabConfig.damageNumberPrefab);
+        
+        // 转换世界坐标到屏幕坐标
+        Vector3 screenPos = Camera.main.WorldToScreenPoint(worldPosition);
+        damageUI.transform.position = screenPos;
+        
+        var damageText = damageUI.GetComponentInChildren<Text>();
+        if (damageText != null)
+        {
+            damageText.text = damage.ToString();
+            if (isCritical)
+            {
+                damageText.color = Color.red;
+                damageText.fontSize = (int)(damageText.fontSize * 1.5f);
+            }
+        }
+        
+        // 添加动画效果
+        StartCoroutine(AnimateDamageNumber(damageUI));
+        
+        return damageUI;
+    }
+    
+    /// <summary>
+    /// 伤害数字动画
+    /// </summary>
+    private IEnumerator AnimateDamageNumber(GameObject damageUI)
+    {
+        float duration = 1f;
+        Vector3 startPos = damageUI.transform.position;
+        Vector3 endPos = startPos + Vector3.up * 100f;
+        
+        for (float t = 0; t < duration; t += Time.deltaTime)
+        {
+            float progress = t / duration;
+            damageUI.transform.position = Vector3.Lerp(startPos, endPos, progress);
+            
+            var canvasGroup = damageUI.GetComponent<CanvasGroup>();
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = 1f - progress;
+            }
+            
+            yield return null;
+        }
+        
+        Destroy(damageUI);
+    }
+    
+    /// <summary>
+    /// 延迟销毁通知
+    /// </summary>
+    private IEnumerator DestroyNotificationAfterDelay(GameObject notification, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        
+        if (notification != null)
+        {
+            Destroy(notification);
+        }
+    }
+    
+    /// <summary>
+    /// 重构ShowNotification方法以使用动态创建
+    /// </summary>
+    public void ShowNotificationWithPrefab(string message, NotificationType type = NotificationType.Info)
+    {
+        CreateNotificationUI(message, type);
+    }
+    
+    #endregion
+}
+
+/// <summary>
+/// 通知类型枚举
+/// </summary>
+public enum NotificationType
+{
+    Info,           // 普通信息
+    WeaponUnlock,   // 武器解锁
+    Upgrade,        // 升级通知
+    Warning,        // 警告
+    Error           // 错误
 } 

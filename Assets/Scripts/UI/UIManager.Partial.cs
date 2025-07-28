@@ -55,6 +55,38 @@ public partial class UIManager :MonoBehaviour{
     public Slider sfxVolumeSlider;
     public Toggle fullscreenToggle;
     
+    [Header("武器系统UI")]
+    public GameObject weaponUIPanel;           // 武器UI面板
+    public Text weaponStatusText;              // 武器状态文本
+    public Button[] weaponSwitchButtons;       // 武器切换按钮数组
+    public Button reloadButton;                // 装弹按钮
+    public Slider reloadProgressBar;           // 装弹进度条
+    public Image weaponIcon;                   // 武器图标
+    public Text weaponHintText;                // 武器提示文本
+    
+    [Header("商店系统UI")]
+    public GameObject shopUIPanel;             // 商店UI面板
+    public Text shopStatusText;                // 商店状态文本
+    public Button[] shopItemButtons;           // 商店物品按钮
+    public Text[] shopItemTexts;               // 商店物品文本
+    public Text playerCoinsText;               // 玩家金币文本
+    public Button refreshShopButton;           // 刷新商店按钮
+    public Button toggleShopButton;            // 切换商店按钮
+    
+    [Header("升级系统UI")]
+    public GameObject upgradeUIPanel;          // 升级UI面板
+    public Text upgradeStatusText;             // 升级状态文本
+    public Transform upgradeContainer;         // 升级容器
+    public GameObject upgradeOptionPrefab;     // 升级选项预制体
+    
+    [Header("通知系统UI")]
+    public GameObject notificationPanel;       // 通知面板
+    public Text notificationText;              // 通知文本
+    public float notificationDuration = 3f;    // 通知持续时间
+    
+    [Header("UI配置")]
+    public UIPrefabConfig uiPrefabConfig;      // UI预制体配置
+    
     [Header("房间传送效果")]
     private GameObject fadePanel;
     private UnityEngine.UI.Image fadeImage;
