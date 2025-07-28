@@ -209,11 +209,14 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     #endregion
 
     #region 网络同步
-    // ✅ 优化：添加同步阈值变量
+    // 添加同步阈值变量
     private float lastSyncedHealth = -1f;
     private float healthSyncThreshold = 1f; // 血量变化超过1点才同步
     private bool statsChanged = false; // 属性是否有变化
     
+    /// <summary>
+    /// 网络同步
+    /// </summary>
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
@@ -262,7 +265,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         }
     }
     
-    // ✅ 新增：标记属性已变化，用于同步优化
+    /// <summary>
+    /// 标记属性已变化，用于同步优化
+    /// </summary>
     private void MarkStatsChanged()
     {
         statsChanged = true;

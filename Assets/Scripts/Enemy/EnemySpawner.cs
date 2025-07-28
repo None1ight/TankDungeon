@@ -120,7 +120,7 @@ public class EnemySpawner : MonoBehaviourPun
                 currentEnemyCount++;
                 totalEnemiesSpawned++;
                 
-                // 🔧 应用难度设置到生成的敌人
+                // 应用难度设置到生成的敌人
                 NetworkEnemy networkEnemy = enemy.GetComponent<NetworkEnemy>();
                 if (networkEnemy != null)
                 {

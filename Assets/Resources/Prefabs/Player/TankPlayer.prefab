@@ -78,6 +78,7 @@ MonoBehaviour:
   forceEnableControl: 1
   debugInput: 0
   debugRotation: 0
+  weaponSystem: {fileID: 0}
   upgrades:
     damageMultiplier: 1
     speedMultiplier: 1

@@ -5,82 +5,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using Photon.Pun;
 
-public class UIManager : MonoBehaviour
+public partial class UIManager : MonoBehaviour
 {
-    public static UIManager Instance { get; private set; }
-    
-    [Header("主菜单UI")]
-    public GameObject mainMenuPanel;
-    public Button startGameButton;
-    public Button multiplayerButton;
-    public Button settingsButton;
-    public Button quitButton;
-    
-    [Header("游戏UI")]
-    public GameObject gameUIPanel;
-    public Text levelText;
-    public Text scoreText;
-    public Slider healthBar;
-
-    [Header("暂停UI")]
-    public GameObject pausePanel;
-    public Button pauseButton;
-    public Button resumeButton;
-    public Button mainMenuButton;
-    
-    [Header("控制说明UI")]
-    public GameObject controlsPanel;
-    public Text controlsText;
-    public Button showControlsButton;
-    public Button hideControlsButton;
-    
-    [Header("升级UI")]
-    public GameObject upgradePanel;
-    public Transform abilityContainer; // 替换旧的 upgradeContainer
-    public GameObject abilityOptionPrefab; // 替换旧的 upgradeOptionPrefab
-    public Button confirmAbilityButton; // 新增的确认按钮
-
-    private List<AbilityOptionUI> currentAbilityOptions = new List<AbilityOptionUI>();
-    private AbilityOptionUI selectedAbilityOption;
-
-    [Header("游戏结束UI")]
-    public GameObject gameOverPanel;
-    public GameObject victoryPanel;
-    public Text finalScoreText;
-    public Button restartButton;
-    public Button nextLevelButton;
-    
-    [Header("设置UI")]
-    public GameObject settingsPanel;
-    public Slider masterVolumeSlider;
-    public Slider musicVolumeSlider;
-    public Slider sfxVolumeSlider;
-    public Toggle fullscreenToggle;
-    
-    [Header("房间传送效果")]
-    private GameObject fadePanel;
-    private UnityEngine.UI.Image fadeImage;
-    private Canvas fadeCanvas;
-    
-    // 控制说明文本（网络联机统一方案）
-    private readonly string controlsInfo = 
-        "网络联机游戏控制说明:\n\n" +
-        "移动控制:\n" +
-        "  W - 向前移动\n" +
-        "  S - 向后移动\n" +
-        "  A - 向左移动\n" +
-        "  D - 向右移动\n\n" +
-        "战斗控制:\n" +
-        "  鼠标移动 - 瞄准炮塔\n" +
-        "  鼠标左键 - 射击\n" +
-        "  空格键 - 备用射击\n\n" +
-        "其他控制:\n" +
-        "  E - 交互\n" +
-        "  左Shift - 冲刺\n" +
-        "  ESC - 暂停菜单\n" +
-        "  F1 - 显示控制说明\n" +
-        "  T - 聊天\n" +
-        "  Tab - 计分板\n\n" ;
     
     private void Awake()
     {
@@ -172,7 +98,9 @@ public class UIManager : MonoBehaviour
     }
     
 
-    
+    /// <summary>
+    /// 显示主菜单
+    /// </summary>
     public void ShowMainMenu()
     {
         HideAllPanels();
@@ -183,6 +111,9 @@ public class UIManager : MonoBehaviour
             GameManager.Instance.SetGameState(GameManager.GameState.MainMenu);
     }
     
+    /// <summary>
+    /// 显示游戏UI
+    /// </summary>
     public void ShowGameUI()
     {
         Debug.Log("UIManager: 显示游戏UI");
@@ -205,6 +136,9 @@ public class UIManager : MonoBehaviour
         }
     }
     
+    /// <summary>
+    /// 显示暂停菜单
+    /// </summary>
     public void ShowPauseMenu()
     {
         if (pausePanel != null) pausePanel.SetActive(true);
@@ -214,6 +148,9 @@ public class UIManager : MonoBehaviour
             GameManager.Instance.SetGameState(GameManager.GameState.Paused);
     }
     
+    /// <summary>
+    /// 隐藏暂停菜单
+    /// </summary>
     public void HidePauseMenu()
     {
         if (pausePanel != null) pausePanel.SetActive(false);
@@ -223,6 +160,9 @@ public class UIManager : MonoBehaviour
             GameManager.Instance.SetGameState(GameManager.GameState.Playing);
     }
     
+    /// <summary>
+    /// 显示游戏结束
+    /// </summary>
     public void ShowGameOver()
     {
         HideAllPanels();
@@ -546,46 +486,7 @@ public class UIManager : MonoBehaviour
             scoreText.text = $"玩家: {playerCount}/{maxPlayers}";
         }
     }
-    
-    // --- 旧的升级代码，可以删除或注释掉 ---
-    /*
-    // 创建升级选项
-    public void CreateUpgradeOption(TankUpgrade upgrade)
-    {
-        if (upgradeContainer == null || upgradeOptionPrefab == null) return;
-        
-        GameObject upgradeOption = Instantiate(upgradeOptionPrefab, upgradeContainer);
-        
-        // 设置升级选项的内容
-        Text nameText = upgradeOption.transform.Find("NameText")?.GetComponent<Text>();
-        Text descText = upgradeOption.transform.Find("DescText")?.GetComponent<Text>();
-        Button selectButton = upgradeOption.transform.Find("SelectButton")?.GetComponent<Button>();
-        
-        if (nameText != null) nameText.text = upgrade.upgradeName;
-        if (descText != null) descText.text = upgrade.description;
-        if (selectButton != null)
-        {
-            selectButton.onClick.AddListener(() => {
-                SelectUpgrade(upgrade);
-                HideUpgradePanel();
-            });
-        }
-    }
-    
-    private void SelectUpgrade(TankUpgrade upgrade)
-    {
-        // 应用升级到本地玩家
-        PlayerController[] players = FindObjectsOfType<PlayerController>();
-        foreach (var player in players)
-        {
-            if (player.isAlive)
-            {
-                player.ApplyUpgrade(upgrade);
-                break; // 只升级第一个活着的玩家
-            }
-        }
-    }
-    */
+
     
     /// <summary>
     /// 淡出效果

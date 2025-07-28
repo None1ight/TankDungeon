@@ -35,7 +35,9 @@ public class TankUpgrade
         ReloadSpeed,    // 装弹速度提升
         SpecialAbility  // 特殊能力
     }
-    
+    /// <summary>
+    /// 初始化
+    /// </summary>
     public TankUpgrade(string name, string desc, UpgradeType upgradeType, float upgradeValue)
     {
         upgradeName = name;
@@ -44,11 +46,17 @@ public class TankUpgrade
         value = upgradeValue;
     }
     
+    /// <summary>
+    /// 是否可以升级
+    /// </summary>
     public bool CanUpgrade()
     {
         return currentLevel < maxLevel;
     }
     
+    /// <summary>
+    /// 应用升级
+    /// </summary>
     public void ApplyUpgrade(PlayerController player)
     {
         if (!CanUpgrade()) return;
@@ -85,6 +93,9 @@ public class TankUpgrade
         }
     }
     
+    /// <summary>
+    /// 获取升级描述
+    /// </summary>
     public string GetUpgradeDescription()
     {
         string levelText = currentLevel > 0 ? $" (等级 {currentLevel}/{maxLevel})" : "";
@@ -118,6 +129,9 @@ public class UpgradeManager : MonoBehaviour
         }
     }
     
+    /// <summary>
+    /// 初始化升级
+    /// </summary>
     private void InitializeUpgrades()
     {
         // 初始化基础升级
@@ -128,6 +142,9 @@ public class UpgradeManager : MonoBehaviour
         availableUpgrades.Add(new TankUpgrade("精准瞄准", "提升射击精度", TankUpgrade.UpgradeType.Range, 0.1f));
     }
     
+    /// <summary>
+    /// 获取随机升级
+    /// </summary>
     public List<TankUpgrade> GetRandomUpgrades(int count = 3)
     {
         List<TankUpgrade> randomUpgrades = new List<TankUpgrade>();
@@ -146,6 +163,9 @@ public class UpgradeManager : MonoBehaviour
         return randomUpgrades;
     }
     
+    /// <summary>
+    /// 显示升级UI
+    /// </summary>
     public void ShowUpgradeUI(PlayerController player)
     {
         if (upgradeUIPrefab == null || upgradeUIContainer == null) return;
@@ -175,6 +195,9 @@ public class UpgradeManager : MonoBehaviour
         upgradeUIContainer.gameObject.SetActive(true);
     }
     
+    /// <summary>
+    /// 隐藏升级UI
+    /// </summary>
     public void HideUpgradeUI()
     {
         if (upgradeUIContainer != null)
@@ -196,6 +219,9 @@ public class UpgradeUIElement : MonoBehaviour
     private TankUpgrade upgrade;
     private PlayerController player;
     
+    /// <summary>
+    /// 初始化
+    /// </summary>
     public void Initialize(TankUpgrade tankUpgrade, PlayerController playerController)
     {
         upgrade = tankUpgrade;
@@ -225,6 +251,9 @@ public class UpgradeUIElement : MonoBehaviour
         }
     }
     
+    /// <summary>
+    /// 升级按钮点击
+    /// </summary>
     private void OnUpgradeButtonClicked()
     {
         if (upgrade != null && player != null)

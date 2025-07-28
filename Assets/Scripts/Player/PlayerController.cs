@@ -34,14 +34,14 @@ public class PlayerController : MonoBehaviourPun
     public bool useMouseAiming = true;
     public bool useAutoFire = false;
     
-    [Header("🔧 旋转设置")]
+    [Header("旋转设置")]
     public bool bodyFollowsMovement = true;  // 坦克身体是否跟随移动方向
     public bool turretFollowsMouse = true;   // 炮台是否跟随鼠标
     public bool smoothRotation = true;       // 是否平滑旋转
     public float bodyRotationSpeed = 5f;     // 身体旋转速度倍数
     public float turretRotationSpeed2 = 8f; // 炮台旋转速度倍数
     
-    [Header("🔧 调试设置")]
+    [Header("调试设置")]
     public bool forceEnableControl = true;
     public bool debugInput = false;
     public bool debugRotation = false;      // 调试旋转
@@ -62,13 +62,13 @@ public class PlayerController : MonoBehaviourPun
     private float targetBodyAngle;
     private float targetTurretAngle;
     
-    // ✅ 优化：添加炮塔同步限制变量
+    // 添加炮塔同步限制变量
     private float lastTurretSyncTime = 0f;
     private float turretSyncInterval = 0.1f; // 每0.1秒最多同步一次炮塔
     private float lastSyncedTurretAngle = 0f;
     private float turretAngleThreshold = 5f; // 角度变化超过5度才同步
 
-    // ✅ 新增：身体角度同步变量
+    // 身体角度同步变量
     private float lastBodySyncTime = 0f;
     private float bodySyncInterval = 0.1f; // 每0.1秒最多同步一次身体
     private float lastSyncedBodyAngle = 0f;
@@ -78,7 +78,7 @@ public class PlayerController : MonoBehaviourPun
     public WeaponSystem weaponSystem;
     
     [System.Serializable]
-    public class TankUpgrades
+    public class TankUpgrades // 坦克升级
     {
         public float damageMultiplier = 1f;
         public float speedMultiplier = 1f;
@@ -88,7 +88,7 @@ public class PlayerController : MonoBehaviourPun
     
     public TankUpgrades upgrades = new TankUpgrades();
     
-    // 新增：统一的控制检查方法
+    //统一的控制检查方法
     private bool CanPlayerControl()
     {
         // 如果是多人游戏模式
@@ -112,7 +112,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // 新增：检查是否是多人游戏
+    /// <summary>
+    /// 检查是否是多人游戏
+    /// </summary>
     private bool isMultiplayerGame()
     {
         // 检查GameManager中的多人模式标记
@@ -125,6 +127,9 @@ public class PlayerController : MonoBehaviourPun
         return PhotonNetwork.IsConnected && PhotonNetwork.InRoom;
     }
 
+    /// <summary>
+    /// 初始化
+    /// </summary>
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -159,6 +164,9 @@ public class PlayerController : MonoBehaviourPun
         Debug.Log($"PlayerController Awake - PlayerID: {playerID}, IsMultiplayer: {isMultiplayerGame()}");
     }
     
+    /// <summary>
+    /// 开始
+    /// </summary>
     private void Start()
     {
         InitializeTankComponents();
@@ -180,6 +188,9 @@ public class PlayerController : MonoBehaviourPun
         DebugPlayerControlState();
     }
     
+    /// <summary>
+    /// 初始化坦克组件
+    /// </summary>
     private void InitializeTankComponents()
     {
         // 坦克身体：如果没有指定，使用自身
@@ -251,6 +262,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
+    /// <summary>
+    /// 设置输入控制
+    /// </summary>
     private void SetupInputController()
     {
         if (InputController.Instance != null)
@@ -263,7 +277,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
-    // 修改Update方法，正确处理单人/多人模式
+    /// <summary>
+    /// 更新
+    /// </summary>
     private void Update()
     {
         // 检查是否可以控制（区分单人和多人模式）
@@ -293,6 +309,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    /// <summary>
+    /// 固定更新
+    /// </summary>
     private void FixedUpdate()
     {
         // 检查是否可以控制物理
@@ -309,6 +328,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
+    /// <summary>
+    /// 检查是否应该处理输入
+    /// </summary>
     private bool ShouldProcessInput()
     {
         if (forceEnableControl) return true;  // 强制启用时忽略isAlive
@@ -336,6 +358,9 @@ public class PlayerController : MonoBehaviourPun
         return canControl;
     }
     
+    /// <summary>
+    /// 处理键盘输入
+    /// </summary>
     private void HandleKeyboardInput()
     {
         moveInput = Vector2.zero;
@@ -361,6 +386,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
+    /// <summary>
+    /// 处理鼠标输入
+    /// </summary>
     private void HandleMouseInput()
     {
         if (useMouseAiming && playerCamera != null)
@@ -389,6 +417,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
+    /// <summary>
+    /// 处理移动
+    /// </summary>
     private void HandleMovement()
     {
         if (moveInput.magnitude > 0.1f)
@@ -582,7 +613,9 @@ public class PlayerController : MonoBehaviourPun
         return bulletPrefab != null && firePoint != null && (aimDirection.magnitude > 0.1f);
     }
 
-    // ✅ 新增：网络同步子弹发射RPC
+    /// <summary>
+    /// 网络同步子弹发射RPC
+    /// </summary>
     [PunRPC]
     void FireBulletRPC(float posX, float posY, float dirX, float dirY, float speed, float damage, int shooterID)
     {
@@ -592,7 +625,9 @@ public class PlayerController : MonoBehaviourPun
         CreateBulletLocal(position, direction, speed, damage, shooterID);
     }
 
-    // ✅ 新增：本地创建子弹的统一方法
+    /// <summary>
+    /// 本地创建子弹的统一方法
+    /// </summary>
     private void CreateBulletLocal(Vector3 position, Vector2 direction, float speed, float damage, int shooterID)
     {
         GameObject bullet = Instantiate(bulletPrefab, position, Quaternion.identity);
@@ -747,7 +782,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ✅ 新增：同步炮台旋转RPC
+    /// <summary>
+    /// 同步炮台旋转RPC
+    /// </summary>
     [PunRPC]
     void SyncTurretRotation(float angle)
     {
@@ -757,7 +794,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ✅ 新增：同步身体旋转RPC
+    /// <summary>
+    /// 同步身体旋转RPC
+    /// </summary>
     [PunRPC]
     void SyncBodyRotation(float angle)
     {

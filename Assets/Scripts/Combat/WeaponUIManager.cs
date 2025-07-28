@@ -7,16 +7,12 @@ using TMPro;
 /// </summary>
 public class WeaponUIManager : MonoBehaviour
 {
-    [Header("UI引用")]
-    public TextMeshProUGUI weaponStatusText;
-    public TextMeshProUGUI shopStatusText;
-    public TextMeshProUGUI coinText;
-    public Button refreshShopButton;
-    public Button[] shopItemButtons;
+    [Header("武器UI引用")]
+    public Text weaponStatusText;
     public Button[] weaponSwitchButtons;
     public Button reloadButton;
     
-    [Header("进度条")]
+    [Header("装弹进度条")]
     public Slider reloadProgressBar;
     public Image weaponIcon;
     
@@ -28,37 +24,17 @@ public class WeaponUIManager : MonoBehaviour
         InitializeUI();
     }
     
+    /// <summary>
+    /// 初始化UI
+    /// </summary>
     private void InitializeUI()
     {
-        // 设置按钮事件
-        if (refreshShopButton != null)
-        {
-            refreshShopButton.onClick.AddListener(() => 
-            {
-                WeaponShopSystem.Instance?.RefreshShopWithCost();
-                UpdateShopDisplay();
-            });
-        }
-        
         if (reloadButton != null)
         {
             reloadButton.onClick.AddListener(() => 
             {
                 weaponSystem?.StartReload();
             });
-        }
-        
-        // 设置商店物品按钮
-        for (int i = 0; i < shopItemButtons.Length; i++)
-        {
-            int index = i; // 避免闭包问题
-            if (shopItemButtons[i] != null)
-            {
-                shopItemButtons[i].onClick.AddListener(() => 
-                {
-                    PurchaseShopItem(index);
-                });
-            }
         }
         
         // 设置武器切换按钮
@@ -78,12 +54,13 @@ public class WeaponUIManager : MonoBehaviour
     private void Update()
     {
         UpdateWeaponDisplay();
-        UpdateShopDisplay();
-        UpdateCoinDisplay();
         UpdateReloadProgress();
         HandleInput();
     }
     
+    /// <summary>
+    /// 更新武器显示
+    /// </summary>
     private void UpdateWeaponDisplay()
     {
         if (weaponSystem != null && weaponStatusText != null)
@@ -98,59 +75,9 @@ public class WeaponUIManager : MonoBehaviour
         }
     }
     
-    private void UpdateShopDisplay()
-    {
-        if (WeaponShopSystem.Instance != null && shopStatusText != null)
-        {
-            shopStatusText.text = WeaponShopSystem.Instance.GetShopStatusText();
-        }
-        
-        // 更新商店物品按钮状态
-        if (WeaponShopSystem.Instance != null)
-        {
-            var shopItems = WeaponShopSystem.Instance.currentShopItems;
-            for (int i = 0; i < shopItemButtons.Length; i++)
-            {
-                if (shopItemButtons[i] != null)
-                {
-                    bool hasItem = i < shopItems.Count;
-                    shopItemButtons[i].gameObject.SetActive(hasItem);
-                    
-                    if (hasItem)
-                    {
-                        var item = shopItems[i];
-                        bool canAfford = WeaponUpgradeSystem.Instance.playerCoins >= item.price;
-                        bool isPurchased = item.isPurchased;
-                        
-                        shopItemButtons[i].interactable = canAfford && !isPurchased;
-                        
-                        // 更新按钮文本
-                        var buttonText = shopItemButtons[i].GetComponentInChildren<TextMeshProUGUI>();
-                        if (buttonText != null)
-                        {
-                            if (isPurchased)
-                            {
-                                buttonText.text = "已购买";
-                            }
-                            else
-                            {
-                                buttonText.text = $"购买 ({item.price})";
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
-    private void UpdateCoinDisplay()
-    {
-        if (coinText != null && WeaponUpgradeSystem.Instance != null)
-        {
-            coinText.text = $"金币: {WeaponUpgradeSystem.Instance.playerCoins}";
-        }
-    }
-    
+    /// <summary>
+    /// 更新装弹进度
+    /// </summary>
     private void UpdateReloadProgress()
     {
         if (reloadProgressBar != null && weaponSystem != null)
@@ -171,6 +98,9 @@ public class WeaponUIManager : MonoBehaviour
         }
     }
     
+    /// <summary>
+    /// 处理输入
+    /// </summary>
     private void HandleInput()
     {
         // 武器切换快捷键
@@ -203,49 +133,16 @@ public class WeaponUIManager : MonoBehaviour
             bool isAiming = Input.GetMouseButton(1); // 右键瞄准
             weaponSystem.SetAiming(isAiming);
         }
-        
-        // 商店快捷键
-        if (Input.GetKeyDown(KeyCode.Tab))
-        {
-            ToggleShopDisplay();
-        }
     }
     
+    /// <summary>
+    /// 切换武器
+    /// </summary>
     private void SwitchWeapon(int weaponIndex)
     {
         if (weaponSystem != null)
         {
             weaponSystem.SwitchWeapon(weaponIndex);
-        }
-    }
-    
-    private void PurchaseShopItem(int itemIndex)
-    {
-        if (WeaponShopSystem.Instance != null)
-        {
-            bool success = WeaponShopSystem.Instance.PurchaseItem(itemIndex);
-            if (success)
-            {
-                UpdateShopDisplay();
-                UpdateCoinDisplay();
-                
-                // 播放购买音效
-                AudioManager.Instance?.PlaySound("Purchase");
-            }
-            else
-            {
-                // 播放失败音效
-                AudioManager.Instance?.PlaySound("PurchaseFailed");
-            }
-        }
-    }
-    
-    private void ToggleShopDisplay()
-    {
-        if (shopStatusText != null)
-        {
-            bool isActive = shopStatusText.gameObject.activeSelf;
-            shopStatusText.gameObject.SetActive(!isActive);
         }
     }
     
@@ -269,7 +166,7 @@ public class WeaponUIManager : MonoBehaviour
             }
         }
         
-        hint += "\n鼠标滚轮或数字键切换\nR键装弹，右键瞄准\nTab键打开商店";
+        hint += "\n鼠标滚轮或数字键切换\nR键装弹，右键瞄准";
         return hint;
     }
     
