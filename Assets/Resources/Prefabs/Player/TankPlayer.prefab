@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 1354047085730404269}
   - component: {fileID: 7655197564905818954}
   - component: {fileID: 7431675897218955231}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TankPlayer
   m_TagString: Player
   m_Icon: {fileID: 0}
@@ -211,7 +211,7 @@ GameObject:
   - component: {fileID: 41813130288332204}
   - component: {fileID: 41813130288332207}
   - component: {fileID: 41813130288332206}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TankBody
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -316,7 +316,7 @@ GameObject:
   m_Component:
   - component: {fileID: 41813130568880486}
   - component: {fileID: 41813130568880505}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: bomb_black_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -399,7 +399,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1351057496176976601}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: FirePoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -433,7 +433,7 @@ GameObject:
   - component: {fileID: 7337535986107807299}
   - component: {fileID: 3612357170238769028}
   - component: {fileID: 9021567428839272932}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Camera
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -549,7 +549,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4837605264581709225}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Turret
   m_TagString: Untagged
   m_Icon: {fileID: 0}

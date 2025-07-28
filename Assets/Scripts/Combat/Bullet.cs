@@ -11,9 +11,19 @@ public class Bullet : MonoBehaviourPun
     public float lifetime = 5f;
     public bool destroyOnHit = true;
 
+    [Header("子弹特性")]
+    public bool canBounce = false;
+    public int maxBounces = 0;
+    public int currentBounces = 0;
+    public bool canPenetrate = false;
+    public int maxPenetrations = 0;
+    public int currentPenetrations = 0;
+    public bool destroyOnWallHit = true;
+
     [Header("视觉效果")]
     public GameObject hitEffect;
     public GameObject trailEffect;
+    public GameObject bounceEffect;
     public LayerMask hitLayers = -1;
 
     private Rigidbody2D rb;
@@ -92,6 +102,19 @@ public class Bullet : MonoBehaviourPun
         }
     }
 
+    /// <summary>
+    /// 设置子弹特性
+    /// </summary>
+    public void SetBulletProperties(bool bounce, int maxBounceCount, bool penetrate, int maxPenetrateCount, float lifeTime, bool destroyOnWall)
+    {
+        canBounce = bounce;
+        maxBounces = maxBounceCount;
+        canPenetrate = penetrate;
+        maxPenetrations = maxPenetrateCount;
+        lifetime = lifeTime;
+        destroyOnWallHit = destroyOnWall;
+    }
+
     private void OnTriggerEnter2D(Collider2D other)
     {
         // ✅ 改进的碰撞检查
@@ -130,8 +153,6 @@ public class Bullet : MonoBehaviourPun
         // 检查是否在命中层级中
         if (!IsInLayerMask(other.gameObject, hitLayers))
         {
-            // 允许后续反弹逻辑
-            // 如果你想让子弹遇到非hitLayers物体反弹，可以在这里加反弹处理
             return;
         }
         
@@ -142,42 +163,104 @@ public class Bullet : MonoBehaviourPun
             return;
         }
         
-        // 处理伤害
-        if (player != null)
+        // 处理墙壁碰撞
+        if (other.CompareTag("Wall") || other.CompareTag("Obstacle"))
         {
-            player.TakeDamage(damage);
-            Debug.Log($"子弹击中玩家 {player.playerID}，造成 {damage} 伤害");
+            HandleWallCollision(other);
+            return;
         }
         
-        // 处理敌人
-        Enemy enemy = other.GetComponent<Enemy>();
+        // 处理敌人碰撞
+        NetworkEnemy enemy = other.GetComponent<NetworkEnemy>();
         if (enemy != null)
         {
-            enemy.TakeDamage(damage, ownerID);
-            Debug.Log($"子弹击中敌人，造成 {damage} 伤害");
-        }
-
-        // 处理墙体
-        if (other.gameObject.CompareTag("Wall") || other.gameObject.layer == LayerMask.NameToLayer("Wall"))
-        {
-            // 这里可以加反弹逻辑
-            // 目前直接销毁
-            if (destroyOnHit)
-            {
-                DestroyBullet();
-                return;
-            }
+            HandleEnemyCollision(enemy);
+            return;
         }
         
-        // 创建击中效果
+        // 处理玩家碰撞
+        if (player != null && player.playerID != ownerID)
+        {
+            HandlePlayerCollision(player);
+            return;
+        }
+    }
+    
+    private void HandleWallCollision(Collider2D wall)
+    {
+        // 播放击中效果
         if (hitEffect != null)
         {
-            Vector3 hitPoint = other.ClosestPoint(transform.position);
-            Instantiate(hitEffect, hitPoint, Quaternion.identity);
+            Instantiate(hitEffect, transform.position, Quaternion.identity);
         }
         
-        // 播放击中音效
-        AudioManager.Instance?.PlaySound("BulletHit");
+        AudioManager.Instance?.PlaySound("BulletHitWall");
+        
+        // 检查是否需要反弹
+        if (canBounce && currentBounces < maxBounces)
+        {
+            BounceOffWall(wall);
+        }
+        else if (destroyOnWallHit)
+        {
+            DestroyBullet();
+        }
+    }
+    
+    private void BounceOffWall(Collider2D wall)
+    {
+        currentBounces++;
+        
+        // 计算反弹方向
+        Vector2 normal = GetWallNormal(wall);
+        Vector2 bounceDirection = Vector2.Reflect(direction, normal);
+        
+        // 设置新的方向
+        SetDirection(bounceDirection);
+        
+        // 播放反弹效果
+        if (bounceEffect != null)
+        {
+            Instantiate(bounceEffect, transform.position, Quaternion.identity);
+        }
+        
+        Debug.Log($"子弹反弹! 反弹次数: {currentBounces}/{maxBounces}");
+    }
+    
+    private Vector2 GetWallNormal(Collider2D wall)
+    {
+        // 简单的法线计算，可以根据需要改进
+        Vector2 toWall = (Vector2)wall.transform.position - (Vector2)transform.position;
+        return toWall.normalized;
+    }
+    
+    private void HandleEnemyCollision(NetworkEnemy enemy)
+    {
+        // 造成伤害
+        if (photonView != null && PhotonNetwork.IsConnected)
+        {
+            enemy.photonView.RPC("TakeDamage", RpcTarget.All, damage, ownerID);
+        }
+        else
+        {
+            enemy.TakeDamage(damage, ownerID);
+        }
+        
+        // 检查穿透
+        if (canPenetrate && currentPenetrations < maxPenetrations)
+        {
+            currentPenetrations++;
+            Debug.Log($"子弹穿透! 穿透次数: {currentPenetrations}/{maxPenetrations}");
+        }
+        else if (destroyOnHit)
+        {
+            DestroyBullet();
+        }
+    }
+    
+    private void HandlePlayerCollision(PlayerController player)
+    {
+        player.TakeDamage(damage);
         
         if (destroyOnHit)
         {

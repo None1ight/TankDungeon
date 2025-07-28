@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3666156287437455567}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: UpDoorSpawn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -40,7 +40,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3195392193545133641}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: LeftDoorSpawn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -71,7 +71,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4388917417071809543}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: DoorSpawnPoints
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -106,7 +106,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7502869961880009102}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: DownDoorSpawn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -137,7 +137,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2500195351826586212}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: 'RightDoorSpawn '
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -169,7 +169,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8602314145913754489}
   - component: {fileID: 8602314145913754488}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Floor
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -255,7 +255,7 @@ GameObject:
   - component: {fileID: 8602314145982444661}
   - component: {fileID: 8602314145982444662}
   - component: {fileID: 5016248391625050871}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Walls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1964,7 +1964,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8602314147187262508}
   - component: {fileID: 1734172684971729105}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: RoomPrefab_14
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2025,7 +2025,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8602314147189419130}
   - component: {fileID: 8602314147189419129}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: VisualGrid
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2068,9 +2068,17 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 8602314147187262508}
     m_Modifications:
+    - target: {fileID: 546008256906174960, guid: 163301e522c314d868ca01f8256cb744, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
     - target: {fileID: 5911816424831737469, guid: 163301e522c314d868ca01f8256cb744, type: 3}
       propertyPath: m_Name
       value: RoomCamera
+      objectReference: {fileID: 0}
+    - target: {fileID: 5911816424831737469, guid: 163301e522c314d868ca01f8256cb744, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 7908509989735105504, guid: 163301e522c314d868ca01f8256cb744, type: 3}
       propertyPath: m_RootOrder
@@ -2130,9 +2138,25 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 8602314147187262508}
     m_Modifications:
+    - target: {fileID: 1746891687580082912, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 2425613480777317515, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
     - target: {fileID: 2425613480777317515, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_IsActive
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4797904846835994257, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5065505350008182269, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 6135123584620041719, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_RootOrder
@@ -2181,6 +2205,10 @@ PrefabInstance:
     - target: {fileID: 6318380250156700018, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_Name
       value: DoorHub
+      objectReference: {fileID: 0}
+    - target: {fileID: 6318380250156700018, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}

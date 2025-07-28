@@ -67,6 +67,15 @@ MonoBehaviour:
   - SyncDungeonSeed
   - SyncPlayerStateOptimized
   - SyncBodyRotation
+  - ClearAllEnemies
+  - Die
+  - SetDifficulty
+  - SpawnEnemy
+  - StartAllSpawners
+  - StartSpawning
+  - StopAllSpawners
+  - StopSpawning
+  - UpdateGlobalDifficulty
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

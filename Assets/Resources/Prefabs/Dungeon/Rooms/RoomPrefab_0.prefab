@@ -1,5 +1,68 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &326840222372257626
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8396562053710937735}
+  m_Layer: 0
+  m_Name: SpawnHub
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8396562053710937735
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 326840222372257626}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 9041529211780900207}
+  m_Father: {fileID: 8602314147187262508}
+  m_RootOrder: 4
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1760882743300949306
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9041529211780900207}
+  m_Layer: 0
+  m_Name: SpawnPoint1
+  m_TagString: Untagged
+  m_Icon: {fileID: -964228994112308473, guid: 0000000000000000d000000000000000, type: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9041529211780900207
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1760882743300949306}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 7.86, y: 4.11, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8396562053710937735}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2043520433247566925
 GameObject:
   m_ObjectHideFlags: 0
@@ -9,7 +72,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3666156287437455567}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: UpDoorSpawn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -40,7 +103,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3195392193545133641}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: LeftDoorSpawn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -71,7 +134,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4388917417071809543}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: DoorSpawnPoints
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -106,7 +169,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7502869961880009102}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: DownDoorSpawn
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -137,7 +200,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2500195351826586212}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: 'RightDoorSpawn '
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -169,7 +232,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8602314145913754489}
   - component: {fileID: 8602314145913754488}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Floor
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -255,7 +318,7 @@ GameObject:
   - component: {fileID: 8602314145982444661}
   - component: {fileID: 8602314145982444662}
   - component: {fileID: 5016248391625050871}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Walls
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2200,7 +2263,8 @@ GameObject:
   m_Component:
   - component: {fileID: 8602314147187262508}
   - component: {fileID: 1734172684971729105}
-  m_Layer: 0
+  - component: {fileID: 3097771009000503317}
+  m_Layer: 7
   m_Name: RoomPrefab_0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2223,6 +2287,7 @@ Transform:
   - {fileID: 8602314147189419130}
   - {fileID: 2803994796935913461}
   - {fileID: 1665622239902285949}
+  - {fileID: 8396562053710937735}
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -2251,6 +2316,46 @@ MonoBehaviour:
   downDoor: {fileID: 0}
   leftDoor: {fileID: 0}
   rightDoor: {fileID: 0}
+--- !u!114 &3097771009000503317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8602314147187262509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7bcd68bd700344fe0b35d98783a24e58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  enemyPrefabs:
+  - {fileID: 1797151974517015902, guid: 1570bac13d405450eb0b22542c1fa565, type: 3}
+  - {fileID: 1797151974517015902, guid: ea4a9c4312b934d6bb6c55c3d367006a, type: 3}
+  - {fileID: 1797151974517015902, guid: 5f075ee6aa41b42d893ca2125deb5e99, type: 3}
+  - {fileID: 1797151974517015902, guid: d99ce4982cc9d40c59a2fb07b2229bde, type: 3}
+  spawnPoints:
+  - {fileID: 9041529211780900207}
+  spawnInterval: 3
+  maxEnemiesPerRoom: 5
+  spawnOnStart: 1
+  isSpawning: 0
+  currentEnemyCount: 0
+  totalEnemiesSpawned: 0
+  spawnDifficulty:
+    spawnIntervalMultiplier: 1
+    maxEnemiesMultiplier: 1
+    enableWaveSpawning: 0
+    waveSize: 3
+    waveInterval: 10
+    basicEnemyChance: 0.4
+    fastEnemyChance: 0.3
+    tankEnemyChance: 0.2
+    rangedEnemyChance: 0.1
+    bossEnemyChance: 0
+    enableEliteEnemies: 0
+    enableBossSpawning: 0
+    enableAmbushSpawning: 0
+    enableGroupSpawning: 0
 --- !u!1 &8602314147189419131
 GameObject:
   m_ObjectHideFlags: 0
@@ -2261,7 +2366,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8602314147189419130}
   - component: {fileID: 8602314147189419129}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: VisualGrid
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2305,16 +2410,32 @@ PrefabInstance:
     m_TransformParent: {fileID: 8602314147187262508}
     m_Modifications:
     - target: {fileID: 1746891687580082912, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 1746891687580082912, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_IsActive
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2425613480777317515, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 2425613480777317515, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4797904846835994257, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 4797904846835994257, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_IsActive
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5065505350008182269, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 5065505350008182269, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_IsActive
@@ -2368,6 +2489,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: DoorHub
       objectReference: {fileID: 0}
+    - target: {fileID: 6318380250156700018, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
 --- !u!4 &2803994796935913461 stripped
@@ -2382,9 +2507,17 @@ PrefabInstance:
   m_Modification:
     m_TransformParent: {fileID: 8602314147187262508}
     m_Modifications:
+    - target: {fileID: 546008256906174960, guid: 163301e522c314d868ca01f8256cb744, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
     - target: {fileID: 5911816424831737469, guid: 163301e522c314d868ca01f8256cb744, type: 3}
       propertyPath: m_Name
       value: RoomCamera
+      objectReference: {fileID: 0}
+    - target: {fileID: 5911816424831737469, guid: 163301e522c314d868ca01f8256cb744, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 7908509989735105504, guid: 163301e522c314d868ca01f8256cb744, type: 3}
       propertyPath: m_RootOrder

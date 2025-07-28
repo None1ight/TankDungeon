@@ -19,20 +19,24 @@ public class RoomTeleporter : MonoBehaviour
     }
     
    private void OnTriggerEnter2D(Collider2D other)
-{
-    // 只有带有 "Player" 标签的对象才能触发
-    if (!other.CompareTag("Player")) return;
-
-    PhotonView pv = other.GetComponent<PhotonView>();
-
-    // 关键：只有本地玩家才能触发传送和视角切换！
-    if (pv != null && pv.IsMine && canTeleport && !isTeleporting)
     {
-        Debug.Log($"本地玩家 {other.name} 触发了传送门 {gameObject.name}。");
-        StartCoroutine(TeleportPlayer(other.gameObject));
+        // 只有带有 "Player" 标签的对象才能触发
+        if (!other.CompareTag("Player")) return;
+
+        PhotonView pv = other.GetComponent<PhotonView>();
+
+        // 关键：只有本地玩家才能触发传送和视角切换！
+        if (pv != null && pv.IsMine && canTeleport && !isTeleporting)
+        {
+          Debug.Log($"本地玩家 {other.name} 触发了传送门 {gameObject.name}。");
+          StartCoroutine(TeleportPlayer(other.gameObject));
+        }
     }
-}
     
+    /// <summary>
+    /// 传送玩家
+    /// </summary>
+    /// <param name="player"> 玩家 </param>
     private IEnumerator TeleportPlayer(GameObject player)
     {
         // 防止重复传送
@@ -45,8 +49,8 @@ public class RoomTeleporter : MonoBehaviour
         int targetRoomID = isFromRoom ? connection.toRoomID : connection.fromRoomID;
         Transform targetSpawnPoint = isFromRoom ? connection.toSpawnPoint : connection.fromSpawnPoint;
         
-        Debug.Log($"传送信息: 从房间{connection.fromRoomID} 到房间{targetRoomID}");
-        Debug.Log($"目标传送点: {targetSpawnPoint?.name ?? "null"} 位置: {targetSpawnPoint?.position}");
+        //Debug.Log($"传送信息: 从房间{connection.fromRoomID} 到房间{targetRoomID}");
+        //Debug.Log($"目标传送点: {targetSpawnPoint?.name ?? "null"} 位置: {targetSpawnPoint?.position}");
         
         if (targetSpawnPoint == null)
         {
@@ -108,7 +112,9 @@ public class RoomTeleporter : MonoBehaviour
         ResetTeleportState();
     }
     
-    // 新增：禁用所有门触发器
+    /// <summary>
+    /// 禁用所有门触发器
+    /// </summary>
     private void DisableAllDoorTriggers()
     {
         GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
@@ -123,7 +129,9 @@ public class RoomTeleporter : MonoBehaviour
         }
     }
     
-    // 新增：启用所有门触发器
+    /// <summary>
+    /// 启用所有门触发器
+    /// </summary>
     private void EnableAllDoorTriggers()
     {
         GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
@@ -138,14 +146,18 @@ public class RoomTeleporter : MonoBehaviour
         }
     }
     
-    // 新增：重置传送状态
+    /// <summary>
+    /// 重置传送状态
+    /// </summary>
     private void ResetTeleportState()
     {
         isTeleporting = false;
         canTeleport = true;
     }
     
-    // 新增：手动禁用此触发器
+    /// <summary>
+    /// 手动禁用此触发器
+    /// </summary>
     public void DisableThisTrigger()
     {
         Collider2D collider = GetComponent<Collider2D>();
@@ -155,7 +167,9 @@ public class RoomTeleporter : MonoBehaviour
         }
     }
     
-    // 新增：手动启用此触发器
+    /// <summary>
+    /// 手动启用此触发器
+    /// </summary>
     public void EnableThisTrigger()
     {
         Collider2D collider = GetComponent<Collider2D>();

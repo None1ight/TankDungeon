@@ -54,6 +54,9 @@ public class PlayerController : MonoBehaviourPun
     private Camera playerCamera;
     private PlayerStats playerStats;
     
+    // 武器影响
+    private float weaponSpeedMultiplier = 1f;
+    
     // 旋转相关
     private Vector2 lastMoveDirection;
     private float targetBodyAngle;
@@ -70,6 +73,9 @@ public class PlayerController : MonoBehaviourPun
     private float bodySyncInterval = 0.1f; // 每0.1秒最多同步一次身体
     private float lastSyncedBodyAngle = 0f;
     private float bodyAngleThreshold = 3f; // 角度变化超过3度才同步
+    
+    [Header("武器系统")]
+    public WeaponSystem weaponSystem;
     
     [System.Serializable]
     public class TankUpgrades
@@ -305,7 +311,7 @@ public class PlayerController : MonoBehaviourPun
     
     private bool ShouldProcessInput()
     {
-        if (forceEnableControl) return isAlive;
+        if (forceEnableControl) return true;  // 强制启用时忽略isAlive
         
         bool hasNetworkControl = true;
         if (photonView != null && PhotonNetwork.IsConnected)
@@ -319,7 +325,15 @@ public class PlayerController : MonoBehaviourPun
             gameStatePlaying = GameManager.Instance.currentGameState == GameManager.GameState.Playing;
         }
         
-        return hasNetworkControl && isAlive && gameStatePlaying;
+        // 修复：添加更详细的调试信息
+        bool canControl = hasNetworkControl && isAlive && gameStatePlaying;
+        
+        if (debugInput && !canControl)
+        {
+            Debug.Log($"玩家控制被禁用 - 网络控制: {hasNetworkControl}, 存活: {isAlive}, 游戏状态: {gameStatePlaying}");
+        }
+        
+        return canControl;
     }
     
     private void HandleKeyboardInput()
@@ -380,7 +394,7 @@ public class PlayerController : MonoBehaviourPun
         if (moveInput.magnitude > 0.1f)
         {
             Vector2 moveDirection = moveInput.normalized;
-            float actualSpeed = moveSpeed * upgrades.speedMultiplier;
+            float actualSpeed = moveSpeed * upgrades.speedMultiplier * weaponSpeedMultiplier;
             
             // 应用移动
             rb.velocity = moveDirection * actualSpeed;
@@ -494,20 +508,9 @@ public class PlayerController : MonoBehaviourPun
                 shouldFire = Input.GetMouseButton(0) || Input.GetKey(fireKey);
             }
             
-            float actualFireRate = fireRate;
-            if (upgrades != null)
+            if (shouldFire && weaponSystem != null && weaponSystem.CanFire())
             {
-                actualFireRate = fireRate / upgrades.fireRateMultiplier;
-            }
-            
-            if (shouldFire && Time.time >= nextFireTime)
-            {
-                // ✅ 添加射击前检查
-                if (CanFire())
-                {
-                    Fire();
-                    nextFireTime = Time.time + actualFireRate;
-                }
+                Fire();
             }
         }
         catch (System.Exception e)
@@ -516,44 +519,67 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
+    public void Fire()
+    {
+        if (weaponSystem == null || firePoint == null) 
+        {
+            Debug.LogWarning("武器系统或射击点为空！");
+            return;
+        }
+        
+        Vector3 firePosition = firePoint.position;
+        Vector2 direction = aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right;
+        
+        if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+        {
+            // 网络模式：发送RPC
+            photonView.RPC("FireWeaponRPC", RpcTarget.All, 
+                firePosition.x, firePosition.y, 
+                direction.x, direction.y, 
+                weaponSystem.currentWeaponIndex, playerID);
+        }
+        else if (!isMultiplayerGame())
+        {
+            // 单人模式：直接发射
+            weaponSystem.Fire(firePosition, direction, playerID);
+        }
+    }
+
+    [PunRPC]
+    void FireWeaponRPC(float posX, float posY, float dirX, float dirY, int weaponIndex, int shooterID)
+    {
+        Vector3 position = new Vector3(posX, posY, 0);
+        Vector2 direction = new Vector2(dirX, dirY);
+        
+        // 确保所有客户端使用相同的武器
+        if (weaponSystem != null && weaponIndex < weaponSystem.equippedWeaponIDs.Count)
+        {
+            weaponSystem.currentWeaponIndex = weaponIndex;
+            weaponSystem.Fire(position, direction, shooterID);
+        }
+    }
+
+    // 添加武器切换功能
+    public void SwitchWeapon(int weaponIndex)
+    {
+        if (weaponSystem != null)
+        {
+            weaponSystem.SwitchWeapon(weaponIndex);
+        }
+    }
+    
+    /// <summary>
+    /// 设置武器影响的移动速度倍数
+    /// </summary>
+    public void SetWeaponSpeedMultiplier(float multiplier)
+    {
+        weaponSpeedMultiplier = multiplier;
+    }
+    
     private bool CanFire()
     {
         // 基本检查
         return bulletPrefab != null && firePoint != null && (aimDirection.magnitude > 0.1f);
-    }
-
-    public void Fire()
-    {
-        if (bulletPrefab == null || firePoint == null) 
-        {
-            Debug.LogWarning("子弹预制体或射击点为空！");
-            return;
-        }
-        
-        // ✅ 检查是否已经是RPC调用（避免重复发射）
-        if (isMultiplayerGame() && photonView != null && photonView.IsMine)
-        {
-            // 只有拥有者才发送RPC
-            Vector3 firePosition = firePoint.position;
-            Vector2 direction = aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right;
-            float actualBulletSpeed = bulletSpeed;
-            float actualDamage = 25f * upgrades.damageMultiplier;
-            
-            photonView.RPC("FireBulletRPC", RpcTarget.All, 
-                firePosition.x, firePosition.y, 
-                direction.x, direction.y, 
-                actualBulletSpeed, actualDamage, playerID);
-            
-            // 注意：本地子弹由RPC创建，这里不再直接创建
-        }
-        else if (!isMultiplayerGame())
-        {
-            // 单人模式：直接创建子弹
-            CreateBulletLocal(firePoint.position, aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right, bulletSpeed, 25f * upgrades.damageMultiplier, playerID);
-        }
-        
-        AudioManager.Instance?.PlaySound("Shoot");
-        Debug.Log($"子弹发射成功！方向: {aimDirection}");
     }
 
     // ✅ 新增：网络同步子弹发射RPC

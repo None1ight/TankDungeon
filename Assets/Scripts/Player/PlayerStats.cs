@@ -115,7 +115,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         {
             OnPlayerDied?.Invoke(playerController.playerID);
         }
-        
+        Debug.Log("玩家死亡");
         if (photonView.IsMine)
         {
             // 通知游戏管理器
@@ -127,10 +127,11 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
                 AudioManager.Instance.PlaySound("PlayerDie");
         }
 
-        // 禁用玩家控制
-        if (playerController != null)
+        // 修复：只在血量真正为0时才禁用控制
+        if (playerController != null && currentHealth <= 0)
         {
             playerController.isAlive = false;
+            Debug.Log("玩家死亡，禁用控制");
         }
     }
     #endregion
