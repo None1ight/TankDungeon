@@ -26,11 +26,11 @@ public class RoomEnemySetup : MonoBehaviour
     public float enemySpawnDelay = 1.0f;
     
     [Header("门设置")]
-    public bool createDefaultDoors = true;
     public bool hasUpDoor = true;
     public bool hasDownDoor = true;
     public bool hasLeftDoor = true;
     public bool hasRightDoor = true;
+    public bool startLocked = false;
     
     [Header("自动创建")]
     public bool autoCreateComponents = false;
@@ -63,10 +63,16 @@ public class RoomEnemySetup : MonoBehaviour
         if (dungeonRoom == null)
         {
             dungeonRoom = gameObject.AddComponent<DungeonRoom>();
-            dungeonRoom.roomName = roomName;
-            dungeonRoom.roomID = roomID;
             Debug.Log("已添加DungeonRoom组件");
         }
+        
+        // 设置DungeonRoom属性
+        dungeonRoom.roomName = roomName;
+        dungeonRoom.roomID = roomID;
+        dungeonRoom.spawnDelay = enemySpawnDelay;
+        dungeonRoom.isStartRoom = isStartRoom;
+        dungeonRoom.isEndRoom = isEndRoom;
+        dungeonRoom.isBossRoom = isBossRoom;
         
         // 添加PhotonView组件
         PhotonView photonView = GetComponent<PhotonView>();
@@ -78,26 +84,35 @@ public class RoomEnemySetup : MonoBehaviour
             Debug.Log("已添加PhotonView组件");
         }
         
-        // 添加RoomDoorManager组件
-        RoomDoorManager doorManager = GetComponent<RoomDoorManager>();
-        if (doorManager == null)
+        // 添加RoomDoorConfiguration组件
+        RoomDoorConfiguration doorConfig = GetComponent<RoomDoorConfiguration>();
+        if (doorConfig == null)
         {
-            doorManager = gameObject.AddComponent<RoomDoorManager>();
-            doorManager.hasUpDoor = hasUpDoor;
-            doorManager.hasDownDoor = hasDownDoor;
-            doorManager.hasLeftDoor = hasLeftDoor;
-            doorManager.hasRightDoor = hasRightDoor;
-            doorManager.createDefaultDoorsIfMissing = createDefaultDoors;
-            doorManager.autoSetupDoors = true;
-            Debug.Log("已添加RoomDoorManager组件");
+            doorConfig = gameObject.AddComponent<RoomDoorConfiguration>();
+            Debug.Log("已添加RoomDoorConfiguration组件");
+        }
+        
+        // 设置门配置
+        doorConfig.hasUpDoor = hasUpDoor;
+        doorConfig.hasDownDoor = hasDownDoor;
+        doorConfig.hasLeftDoor = hasLeftDoor;
+        doorConfig.hasRightDoor = hasRightDoor;
+        doorConfig.startLocked = startLocked;
+        
+        // 添加门配置的PhotonView组件
+        PhotonView doorPhotonView = doorConfig.GetComponent<PhotonView>();
+        if (doorPhotonView == null)
+        {
+            doorPhotonView = doorConfig.gameObject.AddComponent<PhotonView>();
+            doorPhotonView.Synchronization = ViewSynchronization.Off;
+            doorPhotonView.ObservedComponents = new List<Component>();
         }
         
         // 创建敌人生成器
         SetupEnemySpawner();
         
         // 更新DungeonRoom引用
-        dungeonRoom.doorManager = doorManager;
-        dungeonRoom.spawnDelay = enemySpawnDelay;
+        dungeonRoom.doorConfiguration = doorConfig;
     }
     
     private void SetupEnemySpawner()
@@ -167,8 +182,8 @@ public class RoomEnemySetup : MonoBehaviour
             point.transform.SetParent(spawnPointsHolder);
             
             // 根据索引放置在不同位置
-            float x = (i % 2 == 0) ? -10f : 10f;
-            float y = (i < 2) ? -4f : 4f;
+            float x = (i % 2 == 0) ? -4f : 4f;
+            float y = (i < 2) ? -2f : 2f;
             point.transform.localPosition = new Vector3(x, y, 0);
             
             spawnPoints.Add(point.transform);
@@ -189,17 +204,20 @@ public class RoomEnemySetup : MonoBehaviour
             room.roomName = roomName;
             room.roomID = roomID;
             room.spawnDelay = enemySpawnDelay;
+            room.isStartRoom = isStartRoom;
+            room.isEndRoom = isEndRoom;
+            room.isBossRoom = isBossRoom;
         }
         
-        RoomDoorManager doorManager = GetComponent<RoomDoorManager>();
-        if (doorManager != null)
+        RoomDoorConfiguration doorConfig = GetComponent<RoomDoorConfiguration>();
+        if (doorConfig != null)
         {
-            doorManager.hasUpDoor = hasUpDoor;
-            doorManager.hasDownDoor = hasDownDoor;
-            doorManager.hasLeftDoor = hasLeftDoor;
-            doorManager.hasRightDoor = hasRightDoor;
-            doorManager.createDefaultDoorsIfMissing = createDefaultDoors;
-            doorManager.RefreshDoors();
+            doorConfig.hasUpDoor = hasUpDoor;
+            doorConfig.hasDownDoor = hasDownDoor;
+            doorConfig.hasLeftDoor = hasLeftDoor;
+            doorConfig.hasRightDoor = hasRightDoor;
+            doorConfig.startLocked = startLocked;
+            doorConfig.UpdateDoorObjects();
         }
         
         EnemySpawner spawner = GetComponentInChildren<EnemySpawner>();

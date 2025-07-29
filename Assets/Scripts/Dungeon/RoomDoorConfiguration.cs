@@ -1,16 +1,11 @@
 using UnityEngine;
 using System;
+using Photon.Pun;
 
-// 添加门状态枚举
-public enum DoorState
-{
-    Closed,
-    Open,
-    Locked,
-    Unlocked
-}
-
-public class RoomDoorConfiguration : MonoBehaviour
+/// <summary>
+/// 房间门配置 - 统一管理房间内所有门的配置、状态和行为
+/// </summary>
+public class RoomDoorConfiguration : MonoBehaviourPun
 {
     [Header("门设置")]
     public bool hasUpDoor = false;
@@ -31,8 +26,21 @@ public class RoomDoorConfiguration : MonoBehaviour
     public GameObject leftDoor;
     public GameObject rightDoor;
 
-    [Header("门状态")]
-    public DoorState currentState = DoorState.Closed;
+    [Header("门状态控制")]
+    public DoorState currentState = DoorState.Open;
+    public bool startLocked = false;
+    
+    [Header("视觉效果")]
+    public GameObject openVisual;
+    public GameObject closedVisual;
+    public GameObject lockedVisual;
+    
+    [Header("音效")]
+    public AudioClip openSound;
+    public AudioClip closeSound;
+    public AudioClip lockSound;
+    
+    private AudioSource audioSource;
     
     private void Awake()
     {
@@ -40,6 +48,15 @@ public class RoomDoorConfiguration : MonoBehaviour
         if (roomCenter == null)
         {
             roomCenter = transform;
+        }
+        
+        // 获取或添加音频源
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null)
+        {
+            audioSource = gameObject.AddComponent<AudioSource>();
+            audioSource.playOnAwake = false;
+            audioSource.spatialBlend = 1.0f; // 3D音效
         }
     }
 
@@ -50,6 +67,12 @@ public class RoomDoorConfiguration : MonoBehaviour
         
         // 自动查找传送点
         FindSpawnPoints();
+        
+        // 设置初始门状态
+        if (startLocked)
+        {
+            SetDoorState(DoorState.Locked);
+        }
     }
 
     /// <summary>
@@ -96,6 +119,9 @@ public class RoomDoorConfiguration : MonoBehaviour
         if (downDoor != null) downDoor.SetActive(hasDownDoor);
         if (leftDoor != null) leftDoor.SetActive(hasLeftDoor);
         if (rightDoor != null) rightDoor.SetActive(hasRightDoor);
+        
+        // 同时更新视觉效果
+        UpdateDoorVisuals();
     }
 
     /// <summary>
@@ -121,7 +147,7 @@ public class RoomDoorConfiguration : MonoBehaviour
     /// </summary>
     private void CreateDefaultSpawnPoints()
     {
-        if (upDoorSpawn == null)
+        if (upDoorSpawn == null && hasUpDoor)
         {
             GameObject spawn = new GameObject("UpSpawn");
             spawn.transform.SetParent(transform);
@@ -129,7 +155,7 @@ public class RoomDoorConfiguration : MonoBehaviour
             upDoorSpawn = spawn.transform;
         }
         
-        if (downDoorSpawn == null)
+        if (downDoorSpawn == null && hasDownDoor)
         {
             GameObject spawn = new GameObject("DownSpawn");
             spawn.transform.SetParent(transform);
@@ -137,7 +163,7 @@ public class RoomDoorConfiguration : MonoBehaviour
             downDoorSpawn = spawn.transform;
         }
         
-        if (leftDoorSpawn == null)
+        if (leftDoorSpawn == null && hasLeftDoor)
         {
             GameObject spawn = new GameObject("LeftSpawn");
             spawn.transform.SetParent(transform);
@@ -145,7 +171,7 @@ public class RoomDoorConfiguration : MonoBehaviour
             leftDoorSpawn = spawn.transform;
         }
         
-        if (rightDoorSpawn == null)
+        if (rightDoorSpawn == null && hasRightDoor)
         {
             GameObject spawn = new GameObject("RightSpawn");
             spawn.transform.SetParent(transform);
@@ -154,62 +180,195 @@ public class RoomDoorConfiguration : MonoBehaviour
         }
     }
 
-    // 锁定门
-    public void LockDoor()
-    {
-        currentState = DoorState.Locked;
-        Debug.Log($"门被锁定");
-        // 这里可以添加锁定门的视觉效果或动画
-        UpdateDoorVisuals();
-    }
-    
-    // 解锁门
-    public void UnlockDoor()
-    {
-        currentState = DoorState.Unlocked;
-        Debug.Log($"门被解锁");
-        // 这里可以添加解锁门的视觉效果或动画
-        UpdateDoorVisuals();
-    }
-    
-    // 打开门
-    public void OpenDoor()
-    {
-        currentState = DoorState.Open;
-        Debug.Log($"门被打开");
-        // 这里可以添加打开门的视觉效果或动画
-        UpdateDoorVisuals();
-    }
-    
-    // 关闭门
-    public void CloseDoor()
-    {
-        currentState = DoorState.Closed;
-        Debug.Log($"门被关闭");
-        // 这里可以添加关闭门的视觉效果或动画
-        UpdateDoorVisuals();
-    }
-    
-    // 设置门状态
+    #region 门状态控制
+
+    /// <summary>
+    /// 设置门状态
+    /// </summary>
+    [PunRPC]
     public void SetDoorState(DoorState state)
     {
         currentState = state;
-        Debug.Log($"门状态设置为: {state}");
         UpdateDoorVisuals();
+        PlaySoundForState(state);
+        Debug.Log($"门状态设置为: {state}");
     }
     
-    // 更新门的视觉效果
+    /// <summary>
+    /// 锁定所有门
+    /// </summary>
+    public void LockAllDoors()
+    {
+        if (photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SetDoorState", RpcTarget.All, DoorState.Locked);
+        }
+        else
+        {
+            SetDoorState(DoorState.Locked);
+        }
+    }
+    
+    /// <summary>
+    /// 解锁所有门
+    /// </summary>
+    public void UnlockAllDoors()
+    {
+        if (photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SetDoorState", RpcTarget.All, DoorState.Open);
+        }
+        else
+        {
+            SetDoorState(DoorState.Open);
+        }
+    }
+    
+    /// <summary>
+    /// 打开所有门
+    /// </summary>
+    public void OpenAllDoors()
+    {
+        if (photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SetDoorState", RpcTarget.All, DoorState.Open);
+        }
+        else
+        {
+            SetDoorState(DoorState.Open);
+        }
+    }
+    
+    /// <summary>
+    /// 关闭所有门
+    /// </summary>
+    public void CloseAllDoors()
+    {
+        if (photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SetDoorState", RpcTarget.All, DoorState.Closed);
+        }
+        else
+        {
+            SetDoorState(DoorState.Closed);
+        }
+    }
+
+    // 保持兼容性的单独方法
+    public void LockDoor() => LockAllDoors();
+    public void UnlockDoor() => UnlockAllDoors();
+    public void OpenDoor() => OpenAllDoors();
+    public void CloseDoor() => CloseAllDoors();
+
+    #endregion
+
+    #region 视觉和音效
+
+    /// <summary>
+    /// 更新门的视觉效果
+    /// </summary>
     private void UpdateDoorVisuals()
     {
-        // 根据门的当前状态更新视觉效果
-        // 这里可以添加代码来改变门的颜色、精灵或动画等
+        // 更新门碰撞器
+        UpdateDoorColliders(currentState != DoorState.Open);
+        
+        // 更新视觉效果
+        if (openVisual != null) openVisual.SetActive(currentState == DoorState.Open);
+        if (closedVisual != null) closedVisual.SetActive(currentState == DoorState.Closed);
+        if (lockedVisual != null) lockedVisual.SetActive(currentState == DoorState.Locked);
     }
+    
+    /// <summary>
+    /// 更新门碰撞器
+    /// </summary>
+    private void UpdateDoorColliders(bool isBlocking)
+    {
+        if (upDoor != null && hasUpDoor)
+        {
+            Collider2D col = upDoor.GetComponent<Collider2D>();
+            if (col != null) col.enabled = isBlocking;
+        }
+        
+        if (downDoor != null && hasDownDoor)
+        {
+            Collider2D col = downDoor.GetComponent<Collider2D>();
+            if (col != null) col.enabled = isBlocking;
+        }
+        
+        if (leftDoor != null && hasLeftDoor)
+        {
+            Collider2D col = leftDoor.GetComponent<Collider2D>();
+            if (col != null) col.enabled = isBlocking;
+        }
+        
+        if (rightDoor != null && hasRightDoor)
+        {
+            Collider2D col = rightDoor.GetComponent<Collider2D>();
+            if (col != null) col.enabled = isBlocking;
+        }
+    }
+    
+    /// <summary>
+    /// 为状态播放音效
+    /// </summary>
+    private void PlaySoundForState(DoorState state)
+    {
+        if (audioSource == null) return;
+        
+        AudioClip clip = null;
+        switch (state)
+        {
+            case DoorState.Open:
+                clip = openSound;
+                break;
+            case DoorState.Closed:
+                clip = closeSound;
+                break;
+            case DoorState.Locked:
+                clip = lockSound;
+                break;
+        }
+        
+        if (clip != null)
+        {
+            audioSource.PlayOneShot(clip);
+        }
+    }
+
+    #endregion
+
+    #region 传送点获取
+
+    /// <summary>
+    /// 获取指定方向的传送点
+    /// </summary>
+    public Transform GetSpawnPoint(DoorDirection direction)
+    {
+        switch (direction)
+        {
+            case DoorDirection.Up:
+                return hasUpDoor ? upDoorSpawn : null;
+            case DoorDirection.Down:
+                return hasDownDoor ? downDoorSpawn : null;
+            case DoorDirection.Left:
+                return hasLeftDoor ? leftDoorSpawn : null;
+            case DoorDirection.Right:
+                return hasRightDoor ? rightDoorSpawn : null;
+            default:
+                return null;
+        }
+    }
+
+    #endregion
+
+    #region 调试和测试方法
 
     [ContextMenu("调试门配置")]
     public void DebugDoorConfig()
     {
         Debug.Log($"门配置: 上{hasUpDoor} 下{hasDownDoor} 左{hasLeftDoor} 右{hasRightDoor}");
         Debug.Log($"配置ID: {GetConfigurationID()}");
+        Debug.Log($"当前状态: {currentState}");
     }
 
     [ContextMenu("验证所有配置ID")]
@@ -242,6 +401,32 @@ public class RoomDoorConfiguration : MonoBehaviour
         Debug.Log($"结果: 上{hasUpDoor} 下{hasDownDoor} 左{hasLeftDoor} 右{hasRightDoor}");
         Debug.Log($"重新计算的ID: {GetConfigurationID()}");
     }
+    
+    [ContextMenu("测试锁定门")]
+    public void TestLockDoor()
+    {
+        LockAllDoors();
+        Debug.Log("已锁定门");
+    }
+    
+    [ContextMenu("测试解锁门")]
+    public void TestUnlockDoor()
+    {
+        UnlockAllDoors();
+        Debug.Log("已解锁门");
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// 门状态
+/// </summary>
+public enum DoorState
+{
+    Open,       // 开启
+    Closed,     // 关闭
+    Locked      // 锁定
 }
 
 /// <summary>

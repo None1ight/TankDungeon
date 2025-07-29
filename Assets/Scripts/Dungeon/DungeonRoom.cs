@@ -22,7 +22,7 @@ public class DungeonRoom : MonoBehaviourPun
     public RoomState currentState = RoomState.Waiting;
     
     [Header("门和边界")]
-    public RoomDoorManager doorManager;   // 引用门管理器
+    public RoomDoorConfiguration doorConfiguration;   // 直接引用门配置
     public Collider2D roomBoundary;
     
     [Header("敌人生成")]
@@ -57,15 +57,12 @@ public class DungeonRoom : MonoBehaviourPun
         if (roomBoundary == null)
         {
             roomBoundary = GetComponent<Collider2D>();
-            if(!roomBoundary)
-                Debug.Log($"{this.gameObject.name}的房间边界为空，colider2d没绑定");
         }
         
-        // 初始化门管理器
-        if (doorManager == null)
+        // 初始化门配置
+        if (doorConfiguration == null)
         {
-            // 尝试获取门管理器组件
-            doorManager = GetComponent<RoomDoorManager>();
+            doorConfiguration = GetComponent<RoomDoorConfiguration>();
         }
         
         // 如果是起始房间，设置为已清理状态
@@ -84,9 +81,9 @@ public class DungeonRoom : MonoBehaviourPun
         }
         
         // 如果是起始房间，确保门是打开的
-        if (isStartRoom && doorManager != null)
+        if (isStartRoom && doorConfiguration != null)
         {
-            doorManager.OpenAllDoors();
+            doorConfiguration.OpenAllDoors();
         }
     }
     
@@ -154,9 +151,9 @@ public class DungeonRoom : MonoBehaviourPun
         currentState = RoomState.Active;
         
         // 锁定所有门
-        if (lockDoorsOnEnter && doorManager != null)
+        if (lockDoorsOnEnter && doorConfiguration != null)
         {
-            doorManager.LockAllDoors();
+            doorConfiguration.LockAllDoors();
         }
         
         // 延迟生成敌人
@@ -214,9 +211,9 @@ public class DungeonRoom : MonoBehaviourPun
         currentState = RoomState.Cleared;
         
         // 解锁所有门
-        if (unlockDoorsWhenCleared && doorManager != null)
+        if (unlockDoorsWhenCleared && doorConfiguration != null)
         {
-            doorManager.UnlockAllDoors();
+            doorConfiguration.UnlockAllDoors();
         }
         
         // 停止敌人生成
