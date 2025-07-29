@@ -132,22 +132,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4ac6672eab5e492ea7e68307ea89f86, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  enemyName: "\u57FA\u7840\u654C\u4EBA"
+  enemyLevel: 1
+  isEliteEnemy: 0
+  enemyType: 0
   maxHealth: 100
   currentHealth: 0
+  healthBar: {fileID: 0}
   moveSpeed: 1.5
-  damage: 35
+  rotationSpeed: 120
   attackRange: 1.5
-  detectionRange: 8
-  enemyType: 2
+  attackDamage: 10
   attackCooldown: 1
-  canMove: 1
-  canAttack: 1
-  deathEffect: {fileID: 0}
-  hitEffect: {fileID: 0}
-  spriteRenderer: {fileID: 0}
-  syncInterval: 0.1
-  positionThreshold: 0.1
-  rotationThreshold: 5
+  aggroRange: 10
+  playerLayer:
+    serializedVersion: 2
+    m_Bits: 0
+  useAdvancedAI: 0
+  pursuitTime: 3
+  wanderRadius: 5
+  patrolSpeed: 1.5
+  dropRateModifier: 1
   difficultySettings:
     healthMultiplier: 1
     damageMultiplier: 1
@@ -180,12 +185,12 @@ Rigidbody2D:
   m_Mass: 1
   m_LinearDrag: 0
   m_AngularDrag: 0.05
-  m_GravityScale: 1
+  m_GravityScale: 0
   m_Material: {fileID: 0}
   m_Interpolate: 0
   m_SleepingMode: 1
   m_CollisionDetection: 0
-  m_Constraints: 0
+  m_Constraints: 7
 --- !u!61 &1797151974517015888
 BoxCollider2D:
   m_ObjectHideFlags: 0

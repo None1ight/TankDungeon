@@ -5,11 +5,11 @@ public class InputController : MonoBehaviour
 {
     public static InputController Instance;
 
-    [Header("🎮 输入模式")]
+    [Header("输入模式")]
     public InputMode currentInputMode = InputMode.KeyboardMouse;
     public KeyCode switchModeKey = KeyCode.F2;
     
-    [Header("⌨️ 键鼠控制")]
+    [Header("键鼠控制")]
     public KeyCode moveUp = KeyCode.W;
     public KeyCode moveDown = KeyCode.S;
     public KeyCode moveLeft = KeyCode.A;
@@ -18,16 +18,16 @@ public class InputController : MonoBehaviour
     public bool useMouseAiming = true;
     public bool useMouseFiring = true;
     
-    [Header("🕹️ 摇杆控制")]
+    [Header("摇杆控制")]
     public Joystick moveJoystick;
     public Joystick aimJoystick;
     public float autoFireThreshold = 0.5f;
     
-    [Header("🌐 全局控制")]
+    [Header("全局控制")]
     public KeyCode pauseKey = KeyCode.Escape;
     public KeyCode showControlsKey = KeyCode.F1;
     
-    [Header("🔧 鼠标设置")]
+    [Header("鼠标设置")]
     public bool constrainToScreen = true;  // 限制鼠标在屏幕内
     public float aimSensitivity = 1f;      // 瞄准灵敏度
 

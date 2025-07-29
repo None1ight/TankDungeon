@@ -334,19 +334,19 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
     }
     
-    // ✅ 优化的Photon同步 - 减少数据包大小
+    // 优化的Photon同步 - 减少数据包大小
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
         {
-            // ✅ 压缩位置数据（降低精度）
+            // 压缩位置数据（降低精度）
             Vector2 pos2D = new Vector2(
                 Mathf.Round(transform.position.x * 10f) / 10f, // 保留1位小数
                 Mathf.Round(transform.position.y * 10f) / 10f
             );
             stream.SendNext(pos2D);
             
-            // ✅ 压缩角度数据
+            // 压缩角度数据
             byte bodyRotation = (byte)((transform.rotation.eulerAngles.z % 360f) / 360f * 255f);
             byte turretRotation = (byte)((GetCurrentTurretAngle() % 360f) / 360f * 255f);
             

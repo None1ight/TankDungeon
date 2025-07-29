@@ -223,4 +223,80 @@ public class EnemyManager : MonoBehaviourPun
     {
         return activeEnemies.Count == 0;
     }
+
+    // 添加字段
+    private Dictionary<int, List<NetworkEnemy>> enemiesByRoom = new Dictionary<int, List<NetworkEnemy>>();
+
+    /// <summary>
+    /// 按房间ID注册敌人
+    /// </summary>
+    public void RegisterEnemyToRoom(NetworkEnemy enemy, int roomID)
+    {
+        if (!enemiesByRoom.ContainsKey(roomID))
+        {
+            enemiesByRoom[roomID] = new List<NetworkEnemy>();
+        }
+        
+        if (!enemiesByRoom[roomID].Contains(enemy))
+        {
+            enemiesByRoom[roomID].Add(enemy);
+        }
+    }
+
+    /// <summary>
+    /// 从房间中注销敌人
+    /// </summary>
+    public void UnregisterEnemyFromRoom(NetworkEnemy enemy, int roomID)
+    {
+        if (enemiesByRoom.ContainsKey(roomID))
+        {
+            enemiesByRoom[roomID].Remove(enemy);
+            
+            // 检查房间是否已清理
+            CheckRoomCleared(roomID);
+        }
+    }
+
+    /// <summary>
+    /// 检查指定房间是否已清理
+    /// </summary>
+    private void CheckRoomCleared(int roomID)
+    {
+        if (enemiesByRoom.ContainsKey(roomID) && enemiesByRoom[roomID].Count == 0)
+        {
+            // 通知房间已清理
+            if (DungeonManager.Instance != null)
+            {
+                DungeonRoom room = DungeonManager.Instance.GetRoomByID(roomID);
+                if (room != null)
+                {
+                    room.photonView.RPC("RoomCleared", RpcTarget.All);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 获取指定房间的敌人数量
+    /// </summary>
+    public int GetEnemyCountInRoom(int roomID)
+    {
+        if (enemiesByRoom.ContainsKey(roomID))
+        {
+            return enemiesByRoom[roomID].Count;
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// 获取指定房间的所有敌人
+    /// </summary>
+    public List<NetworkEnemy> GetEnemiesInRoom(int roomID)
+    {
+        if (enemiesByRoom.ContainsKey(roomID))
+        {
+            return enemiesByRoom[roomID];
+        }
+        return new List<NetworkEnemy>();
+    }
 } 

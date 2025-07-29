@@ -21,6 +21,9 @@ public class WeaponConfigAsset : ScriptableObject
     [Tooltip("武器的3D模型预制体")]
     public GameObject weaponPrefab;
     
+    [Tooltip("武器对应的炮台预制体")]
+    public GameObject turretPrefab;
+    
     [Tooltip("武器类型分类")]
     public WeaponType weaponType = WeaponType.Pistol;
     
@@ -122,6 +125,7 @@ public class WeaponConfigAsset : ScriptableObject
             weaponID = this.weaponID,
             weaponIcon = this.weaponIcon,
             weaponPrefab = this.weaponPrefab,
+            turretPrefab = this.turretPrefab,
             weaponType = this.weaponType,
             bulletPrefab = this.bulletPrefab,
             bulletSpeed = this.bulletSpeed,

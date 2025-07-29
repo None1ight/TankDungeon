@@ -82,7 +82,7 @@ public class RoomTeleporter : MonoBehaviour
         Vector3 newPosition = targetSpawnPoint.position;
         
         player.transform.position = newPosition;
-        Debug.Log($"玩家传送: {oldPosition} -> {newPosition}");
+        // Debug.Log($"玩家传送: {oldPosition} -> {newPosition}");
         
         // 切换摄像头
         yield return new WaitForSeconds(0.1f);
@@ -102,7 +102,7 @@ public class RoomTeleporter : MonoBehaviour
             Debug.Log("玩家控制已重新启用");
         }
         
-        Debug.Log($"玩家传送到房间 {targetRoomID} 完成");
+        //Debug.Log($"玩家传送到房间 {targetRoomID} 完成");
         
         // 延迟重新启用门触发器
         yield return new WaitForSeconds(teleportCooldown);
@@ -124,7 +124,7 @@ public class RoomTeleporter : MonoBehaviour
             if (collider != null)
             {
                 collider.enabled = false;
-                Debug.Log($"禁用门触发器: {trigger.name}");
+                // Debug.Log($"禁用门触发器: {trigger.name}");
             }
         }
     }
@@ -141,7 +141,7 @@ public class RoomTeleporter : MonoBehaviour
             if (collider != null)
             {
                 collider.enabled = true;
-                Debug.Log($"启用门触发器: {trigger.name}");
+                // Debug.Log($"启用门触发器: {trigger.name}");
             }
         }
     }

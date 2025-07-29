@@ -38,7 +38,7 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             Instance = this;
             DontDestroyOnLoad(gameObject);
             
-            // ✅ 网络性能优化配置
+            // 网络性能优化配置
             ConfigureNetworkSettings();
             
             // 确保PhotonNetwork设置正确

@@ -1,6 +1,15 @@
 using UnityEngine;
 using System;
 
+// 添加门状态枚举
+public enum DoorState
+{
+    Closed,
+    Open,
+    Locked,
+    Unlocked
+}
+
 public class RoomDoorConfiguration : MonoBehaviour
 {
     [Header("门设置")]
@@ -22,6 +31,9 @@ public class RoomDoorConfiguration : MonoBehaviour
     public GameObject leftDoor;
     public GameObject rightDoor;
 
+    [Header("门状态")]
+    public DoorState currentState = DoorState.Closed;
+    
     private void Awake()
     {
         // 如果没有设置房间中心，使用自身位置
@@ -140,6 +152,57 @@ public class RoomDoorConfiguration : MonoBehaviour
             spawn.transform.localPosition = Vector3.right * 2f;
             rightDoorSpawn = spawn.transform;
         }
+    }
+
+    // 锁定门
+    public void LockDoor()
+    {
+        currentState = DoorState.Locked;
+        Debug.Log($"门被锁定");
+        // 这里可以添加锁定门的视觉效果或动画
+        UpdateDoorVisuals();
+    }
+    
+    // 解锁门
+    public void UnlockDoor()
+    {
+        currentState = DoorState.Unlocked;
+        Debug.Log($"门被解锁");
+        // 这里可以添加解锁门的视觉效果或动画
+        UpdateDoorVisuals();
+    }
+    
+    // 打开门
+    public void OpenDoor()
+    {
+        currentState = DoorState.Open;
+        Debug.Log($"门被打开");
+        // 这里可以添加打开门的视觉效果或动画
+        UpdateDoorVisuals();
+    }
+    
+    // 关闭门
+    public void CloseDoor()
+    {
+        currentState = DoorState.Closed;
+        Debug.Log($"门被关闭");
+        // 这里可以添加关闭门的视觉效果或动画
+        UpdateDoorVisuals();
+    }
+    
+    // 设置门状态
+    public void SetDoorState(DoorState state)
+    {
+        currentState = state;
+        Debug.Log($"门状态设置为: {state}");
+        UpdateDoorVisuals();
+    }
+    
+    // 更新门的视觉效果
+    private void UpdateDoorVisuals()
+    {
+        // 根据门的当前状态更新视觉效果
+        // 这里可以添加代码来改变门的颜色、精灵或动画等
     }
 
     [ContextMenu("调试门配置")]

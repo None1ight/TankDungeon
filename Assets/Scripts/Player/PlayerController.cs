@@ -186,6 +186,20 @@ public class PlayerController : MonoBehaviourPun
         
         // 调试控制状态
         DebugPlayerControlState();
+        
+        // 在多人游戏模式下，确保所有玩家都能看到正确的炮台
+        if (isMultiplayerGame() && weaponSystem != null && weaponSystem.CurrentWeapon != null)
+        {
+            if (photonView.IsMine)
+            {
+                // 本地玩家：广播当前炮台信息给所有玩家
+                string currentWeaponID = weaponSystem.CurrentWeaponID;
+                if (!string.IsNullOrEmpty(currentWeaponID))
+                {
+                    photonView.RPC("SyncInitialTurretRPC", RpcTarget.OthersBuffered, currentWeaponID);
+                }
+            }
+        }
     }
     
     /// <summary>
@@ -848,6 +862,135 @@ public class PlayerController : MonoBehaviourPun
     
     public void SetMouseAiming(bool enabled) => useMouseAiming = enabled;
     public void SetAutoFire(bool enabled) => useAutoFire = enabled;
+    
+    /// <summary>
+    /// 更新炮台外观
+    /// </summary>
+    public void UpdateTurret(GameObject turretPrefab, string weaponID)
+    {
+        if (turretPrefab == null)
+        {
+            Debug.LogWarning($"武器 {weaponID} 未设置炮台预制体");
+            return;
+        }
+
+        // 网络同步更换炮台
+        if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("UpdateTurretRPC", RpcTarget.All, weaponID);
+        }
+        else
+        {
+            // 单人模式直接更换
+            ApplyTurretChange(turretPrefab);
+        }
+    }
+    
+    /// <summary>
+    /// 武器更换应用炮台更换
+    /// </summary>
+    private void ApplyTurretChange(GameObject turretPrefab)
+    {
+        if (turret == null || turretPrefab == null) return;
+        
+        // 保存原始炮台的位置和旋转
+        Vector3 turretPosition = turret.position;
+        Quaternion turretRotation = turret.rotation;
+        Transform parentTransform = turret.parent;
+        
+        // 保存原始FirePoint的引用和相对位置
+        Transform oldFirePoint = firePoint;
+        Vector3 firePointLocalPos = Vector3.right * 0.5f;
+        if (oldFirePoint != null)
+        {
+            firePointLocalPos = oldFirePoint.localPosition;
+        }
+        
+        // 销毁原来的炮台
+        if (turret.gameObject != gameObject) // 确保不会销毁玩家自身
+        {
+            Destroy(turret.gameObject);
+        }
+        
+        // 实例化新炮台
+        GameObject newTurretObj = Instantiate(turretPrefab, turretPosition, turretRotation);
+        newTurretObj.transform.SetParent(parentTransform);
+        turret = newTurretObj.transform;
+        
+        // 创建或查找射击点
+        firePoint = turret.Find("FirePoint");
+        if (firePoint == null)
+        {
+            GameObject firePointObj = new GameObject("FirePoint");
+            firePointObj.transform.SetParent(turret);
+            firePointObj.transform.localPosition = firePointLocalPos;
+            firePoint = firePointObj.transform;
+        }
+        
+        Debug.Log($"炮台已更新为武器预制体: {turretPrefab.name}");
+    }
+    
+    /// <summary>
+    /// 更新炮台RPC
+    /// </summary>
+    [PunRPC]
+    private void UpdateTurretRPC(string weaponID)
+    {
+        if (WeaponUpgradeSystem.Instance == null) return;
+        
+        // 获取武器数据
+        WeaponData weaponData = WeaponUpgradeSystem.Instance.GetWeaponData(weaponID);
+        if (weaponData != null && weaponData.turretPrefab != null)
+        {
+            ApplyTurretChange(weaponData.turretPrefab);
+        }
+        else
+        {
+            Debug.LogWarning($"无法找到武器 {weaponID} 的炮台预制体");
+        }
+    }
+    
+    /// <summary>
+    /// 初始炮台同步RPC
+    /// </summary>
+    [PunRPC]
+    private void SyncInitialTurretRPC(string weaponID)
+    {
+        Debug.Log($"接收到玩家 {playerID} 的初始炮台同步: {weaponID}");
+        
+        // 延迟执行以确保WeaponUpgradeSystem已加载
+        StartCoroutine(DelayedTurretSync(weaponID));
+    }
+    
+    private IEnumerator DelayedTurretSync(string weaponID)
+    {
+        // 等待WeaponUpgradeSystem初始化
+        int maxRetries = 10;
+        int retryCount = 0;
+        
+        while (WeaponUpgradeSystem.Instance == null && retryCount < maxRetries)
+        {
+            yield return new WaitForSeconds(0.2f);
+            retryCount++;
+        }
+        
+        if (WeaponUpgradeSystem.Instance == null)
+        {
+            Debug.LogWarning("无法同步炮台：WeaponUpgradeSystem未初始化");
+            yield break;
+        }
+        
+        // 获取武器数据
+        WeaponData weaponData = WeaponUpgradeSystem.Instance.GetWeaponData(weaponID);
+        if (weaponData != null && weaponData.turretPrefab != null)
+        {
+            ApplyTurretChange(weaponData.turretPrefab);
+        }
+        else
+        {
+            Debug.LogWarning($"无法找到武器 {weaponID} 的炮台预制体");
+        }
+    }
     
     private void OnDestroy()
     {

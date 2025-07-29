@@ -52,6 +52,8 @@ public class WeaponData
     public string weaponID;
     public Sprite weaponIcon;
     public GameObject weaponPrefab;
+    [Tooltip("武器对应的炮台预制体")]
+    public GameObject turretPrefab;
     public WeaponType weaponType;
     
     [Header("射击参数")]

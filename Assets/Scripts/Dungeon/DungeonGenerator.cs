@@ -722,7 +722,27 @@ public class DungeonGenerator : MonoBehaviour
                     
                     room.doorConfig = doorConfig;
                     
-                    Debug.Log($"房间 {room.roomID} 门配置: 上{doorConfig.hasUpDoor} 下{doorConfig.hasDownDoor} 左{doorConfig.hasLeftDoor} 右{doorConfig.hasRightDoor}");
+                    // Debug.Log($"房间 {room.roomID} 门配置: 上{doorConfig.hasUpDoor} 下{doorConfig.hasDownDoor} 左{doorConfig.hasLeftDoor} 右{doorConfig.hasRightDoor}");
+                    
+                    // 获取外部DungeonRoom组件并设置房间类型标志
+                    global::DungeonRoom dungeonRoom = room.roomInstance.GetComponent<global::DungeonRoom>();
+                    if (dungeonRoom != null)
+                    {
+                        // 设置房间ID和名称
+                        dungeonRoom.roomID = room.roomID;
+                        dungeonRoom.roomName = $"Room_{room.roomID}_{room.type}";
+                        
+                        // 设置房间类型标志
+                        dungeonRoom.isStartRoom = (room.type == RoomType.Start);
+                        dungeonRoom.isEndRoom = (room.type == RoomType.End);
+                        dungeonRoom.isBossRoom = (room.type == RoomType.Boss);
+                        
+                        Debug.Log($"设置房间 {room.roomID} 类型: {room.type}, Start={dungeonRoom.isStartRoom}, Boss={dungeonRoom.isBossRoom}, End={dungeonRoom.isEndRoom}");
+                    }
+                    else
+                    {
+                        Debug.LogError($"房间预制体缺少DungeonRoom组件: {roomPrefab.name}");
+                    }
                 }
                 else
                 {
@@ -776,6 +796,26 @@ public class DungeonGenerator : MonoBehaviour
                 doorConfig.hasRightDoor = room.doorConfig.hasRightDoor;
                 
                 room.doorConfig = doorConfig;
+                
+                // 同时也设置DungeonRoom的房间类型
+                global::DungeonRoom dungeonRoom = room.roomInstance.GetComponent<global::DungeonRoom>();
+                if (dungeonRoom != null)
+                {
+                    // 设置房间ID和名称
+                    dungeonRoom.roomID = room.roomID;
+                    dungeonRoom.roomName = $"Room_{room.roomID}_{room.type}_Fallback";
+                    
+                    // 设置房间类型标志
+                    dungeonRoom.isStartRoom = (room.type == RoomType.Start);
+                    dungeonRoom.isEndRoom = (room.type == RoomType.End);
+                    dungeonRoom.isBossRoom = (room.type == RoomType.Boss);
+                    
+                    Debug.Log($"设置备用房间 {room.roomID} 类型: {room.type}, Start={dungeonRoom.isStartRoom}, Boss={dungeonRoom.isBossRoom}, End={dungeonRoom.isEndRoom}");
+                }
+                else
+                {
+                    Debug.LogError($"备用房间预制体缺少DungeonRoom组件: {fallbackPrefab.name}");
+                }
             }
             
             Debug.LogWarning($"使用备用房间预制体: 原配置ID={configID}, 房间={room.roomID}");

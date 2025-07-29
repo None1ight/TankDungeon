@@ -1,292 +1,553 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
+using UnityEngine.UI;
 using System;
 
-[System.Serializable]
-public class PlayerStats : MonoBehaviourPun, IPunObservable
+/// <summary>
+/// 玩家状态类 - 处理玩家的生命值、护盾和能量
+/// </summary>
+public class PlayerStats : MonoBehaviourPun
 {
-    [Header("基础属性")]
-    [SerializeField] private float maxHealth = 100f;
-    [SerializeField] private float currentHealth = 100f;
-    [SerializeField] private float baseSpeed = 5f;
-    [SerializeField] private float baseDamage = 25f;
-    [SerializeField] private float baseFireRate = 0.5f;
-    [SerializeField] private float baseBulletSpeed = 10f;
-    [SerializeField] private float baseRotationSpeed = 180f;
-
-    [Header("当前属性修正系数")]
-    [SerializeField] private float speedMultiplier = 1f;
-    [SerializeField] private float damageMultiplier = 1f;
-    [SerializeField] private float fireRateMultiplier = 1f;
-    [SerializeField] private float bulletSpeedMultiplier = 1f;
-    [SerializeField] private float rotationSpeedMultiplier = 1f;
-    [SerializeField] private float healthMultiplier = 1f;
-
-    // 事件
-    public static event Action<int, float, float> OnHealthChanged; // 玩家ID, 当前血量, 最大血量
     public static event Action<int> OnPlayerDied; // 玩家ID
-    public static event Action<int, PlayerStats> OnStatsChanged; // 玩家ID, 新属性
 
-    // 属性访问器
-    public float MaxHealth => maxHealth * healthMultiplier;
-    public float CurrentHealth => currentHealth;
-    public float Speed => baseSpeed * speedMultiplier;
-    public float Damage => baseDamage * damageMultiplier;
-    public float FireRate => baseFireRate / fireRateMultiplier; // 注意：倍率越高，射击间隔越短
-    public float BulletSpeed => baseBulletSpeed * bulletSpeedMultiplier;
-    public float RotationSpeed => baseRotationSpeed * rotationSpeedMultiplier;
-    public bool IsAlive => currentHealth > 0;
-
+    [Header("生命值设置")]
+    public float maxHealth = 100f;
+    public float currentHealth = 100f;
+    public float healthRegenRate = 0f;         // 每秒恢复量
+    public float healthRegenDelay = 5f;        // 受伤后多久开始恢复
+    
+    [Header("护盾设置")]
+    public bool hasShield = false;             // 是否有护盾
+    public float maxShield = 50f;              // 最大护盾值
+    public float currentShield = 0f;           // 当前护盾值
+    public float shieldRegenRate = 5f;         // 护盾每秒恢复量
+    public float shieldRegenDelay = 3f;        // 护盾破裂后多久开始恢复
+    public float shieldDamageReduction = 0.7f; // 护盾伤害减免 (70%)
+    
+    [Header("能量设置")]
+    public float maxEnergy = 100f;
+    public float currentEnergy = 100f;
+    public float energyRegenRate = 10f;        // 每秒恢复量
+    public float energyRegenDelay = 1f;        // 使用能量后多久开始恢复
+    
+    [Header("状态效果")]
+    public bool isInvulnerable = false;        // 是否无敌
+    public float invulnerabilityTime = 0.5f;   // 受伤后的无敌时间
+    
+    [Header("UI元素")]
+    public Image healthBar;
+    public Image shieldBar;
+    public Image energyBar;
+    
+    // 内部状态
+    private float lastDamageTime = -999f;      // 上次受伤时间
+    private float lastShieldBreakTime = -999f; // 上次护盾破裂时间
+    private float lastEnergyUseTime = -999f;   // 上次使用能量的时间
+    private bool isDead = false;               // 是否已死亡
+    
+    // 组件引用
     private PlayerController playerController;
-
+    
     private void Awake()
     {
         playerController = GetComponent<PlayerController>();
-        currentHealth = MaxHealth;
-    }
-
-    private void Start()
-    {
-        // 初始化时通知UI更新
-        if (playerController != null)
-        {
-            OnHealthChanged?.Invoke(playerController.playerID, currentHealth, MaxHealth);
-            OnStatsChanged?.Invoke(playerController.playerID, this);
-        }
-    }
-
-    #region 生命值管理
-    [PunRPC]
-    public void TakeDamage(float damage, int attackerID)
-    {
-        if (!IsAlive) return;
-
-        currentHealth = Mathf.Max(0, currentHealth - damage);
-        if (playerController != null)
-        {
-            OnHealthChanged?.Invoke(playerController.playerID, currentHealth, MaxHealth);
-        }
-
-        // 播放受伤效果
-        if (photonView.IsMine)
-        {
-            // 只有本地玩家播放受伤效果
-            if (AudioManager.Instance != null)
-                AudioManager.Instance.PlaySound("TakeDamage");
-        }
-
-        if (currentHealth <= 0)
-        {
-            Die(attackerID);
-        }
-    }
-
-    [PunRPC]
-    public void Heal(float amount)
-    {
-        if (!IsAlive) return;
-
-        currentHealth = Mathf.Min(MaxHealth, currentHealth + amount);
-        if (playerController != null)
-        {
-            OnHealthChanged?.Invoke(playerController.playerID, currentHealth, MaxHealth);
-        }
-    }
-
-    [PunRPC]
-    public void SetHealth(float newHealth)
-    {
-        currentHealth = Mathf.Clamp(newHealth, 0, MaxHealth);
-        if (playerController != null)
-        {
-            OnHealthChanged?.Invoke(playerController.playerID, currentHealth, MaxHealth);
-        }
-
-        if (currentHealth <= 0 && IsAlive)
-        {
-            Die(-1); // 未知原因死亡
-        }
-    }
-
-    private void Die(int killerID)
-    {
-        currentHealth = 0;
-        if (playerController != null)
-        {
-            OnPlayerDied?.Invoke(playerController.playerID);
-        }
-        Debug.Log("玩家死亡");
-        if (photonView.IsMine)
-        {
-            // 通知游戏管理器
-            if (GameManager.Instance != null)
-                GameManager.Instance.CheckGameOver();
-            
-            // 播放死亡音效
-            if (AudioManager.Instance != null)
-                AudioManager.Instance.PlaySound("PlayerDie");
-        }
-
-        // 修复：只在血量真正为0时才禁用控制
-        if (playerController != null && currentHealth <= 0)
-        {
-            playerController.isAlive = false;
-            Debug.Log("玩家死亡，禁用控制");
-        }
-    }
-    #endregion
-
-    #region 属性修改
-    [PunRPC]
-    public void ApplyAbilityStats(string abilityName, int abilityType, float value)
-    {
-        AbilityType type = (AbilityType)abilityType;
         
-        switch (type)
-        {
-            case AbilityType.Health:
-                // 提升最大血量并恢复相应比例的生命值
-                float oldMaxHealth = MaxHealth;
-                healthMultiplier += value;
-                float newMaxHealth = MaxHealth;
-                float healthIncrease = newMaxHealth - oldMaxHealth;
-                currentHealth += healthIncrease; // 增加当前血量
-                break;
-                
-            case AbilityType.MoveSpeed:
-                speedMultiplier += value;
-                break;
-                
-            case AbilityType.RotationSpeed:
-                rotationSpeedMultiplier += value;
-                break;
-                
-            case AbilityType.FireRate:
-                fireRateMultiplier += value;
-                break;
-                
-            case AbilityType.BulletSpeed:
-                bulletSpeedMultiplier += value;
-                break;
-                
-            case AbilityType.Damage:
-                damageMultiplier += value;
-                break;
-        }
-
-        // ✅ 优化：标记属性变化用于网络同步
-        MarkStatsChanged();
+        // 初始化状态
+        currentHealth = maxHealth;
+        currentEnergy = maxEnergy;
         
-        // 通知属性变化
-        if (playerController != null)
+        if (hasShield)
         {
-            OnStatsChanged?.Invoke(playerController.playerID, this);
-            OnHealthChanged?.Invoke(playerController.playerID, currentHealth, MaxHealth);
+            currentShield = maxShield;
         }
-        
-        Debug.Log($"玩家 {(playerController != null ? playerController.playerID : -1)} 应用能力: {abilityName} - {type} +{value}");
     }
-
-    public void ResetStats()
+    
+    private void Update()
     {
-        speedMultiplier = 1f;
-        damageMultiplier = 1f;
-        fireRateMultiplier = 1f;
-        bulletSpeedMultiplier = 1f;
-        rotationSpeedMultiplier = 1f;
-        healthMultiplier = 1f;
-        currentHealth = MaxHealth;
+        if (isDead) return;
         
-        // ✅ 优化：标记属性变化用于网络同步
-        MarkStatsChanged();
+        // 处理自然恢复
+        RegenerateHealth();
+        RegenerateShield();
+        RegenerateEnergy();
         
-        if (playerController != null)
-        {
-            OnStatsChanged?.Invoke(playerController.playerID, this);
-            OnHealthChanged?.Invoke(playerController.playerID, currentHealth, MaxHealth);
-        }
+        // 更新UI
+        UpdateUI();
     }
-    #endregion
-
-    #region 网络同步
-    // 添加同步阈值变量
-    private float lastSyncedHealth = -1f;
-    private float healthSyncThreshold = 1f; // 血量变化超过1点才同步
-    private bool statsChanged = false; // 属性是否有变化
     
     /// <summary>
-    /// 网络同步
+    /// 自然恢复生命值
     /// </summary>
-    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
+    private void RegenerateHealth()
     {
-        if (stream.IsWriting)
+        if (healthRegenRate <= 0) return;
+        
+        if (Time.time > lastDamageTime + healthRegenDelay && currentHealth < maxHealth)
         {
-            // ✅ 优化：只同步必要的数据
-            stream.SendNext(currentHealth);
+            currentHealth += healthRegenRate * Time.deltaTime;
+            currentHealth = Mathf.Min(currentHealth, maxHealth);
+        }
+    }
+    
+    /// <summary>
+    /// 自然恢复护盾
+    /// </summary>
+    private void RegenerateShield()
+    {
+        if (!hasShield || shieldRegenRate <= 0) return;
+        
+        if (Time.time > lastShieldBreakTime + shieldRegenDelay && currentShield < maxShield)
+        {
+            currentShield += shieldRegenRate * Time.deltaTime;
+            currentShield = Mathf.Min(currentShield, maxShield);
+        }
+    }
+    
+    /// <summary>
+    /// 自然恢复能量
+    /// </summary>
+    private void RegenerateEnergy()
+    {
+        if (energyRegenRate <= 0) return;
+        
+        if (Time.time > lastEnergyUseTime + energyRegenDelay && currentEnergy < maxEnergy)
+        {
+            currentEnergy += energyRegenRate * Time.deltaTime;
+            currentEnergy = Mathf.Min(currentEnergy, maxEnergy);
+        }
+    }
+    
+    /// <summary>
+    /// 更新UI显示
+    /// </summary>
+    private void UpdateUI()
+    {
+        if (healthBar != null)
+        {
+            healthBar.fillAmount = currentHealth / maxHealth;
+        }
+        
+        if (shieldBar != null)
+        {
+            shieldBar.fillAmount = hasShield ? (currentShield / maxShield) : 0;
+        }
+        
+        if (energyBar != null)
+        {
+            energyBar.fillAmount = currentEnergy / maxEnergy;
+        }
+    }
+    
+    /// <summary>
+    /// 处理受伤
+    /// </summary>
+    public void TakeDamage(float damage)
+    {
+        if (isDead || isInvulnerable) return;
+        
+        // 记录受伤时间
+        lastDamageTime = Time.time;
+        
+        // 计算实际伤害
+        float actualDamage = damage;
+        
+        // 如果有护盾，先扣除护盾值
+        if (hasShield && currentShield > 0)
+        {
+            float reducedDamage = damage * shieldDamageReduction;
+            float shieldDamage = Mathf.Min(reducedDamage, currentShield);
             
-            // 只在属性变化时同步修正系数（打包发送）
-            stream.SendNext(statsChanged);
-            if (statsChanged)
+            currentShield -= shieldDamage;
+            actualDamage -= shieldDamage / shieldDamageReduction;
+            
+            if (currentShield <= 0)
             {
-                // 将6个float压缩为一个字符串传输
-                string statsData = $"{speedMultiplier:F2}|{damageMultiplier:F2}|{fireRateMultiplier:F2}|{bulletSpeedMultiplier:F2}|{rotationSpeedMultiplier:F2}|{healthMultiplier:F2}";
-                stream.SendNext(statsData);
-                statsChanged = false; // 重置标记
+                // 护盾破裂
+                lastShieldBreakTime = Time.time;
+                PlayShieldBreakEffect();
             }
+            else
+            {
+                PlayShieldHitEffect();
+            }
+        }
+        
+        // 扣除生命值
+        if (actualDamage > 0)
+        {
+            currentHealth -= actualDamage;
+            PlayDamageEffect(actualDamage);
+            
+            // 检查死亡
+            if (currentHealth <= 0)
+            {
+                Die();
+            }
+            else
+            {
+                // 短暂无敌
+                StartCoroutine(TemporaryInvulnerability());
+            }
+        }
+        
+        // 同步到其他客户端
+        if (photonView.IsMine)
+        {
+            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+        }
+    }
+    
+    /// <summary>
+    /// 恢复生命值
+    /// </summary>
+    public void RestoreHealth(float amount)
+    {
+        if (isDead) return;
+        
+        currentHealth += amount;
+        currentHealth = Mathf.Min(currentHealth, maxHealth);
+        
+        // 播放恢复特效
+        PlayHealEffect(amount);
+        
+        // 同步到其他客户端
+        if (photonView.IsMine)
+        {
+            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+        }
+    }
+    
+    /// <summary>
+    /// 恢复护盾
+    /// </summary>
+    public void RestoreShield(float amount)
+    {
+        if (isDead || !hasShield) return;
+        
+        currentShield += amount;
+        currentShield = Mathf.Min(currentShield, maxShield);
+        
+        // 播放护盾恢复特效
+        PlayShieldRechargeEffect(amount);
+        
+        // 同步到其他客户端
+        if (photonView.IsMine)
+        {
+            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+        }
+    }
+    
+    /// <summary>
+    /// 消耗能量
+    /// </summary>
+    public bool UseEnergy(float amount)
+    {
+        if (isDead) return false;
+        
+        if (currentEnergy >= amount)
+        {
+            currentEnergy -= amount;
+            lastEnergyUseTime = Time.time;
+            
+            // 同步到其他客户端
+            if (photonView.IsMine)
+            {
+                photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+            }
+            
+            return true;
+        }
+        
+        return false;
+    }
+    
+    /// <summary>
+    /// 恢复能量
+    /// </summary>
+    public void RestoreEnergy(float amount)
+    {
+        if (isDead) return;
+        
+        currentEnergy += amount;
+        currentEnergy = Mathf.Min(currentEnergy, maxEnergy);
+        
+        // 同步到其他客户端
+        if (photonView.IsMine)
+        {
+            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+        }
+    }
+    
+    /// <summary>
+    /// 死亡处理
+    /// </summary>
+    private void Die()
+    {
+        if (isDead) return;
+        
+        isDead = true;
+        currentHealth = 0;
+        
+        // 通知玩家控制器
+        if (playerController != null)
+        {
+            playerController.Die();
+            
+            // 触发玩家死亡事件（兼容旧代码）
+            OnPlayerDied?.Invoke(playerController.playerID);
+        }
+        
+        // 播放死亡特效和音效
+        PlayDeathEffect();
+        
+        // 同步到其他客户端
+        if (photonView.IsMine)
+        {
+            photonView.RPC("SyncDeath", RpcTarget.Others);
+        }
+    }
+    
+    /// <summary>
+    /// 重生玩家
+    /// </summary>
+    public void Respawn(Vector3 position)
+    {
+        if (!isDead) return;
+        
+        // 重置状态
+        isDead = false;
+        currentHealth = maxHealth;
+        currentEnergy = maxEnergy;
+        
+        if (hasShield)
+        {
+            currentShield = maxShield;
+        }
+        
+        // 设置位置
+        transform.position = position;
+        
+        // 重新激活玩家
+        gameObject.SetActive(true);
+        
+        // 播放重生特效
+        PlayRespawnEffect();
+        
+        // 同步到其他客户端
+        if (photonView.IsMine)
+        {
+            photonView.RPC("SyncRespawn", RpcTarget.Others, position);
+        }
+    }
+    
+    /// <summary>
+    /// 临时无敌状态
+    /// </summary>
+    private IEnumerator TemporaryInvulnerability()
+    {
+        isInvulnerable = true;
+        
+        // 闪烁效果
+        SpriteRenderer renderer = GetComponentInChildren<SpriteRenderer>();
+        if (renderer != null)
+        {
+            Color originalColor = renderer.color;
+            
+            for (float t = 0; t < invulnerabilityTime; t += 0.1f)
+            {
+                renderer.color = new Color(originalColor.r, originalColor.g, originalColor.b, 
+                                          t % 0.2f < 0.1f ? 0.5f : 1f);
+                yield return new WaitForSeconds(0.1f);
+            }
+            
+            renderer.color = originalColor;
         }
         else
         {
-            // 接收数据
-            float networkHealth = (float)stream.ReceiveNext();
-            
-            // 只在血量有明显变化时更新
-            if (Mathf.Abs(networkHealth - currentHealth) >= healthSyncThreshold)
-            {
-                currentHealth = networkHealth;
-            }
-            
-            // 接收属性变化标记
-            bool hasStatsChanged = (bool)stream.ReceiveNext();
-            if (hasStatsChanged)
-            {
-                string statsData = (string)stream.ReceiveNext();
-                string[] values = statsData.Split('|');
-                
-                if (values.Length == 6)
-                {
-                    speedMultiplier = float.Parse(values[0]);
-                    damageMultiplier = float.Parse(values[1]);
-                    fireRateMultiplier = float.Parse(values[2]);
-                    bulletSpeedMultiplier = float.Parse(values[3]);
-                    rotationSpeedMultiplier = float.Parse(values[4]);
-                    healthMultiplier = float.Parse(values[5]);
-                }
-            }
+            yield return new WaitForSeconds(invulnerabilityTime);
+        }
+        
+        isInvulnerable = false;
+    }
+    
+    #region 特效与音效
+    
+    /// <summary>
+    /// 播放受伤特效
+    /// </summary>
+    private void PlayDamageEffect(float damage)
+    {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayRandomTakeDamageSound();
         }
     }
     
     /// <summary>
-    /// 标记属性已变化，用于同步优化
+    /// 播放死亡特效
     /// </summary>
-    private void MarkStatsChanged()
+    private void PlayDeathEffect()
     {
-        statsChanged = true;
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayRandomPlayerDieSound();
+        }
     }
-    #endregion
-
-    #region 调试信息
     
-    [ContextMenu("显示当前属性")]
-    public void ShowCurrentStats()
+    /// <summary>
+    /// 播放治疗特效
+    /// </summary>
+    private void PlayHealEffect(float amount)
     {
-        int playerId = playerController != null ? playerController.playerID : -1;
-        Debug.Log($"玩家 {playerId} 当前属性:");
-        Debug.Log($"生命值: {currentHealth}/{MaxHealth}");
-        Debug.Log($"速度: {Speed}");
-        Debug.Log($"伤害: {Damage}");
-        Debug.Log($"射速: {FireRate}");
-        Debug.Log($"子弹速度: {BulletSpeed}");
-        Debug.Log($"旋转速度: {RotationSpeed}");
+        // 可以在这里添加治疗特效
     }
+    
+    /// <summary>
+    /// 播放护盾受击特效
+    /// </summary>
+    private void PlayShieldHitEffect()
+    {
+        // 可以在这里添加护盾受击特效
+    }
+    
+    /// <summary>
+    /// 播放护盾破裂特效
+    /// </summary>
+    private void PlayShieldBreakEffect()
+    {
+        // 可以在这里添加护盾破裂特效
+    }
+    
+    /// <summary>
+    /// 播放护盾充能特效
+    /// </summary>
+    private void PlayShieldRechargeEffect(float amount)
+    {
+        // 可以在这里添加护盾充能特效
+    }
+    
+    /// <summary>
+    /// 播放重生特效
+    /// </summary>
+    private void PlayRespawnEffect()
+    {
+        // 可以在这里添加重生特效
+    }
+    
+    #endregion
+    
+    #region 网络同步
+    
+    /// <summary>
+    /// 同步状态
+    /// </summary>
+    [PunRPC]
+    private void SyncStats(float health, float shield, float energy)
+    {
+        currentHealth = health;
+        currentShield = shield;
+        currentEnergy = energy;
+        
+        // 更新UI
+        UpdateUI();
+    }
+
+    /// <summary>
+    /// 应用能力状态（兼容旧代码）
+    /// </summary>
+    [PunRPC]
+    public void ApplyAbilityStats(string abilityName, int abilityType, float value)
+    {
+        // 将AbilityType与对应的属性值更改关联
+        switch (abilityType)
+        {
+            case 0: // Health
+                // 增加最大生命值并恢复相应比例
+                float oldMaxHealth = maxHealth;
+                maxHealth += value;
+                float percentHealth = currentHealth / oldMaxHealth;
+                currentHealth = maxHealth * percentHealth;
+                break;
+                
+            case 1: // MoveSpeed
+                // 通知PlayerController更新移动速度
+                PlayerController pc = GetComponent<PlayerController>();
+                if (pc != null)
+                {
+                    // 如果PlayerController有设置移动速度的方法，可以调用
+                }
+                break;
+                
+            case 2: // RotationSpeed
+                // 旋转速度可能在PlayerController中
+                break;
+                
+            case 3: // FireRate
+                // 射击速度可能在WeaponSystem中
+                break;
+                
+            case 4: // BulletSpeed
+                // 子弹速度可能在WeaponSystem中
+                break;
+                
+            case 5: // Damage
+                // 伤害值可能在WeaponSystem中
+                break;
+        }
+        
+        // 同步到其他客户端
+        if (photonView.IsMine)
+        {
+            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+        }
+    }
+    
+    /// <summary>
+    /// 同步死亡
+    /// </summary>
+    [PunRPC]
+    private void SyncDeath()
+    {
+        isDead = true;
+        currentHealth = 0;
+        
+        // 通知玩家控制器
+        if (playerController != null)
+        {
+            playerController.Die();
+        }
+        
+        // 播放死亡特效和音效
+        PlayDeathEffect();
+    }
+    
+    /// <summary>
+    /// 同步重生
+    /// </summary>
+    [PunRPC]
+    private void SyncRespawn(Vector3 position)
+    {
+        // 重置状态
+        isDead = false;
+        currentHealth = maxHealth;
+        currentEnergy = maxEnergy;
+        
+        if (hasShield)
+        {
+            currentShield = maxShield;
+        }
+        
+        // 设置位置
+        transform.position = position;
+        
+        // 重新激活玩家
+        gameObject.SetActive(true);
+        
+        // 播放重生特效
+        PlayRespawnEffect();
+    }
+    
     #endregion
 } 

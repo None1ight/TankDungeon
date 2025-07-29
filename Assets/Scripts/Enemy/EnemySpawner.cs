@@ -15,6 +15,7 @@ public class EnemySpawner : MonoBehaviourPun
     [Header("生成控制")]
     public bool isSpawning = false;
     public int currentEnemyCount = 0;
+    [Tooltip("总敌人生成数量")]
     public int totalEnemiesSpawned = 0;
     
     //  难度调节区域
@@ -36,9 +37,11 @@ public class EnemySpawner : MonoBehaviourPun
         public float bossEnemyChance = 0.0f;
         
         [Header("特殊生成规则")]
+        [Tooltip("是否启用精英敌人")]
         public bool enableEliteEnemies = false;
+        [Tooltip("是否启用Boss生成")]
         public bool enableBossSpawning = false;
-        public bool enableAmbushSpawning = false;
+        [Tooltip("是否启用群体生成")]
         public bool enableGroupSpawning = false;
     }
     
@@ -46,6 +49,9 @@ public class EnemySpawner : MonoBehaviourPun
     
     private float lastSpawnTime = 0f;
     private List<GameObject> spawnedEnemies = new List<GameObject>();
+    
+    // 添加字段
+    public int roomID = -1;
     
     private void Start()
     {
@@ -124,10 +130,20 @@ public class EnemySpawner : MonoBehaviourPun
                 NetworkEnemy networkEnemy = enemy.GetComponent<NetworkEnemy>();
                 if (networkEnemy != null)
                 {
+                    // 设置房间ID
+                    networkEnemy.spawnRoomID = roomID;
+                    
+                    // 应用难度设置
                     ApplyDifficultyToEnemy(networkEnemy);
+                    
+                    // 注册敌人到特定房间
+                    if (roomID >= 0 && EnemyManager.Instance != null)
+                    {
+                        EnemyManager.Instance.RegisterEnemyToRoom(networkEnemy, roomID);
+                    }
                 }
                 
-                Debug.Log($"生成敌人: {enemy.name}, 当前敌人数量: {currentEnemyCount}");
+                Debug.Log($"生成敌人: {enemy.name}, 房间ID: {roomID}, 当前敌人数量: {currentEnemyCount}");
             }
         }
     }

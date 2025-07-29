@@ -124,10 +124,10 @@ public class WeaponSystem : MonoBehaviour
             }
             else
             {
-            foreach (var weapon in startingWeapons)
-            {
-                WeaponUpgradeSystem.Instance.UnlockWeapon(weapon.weaponID);
-                EquipWeapon(weapon.weaponID);
+                foreach (var weapon in startingWeapons)
+                {
+                    WeaponUpgradeSystem.Instance.UnlockWeapon(weapon.weaponID);
+                    EquipWeapon(weapon.weaponID);
                 }
             }
         }
@@ -138,6 +138,15 @@ public class WeaponSystem : MonoBehaviour
         if (equippedWeaponIDs.Count == 0)
         {
             Debug.LogError($"武器系统初始化失败！WeaponUpgradeSystem可用武器数量: {WeaponUpgradeSystem.Instance.allWeapons.Count}");
+        }
+        else
+        {
+            // 初始化后应用当前武器的炮台
+            var weapon = CurrentWeapon;
+            if (weapon != null && playerController != null && weapon.turretPrefab != null)
+            {
+                playerController.UpdateTurret(weapon.turretPrefab, weapon.weaponID);
+            }
         }
     }
     
@@ -208,6 +217,12 @@ public class WeaponSystem : MonoBehaviour
                 
                 // 通知玩家控制器更新移动速度
                 UpdatePlayerMoveSpeed();
+                
+                // 通知玩家控制器更新炮台外观
+                if (playerController != null)
+                {
+                    playerController.UpdateTurret(weapon.turretPrefab, weapon.weaponID);
+                }
             }
         }
     }
