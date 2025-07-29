@@ -94,11 +94,15 @@ public class WeaponSystem : MonoBehaviour
     
     private void InitializeWeaponSystem()
     {
-        if (WeaponUpgradeSystem.Instance == null) return;
+        if (WeaponUpgradeSystem.Instance == null) 
+        {
+            Debug.LogWarning("WeaponUpgradeSystem.Instance 为空，无法初始化武器系统");
+            return;
+        }
         
         // 装备所有已拥有的武器
         equippedWeaponIDs.Clear();
-        foreach (var weapon in WeaponUpgradeSystem.Instance.ownedWeapons)
+        foreach (var weapon in WeaponUpgradeSystem.Instance.GetOwnedWeapons())
         {
             EquipWeapon(weapon.weaponID);
         }
@@ -107,14 +111,34 @@ public class WeaponSystem : MonoBehaviour
         if (equippedWeaponIDs.Count == 0)
         {
             var startingWeapons = WeaponUpgradeSystem.Instance.allWeapons.FindAll(w => w.source == WeaponSource.StartingWeapon);
+            if (startingWeapons.Count == 0)
+            {
+                Debug.LogWarning("没有找到起始武器，尝试装备第一把可用武器");
+                // 如果没有起始武器，装备第一把可用武器
+                if (WeaponUpgradeSystem.Instance.allWeapons.Count > 0)
+                {
+                    var firstWeapon = WeaponUpgradeSystem.Instance.allWeapons[0];
+                    WeaponUpgradeSystem.Instance.UnlockWeapon(firstWeapon.weaponID);
+                    EquipWeapon(firstWeapon.weaponID);
+                }
+            }
+            else
+            {
             foreach (var weapon in startingWeapons)
             {
                 WeaponUpgradeSystem.Instance.UnlockWeapon(weapon.weaponID);
                 EquipWeapon(weapon.weaponID);
+                }
             }
         }
         
         Debug.Log($"武器系统初始化完成，装备武器数量: {equippedWeaponIDs.Count}");
+        
+        // 如果仍然没有武器，输出详细信息
+        if (equippedWeaponIDs.Count == 0)
+        {
+            Debug.LogError($"武器系统初始化失败！WeaponUpgradeSystem可用武器数量: {WeaponUpgradeSystem.Instance.allWeapons.Count}");
+        }
     }
     
     /// <summary>
@@ -135,7 +159,7 @@ public class WeaponSystem : MonoBehaviour
             var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
             if (weaponData != null)
             {
-                weaponAmmoCount[weaponID] = weaponData.GetFinalMaxAmmo();
+                weaponAmmoCount[weaponID] = weaponData.GetCurrentMaxAmmo();
                 weaponReloadStatus[weaponID] = false;
                 weaponReloadTimer[weaponID] = 0f;
             }
@@ -218,10 +242,42 @@ public class WeaponSystem : MonoBehaviour
     /// </summary>
     public bool CanFire()
     {
-        if (CurrentWeapon == null) return false;
-        if (IsReloading) return false;
-        if (CurrentAmmo <= 0) return false;
-        if (Time.time < nextFireTime) return false;
+        // 检查武器升级系统是否可用
+        if (WeaponUpgradeSystem.Instance == null)
+        {
+            return false;
+        }
+        
+        // 检查是否有装备的武器
+        if (equippedWeaponIDs.Count == 0)
+        {
+            return false;
+        }
+        
+        // 检查当前武器
+        var currentWeapon = CurrentWeapon;
+        if (currentWeapon == null) 
+        {
+            return false;
+        }
+        
+        // 检查装弹状态
+        if (IsReloading) 
+        {
+            return false;
+        }
+        
+        // 检查弹药
+        if (CurrentAmmo <= 0) 
+        {
+            return false;
+        }
+        
+        // 检查射击冷却
+        if (Time.time < nextFireTime) 
+        {
+            return false;
+        }
         
         return true;
     }
@@ -231,10 +287,30 @@ public class WeaponSystem : MonoBehaviour
     /// </summary>
     public void Fire(Vector3 firePosition, Vector2 direction, int shooterID)
     {
+        try
+    {
         if (!CanFire()) return;
         
         var weapon = CurrentWeapon;
         string weaponID = CurrentWeaponID;
+            
+            if (weapon == null)
+            {
+                Debug.LogError("当前武器为空，无法开火");
+                return;
+            }
+            
+            if (weapon.bulletPrefab == null)
+            {
+                Debug.LogError($"武器 {weapon.weaponName} 的子弹预制体为空");
+                return;
+            }
+            
+            if (string.IsNullOrEmpty(weaponID))
+            {
+                Debug.LogError("武器ID为空，无法开火");
+                return;
+            }
         
         // 创建子弹
         GameObject bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
@@ -243,18 +319,18 @@ public class WeaponSystem : MonoBehaviour
         {
             // 使用升级后的属性
             bulletScript.Initialize(
-                weapon.GetFinalSpeed(),
-                weapon.GetFinalDamage(),
+                                weapon.GetCurrentSpeed(),
+            weapon.GetCurrentDamage(),
                 shooterID
             );
             
             // 设置子弹特性
             bulletScript.SetBulletProperties(
-                weapon.GetFinalCanBounce(),
-                weapon.GetFinalMaxBounces(),
-                weapon.GetFinalCanPenetrate(),
-                weapon.GetFinalMaxPenetrations(),
-                weapon.GetFinalBulletLifetime(),
+                                weapon.GetCurrentCanBounce(),
+            weapon.GetCurrentMaxBounces(),
+            weapon.GetCurrentCanPenetrate(),
+            weapon.GetCurrentMaxPenetrations(),
+            weapon.GetCurrentBulletLifetime(),
                 weapon.destroyOnWallHit
             );
             
@@ -262,12 +338,25 @@ public class WeaponSystem : MonoBehaviour
         }
         else
         {
-            Debug.LogError("子弹组件不存在");
+                Debug.LogError($"武器 {weapon.weaponName} 的子弹预制体缺少Bullet组件");
+                // 销毁已创建的对象避免内存泄漏
+                if (bullet != null)
+                    Destroy(bullet);
+                return;
         }
         
-        // 消耗弹药
+            // 安全地消耗弹药
+            if (weaponAmmoCount.ContainsKey(weaponID))
+            {
         weaponAmmoCount[weaponID]--;
-        nextFireTime = Time.time + weapon.GetFinalFireRate();
+            }
+            else
+            {
+                Debug.LogError($"武器 {weaponID} 的弹药数据不存在");
+                return;
+            }
+            
+            nextFireTime = Time.time + weapon.GetCurrentFireRate();
         
         // 播放效果
         if (weapon.muzzleFlash != null)
@@ -281,12 +370,17 @@ public class WeaponSystem : MonoBehaviour
         }
 
         // 检查是否需要自动装弹
-        if (weaponAmmoCount[weaponID] <= 0)
+            if (weaponAmmoCount.ContainsKey(weaponID) && weaponAmmoCount[weaponID] <= 0)
         {
             StartReload();
         }
         
-        Debug.Log($"发射: {weapon.weaponName}, 剩余弹药: {weaponAmmoCount[weaponID]}");
+            Debug.Log($"发射: {weapon.weaponName}, 剩余弹药: {(weaponAmmoCount.ContainsKey(weaponID) ? weaponAmmoCount[weaponID] : 0)}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"武器开火时发生错误: {e.Message}\n堆栈跟踪: {e.StackTrace}");
+        }
     }
     
     /// <summary>
@@ -301,10 +395,10 @@ public class WeaponSystem : MonoBehaviour
         if (weapon == null) return;
         
         // 检查是否需要装弹
-        if (IsReloading || weaponAmmoCount[weaponID] >= weapon.GetFinalMaxAmmo()) return;
+        if (IsReloading || weaponAmmoCount[weaponID] >= weapon.GetCurrentMaxAmmo()) return;
         
         weaponReloadStatus[weaponID] = true;
-        weaponReloadTimer[weaponID] = weapon.GetFinalReloadTime();
+        weaponReloadTimer[weaponID] = weapon.GetCurrentReloadTime();
 
         if (weapon.reloadSound != null)
         {
@@ -346,6 +440,13 @@ public class WeaponSystem : MonoBehaviour
 
     private void Update()
     {
+        // 检查系统是否需要重新初始化
+        if (equippedWeaponIDs.Count == 0 && WeaponUpgradeSystem.Instance != null)
+        {
+            Debug.Log("检测到武器系统未初始化，尝试重新初始化...");
+            InitializeWeaponSystem();
+        }
+        
         // 处理所有武器的装弹计时器
         var weaponIDs = new List<string>(weaponReloadTimer.Keys);
         foreach (string weaponID in weaponIDs)
@@ -369,7 +470,7 @@ public class WeaponSystem : MonoBehaviour
         var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
         if (weaponData == null) return;
         
-        weaponAmmoCount[weaponID] = weaponData.GetFinalMaxAmmo();
+                    weaponAmmoCount[weaponID] = weaponData.GetCurrentMaxAmmo();
         weaponReloadStatus[weaponID] = false;
         weaponReloadTimer[weaponID] = 0f;
         
@@ -387,7 +488,7 @@ public class WeaponSystem : MonoBehaviour
         var weapon = CurrentWeapon;
         if (weapon == null) return 1f;
         
-        float reloadTime = weapon.GetFinalReloadTime();
+        float reloadTime = weapon.GetCurrentReloadTime();
         float remainingTime = weaponReloadTimer[weaponID];
         
         return 1f - (remainingTime / reloadTime);
@@ -410,7 +511,7 @@ public class WeaponSystem : MonoBehaviour
         if (weapon == null) return "无武器";
         
         string status = $"{weapon.weaponName}\n";
-        status += $"弹药: {CurrentAmmo}/{weapon.GetFinalMaxAmmo()}\n";
+        status += $"弹药: {CurrentAmmo}/{weapon.GetCurrentMaxAmmo()}\n";
         
         if (IsReloading)
         {

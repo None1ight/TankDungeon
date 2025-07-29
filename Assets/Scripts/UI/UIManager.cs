@@ -588,7 +588,8 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     private void InitializeWeaponUI()
     {
-        weaponSystem = FindObjectOfType<WeaponSystem>();
+        // 等待本地玩家准备好后再获取武器系统
+        StartCoroutine(FindLocalPlayerWeaponSystem());
         
         // 设置装弹按钮
         if (reloadButton != null)
@@ -616,6 +617,60 @@ public partial class UIManager : MonoBehaviour
         if (toggleShopButton != null)
         {
             toggleShopButton.onClick.AddListener(ToggleShopDisplay);
+        }
+    }
+    
+    /// <summary>
+    /// 查找本地玩家的武器系统
+    /// </summary>
+    private System.Collections.IEnumerator FindLocalPlayerWeaponSystem()
+    {
+        // 等待玩家和武器系统管理器准备好
+        while (GameManager.Instance == null || WeaponSystemManager.Instance == null)
+        {
+            yield return new WaitForSeconds(0.1f);
+        }
+        
+        // 等待本地玩家生成
+        PlayerController localPlayer = null;
+        float timeout = 10f; // 10秒超时
+        float timer = 0f;
+        
+        while (localPlayer == null && timer < timeout)
+        {
+            var players = FindObjectsOfType<PlayerController>();
+            foreach (var player in players)
+            {
+                // 查找本地玩家
+                if (player.photonView == null || player.photonView.IsMine || !GameManager.Instance.isMultiplayer)
+                {
+                    localPlayer = player;
+                    break;
+                }
+            }
+            
+            if (localPlayer == null)
+            {
+                timer += 0.1f;
+                yield return new WaitForSeconds(0.1f);
+            }
+        }
+        
+        if (localPlayer != null)
+        {
+            weaponSystem = localPlayer.GetComponent<WeaponSystem>();
+            if (weaponSystem == null)
+            {
+                // 如果本地玩家没有武器系统，请求WeaponSystemManager创建
+                WeaponSystemManager.Instance.SetupPlayerWeaponSystem(localPlayer);
+                weaponSystem = localPlayer.GetComponent<WeaponSystem>();
+            }
+            
+            Debug.Log($"找到本地玩家武器系统: {weaponSystem != null}");
+        }
+        else
+        {
+            Debug.LogWarning("未能找到本地玩家");
         }
     }
     
@@ -652,7 +707,7 @@ public partial class UIManager : MonoBehaviour
             var weapon = weaponSystem.CurrentWeapon;
             bool canReload = weapon != null && 
                            !weaponSystem.IsReloading && 
-                           weaponSystem.CurrentAmmo < weapon.GetFinalMaxAmmo();
+                           weaponSystem.CurrentAmmo < weapon.GetCurrentMaxAmmo();
             reloadButton.interactable = canReload;
         }
         

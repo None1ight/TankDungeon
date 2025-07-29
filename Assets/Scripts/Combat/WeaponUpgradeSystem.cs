@@ -1,228 +1,42 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-[System.Serializable]
-public class WeaponUpgrade
-{
-    [Header("升级配件信息")]
-    public string upgradeName;
-    public string description;
-    public Sprite upgradeIcon;
-    public int upgradeLevel;
-    public int maxLevel = 3;
-    
-    [Header("数值改进")]
-    public float damageBonus = 0f;
-    public float speedBonus = 0f;
-    public float fireRateBonus = 0f;  // 负值表示射速更快
-    public int ammoBonus = 0;
-    public float reloadSpeedBonus = 0f;  // 负值表示装弹更快
-    
-    [Header("特性改进")]
-    public bool addBounce = false;
-    public int bounceCountBonus = 0;
-    public bool addPenetration = false;
-    public int penetrationCountBonus = 0;
-    public float lifetimeBonus = 0f;
-    
-    [Header("获得设置")]
-    public bool isObtained = false;
-    public UpgradeSource source = UpgradeSource.Shop;
-    public int cost = 100;
-    public float dropRate = 0.1f; // 怪物掉落概率
-}
-
-public enum UpgradeSource
-{
-    Shop,       // 商店购买
-    EnemyDrop,  // 怪物掉落
-    Chest,      // 宝箱
-    Quest       // 任务奖励
-}
-
-[System.Serializable]
-public class WeaponData
-{
-    [Header("武器基本信息")]
-    public string weaponName;
-    public string weaponID; // 唯一标识符
-    public Sprite weaponIcon;
-    public GameObject weaponPrefab;
-    public WeaponType weaponType;
-    
-    [Header("子弹设置")]
-    public GameObject bulletPrefab;
-    public float bulletSpeed = 10f;
-    public float bulletDamage = 25f;
-    public float fireRate = 0.5f;
-    public int maxAmmo = 30;
-    public float reloadTime = 2f;
-    
-    [Header("移动影响")]
-    public float moveSpeedMultiplier = 1f; // 使用武器时的移动速度倍数
-    public float aimingSpeedMultiplier = 0.5f; // 瞄准时的移动速度倍数
-    
-    [Header("子弹特性")]
-    public bool canBounce = false;
-    public int maxBounces = 0;
-    public bool canPenetrate = false;
-    public int maxPenetrations = 0;
-    public float bulletLifetime = 5f;
-    public bool destroyOnWallHit = true;
-    
-    [Header("特殊效果")]
-    public GameObject muzzleFlash;
-    public AudioClip shootSound;
-    public AudioClip reloadSound;
-    
-    [Header("获得设置")]
-    public bool isObtained = false;
-    public WeaponSource source = WeaponSource.Shop;
-    public int cost = 500;
-    public float dropRate = 0.05f; // 怪物掉落概率
-    
-    [Header("升级配件")]
-    public List<WeaponUpgrade> availableUpgrades = new List<WeaponUpgrade>();
-    
-    // 计算最终属性（基础属性 + 升级加成）
-    public float GetFinalDamage()
-    {
-        float bonus = 0f;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                bonus += upgrade.damageBonus * upgrade.upgradeLevel;
-        }
-        return bulletDamage + bonus;
-    }
-    
-    public float GetFinalSpeed()
-    {
-        float bonus = 0f;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                bonus += upgrade.speedBonus * upgrade.upgradeLevel;
-        }
-        return bulletSpeed + bonus;
-    }
-    
-    public float GetFinalFireRate()
-    {
-        float bonus = 0f;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                bonus += upgrade.fireRateBonus * upgrade.upgradeLevel;
-        }
-        return Mathf.Max(0.05f, fireRate + bonus); // 最小射击间隔0.05秒
-    }
-    
-    public int GetFinalMaxAmmo()
-    {
-        int bonus = 0;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                bonus += upgrade.ammoBonus * upgrade.upgradeLevel;
-        }
-        return maxAmmo + bonus;
-    }
-    
-    public float GetFinalReloadTime()
-    {
-        float bonus = 0f;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                bonus += upgrade.reloadSpeedBonus * upgrade.upgradeLevel;
-        }
-        return Mathf.Max(0.5f, reloadTime + bonus); // 最小装弹时间0.5秒
-    }
-    
-    public bool GetFinalCanBounce()
-    {
-        if (canBounce) return true;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained && upgrade.addBounce)
-                return true;
-        }
-        return false;
-    }
-    
-    public int GetFinalMaxBounces()
-    {
-        int total = maxBounces;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                total += upgrade.bounceCountBonus * upgrade.upgradeLevel;
-        }
-        return total;
-    }
-    
-    public bool GetFinalCanPenetrate()
-    {
-        if (canPenetrate) return true;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained && upgrade.addPenetration)
-                return true;
-        }
-        return false;
-    }
-    
-    public int GetFinalMaxPenetrations()
-    {
-        int total = maxPenetrations;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                total += upgrade.penetrationCountBonus * upgrade.upgradeLevel;
-        }
-        return total;
-    }
-    
-    public float GetFinalBulletLifetime()
-    {
-        float bonus = 0f;
-        foreach (var upgrade in availableUpgrades)
-        {
-            if (upgrade.isObtained)
-                bonus += upgrade.lifetimeBonus * upgrade.upgradeLevel;
-        }
-        return bulletLifetime + bonus;
-    }
-}
-
-public enum WeaponType
-{
-    Pistol,
-    Rifle,
-    Shotgun,
-    Sniper,
-    Heavy,
-    Special
-}
-
-public enum WeaponSource
-{
-    Shop,
-    EnemyDrop,
-    Chest,
-    Quest,
-    StartingWeapon
-}
-
+/// <summary>
+/// 武器升级系统 - 基于ScriptableObject配置的运行时管理器
+/// </summary>
 public class WeaponUpgradeSystem : MonoBehaviour
 {
-    [Header("玩家武器库")]
-    public List<WeaponData> ownedWeapons = new List<WeaponData>();
-    public List<WeaponData> allWeapons = new List<WeaponData>(); // 所有可获得的武器
+    [Header("配置数据")]
+    [Space(5)]
+    [Tooltip("武器数据库配置文件")]
+    public WeaponDatabase weaponDatabase;
+    
+    [Header("运行时数据")]
+    [Space(5)]
+    [Tooltip("玩家当前拥有的武器ID列表")]
+    [SerializeField, ReadOnly] 
+    public List<string> ownedWeaponIDs = new List<string>();
+    
+    [Tooltip("所有可获得的武器（从数据库加载）")]
+    [SerializeField, ReadOnly] 
+    public List<WeaponData> allWeapons = new List<WeaponData>();
     
     [Header("货币系统")]
+    [Space(5)]
+    [Tooltip("玩家当前金币")]
+    [SerializeField] 
     public int playerCoins = 0;
+    
+    [Header("调试信息")]
+    [Space(5)]
+    [SerializeField, ReadOnly] 
+    private int ownedWeaponsCount;
+    
+    [SerializeField, ReadOnly] 
+    private int allWeaponsCount;
+    
+    [SerializeField, ReadOnly]
+    private bool isInitialized = false;
     
     public static WeaponUpgradeSystem Instance { get; private set; }
     
@@ -240,17 +54,106 @@ public class WeaponUpgradeSystem : MonoBehaviour
         }
     }
     
+    private void OnValidate()
+    {
+        // 更新调试信息
+        ownedWeaponsCount = ownedWeaponIDs?.Count ?? 0;
+        allWeaponsCount = allWeapons?.Count ?? 0;
+    }
+    
+    /// <summary>
+    /// 初始化系统
+    /// </summary>
     private void InitializeSystem()
     {
-        // 确保玩家至少有一把起始武器
-        if (ownedWeapons.Count == 0 && allWeapons.Count > 0)
+        if (!LoadWeaponDatabase())
         {
-            var startingWeapon = allWeapons.Find(w => w.source == WeaponSource.StartingWeapon);
-            if (startingWeapon != null)
+            Debug.LogError("武器数据库加载失败！请在Inspector中分配WeaponDatabase。");
+            return;
+        }
+        
+        InitializePlayerData();
+        SetupStartingWeapons();
+        isInitialized = true;
+        
+        Debug.Log($"✅ 武器升级系统初始化完成 - 总武器数: {allWeapons.Count}, 起始武器数: {ownedWeaponIDs.Count}");
+    }
+    
+    /// <summary>
+    /// 加载武器数据库
+    /// </summary>
+    private bool LoadWeaponDatabase()
+    {
+        if (weaponDatabase == null)
+        {
+            // 尝试从Resources文件夹加载默认数据库
+            weaponDatabase = Resources.Load<WeaponDatabase>("WeaponDatabase");
+            
+            if (weaponDatabase == null)
             {
-                UnlockWeapon(startingWeapon.weaponID);
+                Debug.LogWarning("⚠️ 未找到武器数据库，请创建并分配WeaponDatabase资产");
+                return false;
             }
         }
+        
+        // 验证数据库
+        if (!weaponDatabase.ValidateDatabase())
+        {
+            Debug.LogError("武器数据库验证失败，请检查配置");
+            return false;
+        }
+        
+        // 从数据库加载所有武器数据
+        allWeapons = weaponDatabase.ToWeaponDataList();
+        
+        Debug.Log($"📦 成功加载武器数据库: {weaponDatabase.name} - 包含 {allWeapons.Count} 种武器");
+        return true;
+    }
+    
+    /// <summary>
+    /// 初始化玩家数据
+    /// </summary>
+    private void InitializePlayerData()
+    {
+        if (weaponDatabase != null)
+        {
+            playerCoins = weaponDatabase.initialPlayerCoins;
+        }
+    }
+    
+    /// <summary>
+    /// 设置起始武器
+    /// </summary>
+    private void SetupStartingWeapons()
+    {
+        if (weaponDatabase == null) return;
+        
+        // 清空当前拥有的武器
+        ownedWeaponIDs.Clear();
+        
+        // 获取起始武器列表
+        var startingWeaponData = weaponDatabase.GetStartingWeaponDataList();
+        
+        if (startingWeaponData.Count == 0)
+        {
+            Debug.LogWarning("数据库中没有配置起始武器，尝试给予第一把可用武器");
+            
+            // 如果没有起始武器，给予第一把可用武器
+            if (allWeapons.Count > 0)
+            {
+                UnlockWeapon(allWeapons[0].weaponID);
+            }
+        }
+        else
+        {
+            // 解锁所有起始武器
+            foreach (var weaponData in startingWeaponData)
+            {
+                UnlockWeapon(weaponData.weaponID);
+            }
+        }
+        
+        Debug.Log($"🎯 设置起始武器完成，玩家获得 {ownedWeaponIDs.Count} 把武器");
     }
     
     /// <summary>
@@ -258,35 +161,38 @@ public class WeaponUpgradeSystem : MonoBehaviour
     /// </summary>
     public bool UnlockWeapon(string weaponID)
     {
-        var weapon = allWeapons.Find(w => w.weaponID == weaponID);
-        if (weapon == null) return false;
+        var weapon = GetWeaponData(weaponID);
+        if (weapon == null) 
+        {
+            Debug.LogWarning($"未找到武器ID: {weaponID}");
+            return false;
+        }
         
         if (!IsWeaponOwned(weaponID))
         {
+            ownedWeaponIDs.Add(weaponID);
             weapon.isObtained = true;
-            ownedWeapons.Add(weapon);
-            Debug.Log($"解锁武器: {weapon.weaponName}");
+            
+            Debug.Log($"🔓 解锁武器: {weapon.weaponName}");
             
             // 通知武器系统装备新武器
             var weaponSystem = FindObjectOfType<WeaponSystem>();
-                    if (weaponSystem != null)
-        {
-            weaponSystem.OnWeaponUnlocked(weaponID);
-        }
-        
-        // 通知UI系统显示武器解锁
-        if (UIManager.Instance != null)
-        {
-            var unlockedWeapon = GetWeaponData(weaponID);
-            if (unlockedWeapon != null)
+            if (weaponSystem != null)
             {
-                UIManager.Instance.ShowWeaponUnlockedNotification(unlockedWeapon.weaponName);
+                weaponSystem.OnWeaponUnlocked(weaponID);
             }
-        }
+            
+            // 通知UI系统显示武器解锁
+            var debugUI = FindObjectOfType<WeaponSystemDebugUI>();
+            if (debugUI != null)
+            {
+                debugUI.ShowWeaponUnlockedNotification(weapon.weaponName);
+            }
             
             return true;
         }
         
+        Debug.Log($"📋 武器 {weapon.weaponName} 已经拥有");
         return false;
     }
     
@@ -295,7 +201,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
     /// </summary>
     public bool IsWeaponOwned(string weaponID)
     {
-        return ownedWeapons.Exists(w => w.weaponID == weaponID);
+        return ownedWeaponIDs.Contains(weaponID);
     }
     
     /// <summary>
@@ -303,32 +209,56 @@ public class WeaponUpgradeSystem : MonoBehaviour
     /// </summary>
     public bool PurchaseUpgrade(string weaponID, string upgradeName)
     {
-        var weapon = ownedWeapons.Find(w => w.weaponID == weaponID);
-        if (weapon == null) return false;
+        var weapon = GetOwnedWeaponData(weaponID);
+        if (weapon == null) 
+        {
+            Debug.LogWarning($"玩家未拥有武器: {weaponID}");
+            return false;
+        }
         
         var upgrade = weapon.availableUpgrades.Find(u => u.upgradeName == upgradeName);
-        if (upgrade == null) return false;
+        if (upgrade == null) 
+        {
+            Debug.LogWarning($"未找到升级配件: {upgradeName}");
+            return false;
+        }
         
         // 检查是否已达到最大等级
-        if (upgrade.upgradeLevel >= upgrade.maxLevel) return false;
+        if (upgrade.upgradeLevel >= upgrade.maxLevel) 
+        {
+            Debug.LogWarning($"升级配件已达最大等级: {upgradeName}");
+            return false;
+        }
         
         // 检查货币是否足够
-        if (playerCoins < upgrade.cost) return false;
+        int upgradeCost = upgrade.GetUpgradeCost(upgrade.upgradeLevel);
+        if (playerCoins < upgradeCost) 
+        {
+            Debug.LogWarning($"金币不足，需要 {upgradeCost}，当前只有 {playerCoins}");
+            return false;
+        }
         
         // 购买升级
-        playerCoins -= upgrade.cost;
+        playerCoins -= upgradeCost;
         upgrade.upgradeLevel++;
         upgrade.isObtained = true;
         
-        Debug.Log($"购买升级: {weapon.weaponName} - {upgrade.upgradeName} (等级 {upgrade.upgradeLevel})");
+        Debug.Log($"💰 购买升级: {weapon.weaponName} - {upgrade.upgradeName} (等级 {upgrade.upgradeLevel})");
         return true;
     }
     
     /// <summary>
     /// 获得随机武器或升级（怪物掉落）
     /// </summary>
-    public void RollRandomDrop()
+    public void RollRandomDrop(bool isBoss = false)
     {
+        if (weaponDatabase == null) return;
+        
+        float dropChance = weaponDatabase.baseDropChance;
+        if (isBoss) dropChance *= weaponDatabase.bossDropMultiplier;
+        
+        if (Random.value > dropChance) return; // 掉落失败
+        
         List<object> availableDrops = new List<object>();
         
         // 添加未拥有的武器到掉落池
@@ -336,26 +266,29 @@ public class WeaponUpgradeSystem : MonoBehaviour
         {
             if (!weapon.isObtained && weapon.source == WeaponSource.EnemyDrop)
             {
-                // 根据掉落率添加多次（提高概率）
                 int entries = Mathf.RoundToInt(weapon.dropRate * 100);
                 for (int i = 0; i < entries; i++)
                 {
-                    availableDrops.Add(weapon);
+                    availableDrops.Add(weapon.weaponID);
                 }
             }
         }
         
         // 添加已拥有武器的升级配件到掉落池
-        foreach (var weapon in ownedWeapons)
+        foreach (string weaponID in ownedWeaponIDs)
         {
-            foreach (var upgrade in weapon.availableUpgrades)
+            var weapon = GetWeaponData(weaponID);
+            if (weapon != null)
             {
-                if (upgrade.upgradeLevel < upgrade.maxLevel && upgrade.source == UpgradeSource.EnemyDrop)
+                foreach (var upgrade in weapon.availableUpgrades)
                 {
-                    int entries = Mathf.RoundToInt(upgrade.dropRate * 100);
-                    for (int i = 0; i < entries; i++)
+                    if (upgrade.upgradeLevel < upgrade.maxLevel && upgrade.source == UpgradeSource.EnemyDrop)
                     {
-                        availableDrops.Add(new { weapon, upgrade });
+                        int entries = Mathf.RoundToInt(upgrade.dropRate * 100);
+                        for (int i = 0; i < entries; i++)
+                        {
+                            availableDrops.Add(new { weaponID, upgrade });
+                        }
                     }
                 }
             }
@@ -366,25 +299,27 @@ public class WeaponUpgradeSystem : MonoBehaviour
         {
             var randomDrop = availableDrops[Random.Range(0, availableDrops.Count)];
             
-            if (randomDrop is WeaponData weapon)
+            if (randomDrop is string weaponID)
             {
-                UnlockWeapon(weapon.weaponID);
+                UnlockWeapon(weaponID);
             }
             else
             {
                 // 使用反射安全地获取匿名类型的属性
                 var dropType = randomDrop.GetType();
-                var weaponProperty = dropType.GetProperty("weapon");
+                var weaponIDProperty = dropType.GetProperty("weaponID");
                 var upgradeProperty = dropType.GetProperty("upgrade");
                 
-                if (weaponProperty != null && upgradeProperty != null)
+                if (weaponIDProperty != null && upgradeProperty != null)
                 {
-                    WeaponData w = (WeaponData)weaponProperty.GetValue(randomDrop);
+                    string wID = (string)weaponIDProperty.GetValue(randomDrop);
                     WeaponUpgrade u = (WeaponUpgrade)upgradeProperty.GetValue(randomDrop);
                     
                     u.upgradeLevel++;
                     u.isObtained = true;
-                    Debug.Log($"获得升级: {w.weaponName} - {u.upgradeName} (等级 {u.upgradeLevel})");
+                    
+                    var w = GetWeaponData(wID);
+                    Debug.Log($"🎁 获得升级: {w?.weaponName} - {u.upgradeName} (等级 {u.upgradeLevel})");
                 }
             }
         }
@@ -396,16 +331,41 @@ public class WeaponUpgradeSystem : MonoBehaviour
     public void AddCoins(int amount)
     {
         playerCoins += amount;
-        Debug.Log($"获得金币: {amount}, 总计: {playerCoins}");
+        Debug.Log($"💰 获得金币: {amount}, 总计: {playerCoins}");
     }
     
     /// <summary>
-    /// 获取武器数据
+    /// 获取武器数据（包括未拥有的）
     /// </summary>
     public WeaponData GetWeaponData(string weaponID)
     {
-        return ownedWeapons.Find(w => w.weaponID == weaponID) ?? 
-               allWeapons.Find(w => w.weaponID == weaponID);
+        return allWeapons.Find(w => w.weaponID == weaponID);
+    }
+    
+    /// <summary>
+    /// 获取已拥有的武器数据
+    /// </summary>
+    public WeaponData GetOwnedWeaponData(string weaponID)
+    {
+        if (!IsWeaponOwned(weaponID)) return null;
+        return GetWeaponData(weaponID);
+    }
+    
+    /// <summary>
+    /// 获取所有已拥有的武器数据
+    /// </summary>
+    public List<WeaponData> GetOwnedWeapons()
+    {
+        List<WeaponData> ownedWeapons = new List<WeaponData>();
+        foreach (string weaponID in ownedWeaponIDs)
+        {
+            var weapon = GetWeaponData(weaponID);
+            if (weapon != null && weapon.isObtained)
+            {
+                ownedWeapons.Add(weapon);
+            }
+        }
+        return ownedWeapons;
     }
     
     /// <summary>
@@ -429,5 +389,106 @@ public class WeaponUpgradeSystem : MonoBehaviour
         }
         
         return multiplier;
+    }
+    
+    /// <summary>
+    /// 重新加载数据库（编辑器用）
+    /// </summary>
+    [ContextMenu("重新加载武器数据库")]
+    public void ReloadDatabase()
+    {
+        if (Application.isPlaying)
+        {
+            InitializeSystem();
+        }
+        else
+        {
+            Debug.Log("请在运行时使用此功能");
+        }
+    }
+    
+    /// <summary>
+    /// 获取系统状态信息
+    /// </summary>
+    public string GetSystemStatus()
+    {
+        string status = "=== 武器升级系统状态 ===\n";
+        status += $"初始化状态: {(isInitialized ? "✅" : "❌")}\n";
+        status += $"数据库: {(weaponDatabase ? weaponDatabase.name : "未分配")}\n";
+        status += $"总武器数: {allWeapons.Count}\n";
+        status += $"拥有武器数: {ownedWeaponIDs.Count}\n";
+        status += $"玩家金币: {playerCoins}\n";
+        
+        if (weaponDatabase != null)
+        {
+            status += "\n" + weaponDatabase.GetDatabaseStats();
+        }
+        
+        return status;
+    }
+    
+    /// <summary>
+    /// 测试模式：解锁所有武器
+    /// </summary>
+    [ContextMenu("测试：解锁所有武器")]
+    public void UnlockAllWeapons()
+    {
+        if (!Application.isPlaying)
+        {
+            Debug.Log("请在运行时使用此功能");
+            return;
+        }
+        
+        foreach (var weapon in allWeapons)
+        {
+            UnlockWeapon(weapon.weaponID);
+        }
+        
+        Debug.Log($"🔓 测试模式：已解锁所有 {allWeapons.Count} 种武器");
+    }
+    
+    /// <summary>
+    /// 测试模式：添加大量金币
+    /// </summary>
+    [ContextMenu("测试：添加金币")]
+    public void AddTestCoins()
+    {
+        if (!Application.isPlaying)
+        {
+            Debug.Log("请在运行时使用此功能");
+            return;
+        }
+        
+        AddCoins(10000);
+    }
+    
+    /// <summary>
+    /// 测试模式：重置所有数据
+    /// </summary>
+    [ContextMenu("测试：重置系统")]
+    public void ResetSystem()
+    {
+        if (!Application.isPlaying)
+        {
+            Debug.Log("请在运行时使用此功能");
+            return;
+        }
+        
+        ownedWeaponIDs.Clear();
+        playerCoins = 0;
+        
+        // 重置所有武器状态
+        foreach (var weapon in allWeapons)
+        {
+            weapon.isObtained = false;
+            foreach (var upgrade in weapon.availableUpgrades)
+            {
+                upgrade.isObtained = false;
+                upgrade.upgradeLevel = 0;
+            }
+        }
+        
+        InitializeSystem();
+        Debug.Log("�� 系统已重置");
     }
 }

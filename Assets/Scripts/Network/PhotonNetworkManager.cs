@@ -446,7 +446,9 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     }
     #endregion
 
-    // 新增：注册预制体方法
+    /// <summary>
+    /// 注册预制体方法
+    /// </summary>
     private void RegisterPrefabs()
     {
         if (playerPrefab != null)
@@ -475,7 +477,11 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         }
     }
 
-    // 新增：获取预制体的Resources路径
+    /// <summary>
+    /// 获取预制体的Resources路径
+    /// </summary>
+    /// <param name="prefab"> 预制体 </param>
+    /// <returns> 资源路径 </returns>
     private string GetResourcePath(GameObject prefab)
     {
 #if UNITY_EDITOR
@@ -528,7 +534,10 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         Debug.LogError("所有生成方法都失败了");
     }
 
-    // 新增：设置玩家
+    /// <summary>
+    /// 设置玩家
+    /// </summary>
+    /// <param name="player"> 玩家 </param>
     private void SetupPlayer(GameObject player)
     {
         PlayerController playerController = player.GetComponent<PlayerController>();
@@ -541,6 +550,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         OnPlayerSpawned?.Invoke(player.transform.position);
     }
 
-    // 新增：生成标记
+    // 生成标记
     private bool hasSpawnedInThisSession = false;
 } 

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c370efc040e9846caadbba8f170adf54, type: 3}
+  m_Name: UIPrefabConfig
+  m_EditorClassIdentifier: 
+  shopPanelPrefab: {fileID: 0}
+  shopItemPrefab: {fileID: 0}
+  shopItemButtonPrefab: {fileID: 0}
+  weaponSlotPrefab: {fileID: 0}
+  weaponIconPrefab: {fileID: 0}
+  weaponInfoPrefab: {fileID: 0}
+  reloadProgressPrefab: {fileID: 0}
+  upgradeOptionPrefab: {fileID: 0}
+  upgradeProgressPrefab: {fileID: 0}
+  upgradeStatPrefab: {fileID: 0}
+  notificationPrefab: {fileID: 0}
+  weaponUnlockPrefab: {fileID: 0}
+  upgradeNotifyPrefab: {fileID: 0}
+  damageNumberPrefab: {fileID: 0}
+  healthBarPrefab: {fileID: 0}
+  minimapPrefab: {fileID: 0}
+  crosshairPrefab: {fileID: 0}
+  interactionPromptPrefab: {fileID: 0}
+  pauseMenuPrefab: {fileID: 4437638038743072621, guid: 2010978e118ed41ffa3d6b951d8ddeb5, type: 3}
+  settingsMenuPrefab: {fileID: 4919082994910698186, guid: 8665e949b3ae24b22964bebc6f740e52, type: 3}
+  loadingScreenPrefab: {fileID: 0}

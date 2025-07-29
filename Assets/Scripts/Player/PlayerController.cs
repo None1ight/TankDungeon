@@ -539,17 +539,43 @@ public class PlayerController : MonoBehaviourPun
                 shouldFire = Input.GetMouseButton(0) || Input.GetKey(fireKey);
             }
             
-            if (shouldFire && weaponSystem != null && weaponSystem.CanFire())
+            // 增加更严格的检查
+            if (shouldFire && weaponSystem != null)
+            {
+                // 增加武器系统状态检查
+                if (weaponSystem.CanFire())
             {
                 Fire();
+                }
+                else if (debugInput)
+                {
+                    // 调试模式下输出无法射击的原因
+                    if (WeaponUpgradeSystem.Instance == null)
+                        Debug.Log("无法射击：WeaponUpgradeSystem未初始化");
+                    else if (weaponSystem.equippedWeaponIDs.Count == 0)
+                        Debug.Log("无法射击：没有装备武器");
+                    else if (weaponSystem.CurrentWeapon == null)
+                        Debug.Log("无法射击：当前武器为空");
+                    else if (weaponSystem.IsReloading)
+                        Debug.Log("无法射击：正在装弹");
+                    else if (weaponSystem.CurrentAmmo <= 0)
+                        Debug.Log("无法射击：弹药不足");
+                }
+            }
+            else if (shouldFire && weaponSystem == null)
+            {
+                Debug.LogWarning("尝试射击但武器系统为空！");
             }
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"射击处理错误: {e.Message}");
+            Debug.LogError($"射击处理错误: {e.Message}\n堆栈跟踪: {e.StackTrace}");
         }
     }
     
+    /// <summary>
+    /// 开火
+    /// </summary>
     public void Fire()
     {
         if (weaponSystem == null || firePoint == null) 
@@ -558,39 +584,107 @@ public class PlayerController : MonoBehaviourPun
             return;
         }
         
+        // 检查武器系统是否正确初始化
+        if (weaponSystem.equippedWeaponIDs.Count == 0)
+        {
+            Debug.LogWarning("没有装备武器，无法射击！");
+            return;
+        }
+        
         Vector3 firePosition = firePoint.position;
         Vector2 direction = aimDirection.magnitude > 0.1f ? aimDirection : Vector2.right;
         
+        // 确保武器索引有效
+        int weaponIndex = Mathf.Clamp(weaponSystem.currentWeaponIndex, 0, weaponSystem.equippedWeaponIDs.Count - 1);
+        
         if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+        {
+            try
         {
             // 网络模式：发送RPC
             photonView.RPC("FireWeaponRPC", RpcTarget.All, 
                 firePosition.x, firePosition.y, 
                 direction.x, direction.y, 
-                weaponSystem.currentWeaponIndex, playerID);
+                    weaponIndex, playerID);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"发送射击RPC失败: {e.Message}");
+            }
         }
         else if (!isMultiplayerGame())
         {
+            try
+        {
             // 单人模式：直接发射
             weaponSystem.Fire(firePosition, direction, playerID);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"单人模式射击失败: {e.Message}");
+            }
         }
     }
 
+    /// <summary>
+    /// 开火RPC
+    /// </summary>
     [PunRPC]
     void FireWeaponRPC(float posX, float posY, float dirX, float dirY, int weaponIndex, int shooterID)
+    {
+        try
     {
         Vector3 position = new Vector3(posX, posY, 0);
         Vector2 direction = new Vector2(dirX, dirY);
         
-        // 确保所有客户端使用相同的武器
-        if (weaponSystem != null && weaponIndex < weaponSystem.equippedWeaponIDs.Count)
+            // 详细的安全检查
+            if (weaponSystem == null)
+            {
+                Debug.LogWarning($"Player {playerID}: FireWeaponRPC - 武器系统为空");
+                return;
+            }
+            
+            if (weaponSystem.equippedWeaponIDs == null)
+            {
+                Debug.LogWarning($"Player {playerID}: FireWeaponRPC - 装备武器列表为空");
+                return;
+            }
+            
+            if (weaponSystem.equippedWeaponIDs.Count == 0)
+            {
+                Debug.LogWarning($"Player {playerID}: FireWeaponRPC - 没有装备武器");
+                return;
+            }
+            
+            // 验证武器索引
+            if (weaponIndex < 0 || weaponIndex >= weaponSystem.equippedWeaponIDs.Count)
         {
+                Debug.LogWarning($"Player {playerID}: FireWeaponRPC - 武器索引无效: {weaponIndex}, 装备武器数量: {weaponSystem.equippedWeaponIDs.Count}");
+                // 使用安全的索引
+                weaponIndex = Mathf.Clamp(weaponIndex, 0, weaponSystem.equippedWeaponIDs.Count - 1);
+            }
+            
+            // 设置武器索引并发射
             weaponSystem.currentWeaponIndex = weaponIndex;
+            
+            // 再次检查武器系统状态
+            if (!weaponSystem.CanFire())
+            {
+                Debug.LogWarning($"Player {playerID}: FireWeaponRPC - 武器系统无法开火");
+                return;
+            }
+            
             weaponSystem.Fire(position, direction, shooterID);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"Player {playerID}: FireWeaponRPC 执行失败: {e.Message}\n堆栈跟踪: {e.StackTrace}");
         }
     }
 
-    // 添加武器切换功能
+    /// <summary>
+    /// 切换武器
+    /// </summary>
     public void SwitchWeapon(int weaponIndex)
     {
         if (weaponSystem != null)
@@ -607,6 +701,9 @@ public class PlayerController : MonoBehaviourPun
         weaponSpeedMultiplier = multiplier;
     }
     
+    /// <summary>
+    /// 是否可以开火
+    /// </summary>
     private bool CanFire()
     {
         // 基本检查
@@ -643,6 +740,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
     
+    /// <summary>
+    /// 调试当前状态
+    /// </summary>
     private void DebugCurrentState()
     {
         Debug.Log($"=== 玩家 {playerID} 状态调试 ===");

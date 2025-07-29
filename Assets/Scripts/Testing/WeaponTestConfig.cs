@@ -98,5 +98,3 @@ public class WeaponTestConfig : ScriptableObject
     }
 }
 
-// WeaponTestManager类已在Assets/Scripts/Test/WeaponTestManager.cs中定义
-// 这里只保留配置类 

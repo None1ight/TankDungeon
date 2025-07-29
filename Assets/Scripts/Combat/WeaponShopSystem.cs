@@ -141,7 +141,7 @@ public class WeaponShopSystem : MonoBehaviour
         }
         
         // 添加已拥有武器的升级配件
-        foreach (var weapon in WeaponUpgradeSystem.Instance.ownedWeapons)
+        foreach (var weapon in WeaponUpgradeSystem.Instance.GetOwnedWeapons())
         {
             foreach (var upgrade in weapon.availableUpgrades)
             {
@@ -251,7 +251,7 @@ public class WeaponShopSystem : MonoBehaviour
         }
         
         // 添加已拥有武器的升级配件（较高概率）
-        foreach (var weapon in WeaponUpgradeSystem.Instance.ownedWeapons)
+        foreach (var weapon in WeaponUpgradeSystem.Instance.GetOwnedWeapons())
         {
             foreach (var upgrade in weapon.availableUpgrades)
             {

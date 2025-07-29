@@ -29,6 +29,10 @@ public class GameManager : MonoBehaviourPun
     [Header("地牢生成")]
     public DungeonGenerator dungeonGenerator;
     
+    [Header("武器系统")]
+    public WeaponSystemManager weaponSystemManager;
+    public BulletPrefabManager bulletPrefabManager;
+    
     // 事件
     public static event Action<GameState> OnGameStateChanged;
     public static event Action<int> OnScoreChanged;
@@ -85,6 +89,32 @@ public class GameManager : MonoBehaviourPun
             dungeonGenerator = FindObjectOfType<DungeonGenerator>();
         }
         
+        // 初始化子弹预制体管理器
+        if (bulletPrefabManager == null)
+        {
+            bulletPrefabManager = FindObjectOfType<BulletPrefabManager>();
+            if (bulletPrefabManager == null)
+            {
+                GameObject bulletManagerObj = new GameObject("BulletPrefabManager");
+                bulletManagerObj.transform.SetParent(transform);
+                bulletPrefabManager = bulletManagerObj.AddComponent<BulletPrefabManager>();
+                Debug.Log("自动创建 BulletPrefabManager");
+            }
+        }
+        
+        // 初始化武器系统管理器
+        if (weaponSystemManager == null)
+        {
+            weaponSystemManager = FindObjectOfType<WeaponSystemManager>();
+            if (weaponSystemManager == null)
+            {
+                GameObject weaponManagerObj = new GameObject("WeaponSystemManager");
+                weaponManagerObj.transform.SetParent(transform);
+                weaponSystemManager = weaponManagerObj.AddComponent<WeaponSystemManager>();
+                Debug.Log("自动创建 WeaponSystemManager");
+            }
+        }
+        
         // 设置游戏状态
         SetGameState(GameState.MainMenu);
     }
@@ -98,7 +128,7 @@ public class GameManager : MonoBehaviourPun
         GameState oldState = currentGameState;
         currentGameState = newState;
 
-        Debug.Log($"游戏状态从 {oldState} 变更为 {newState}");
+        // Debug.Log($"游戏状态从 {oldState} 变更为 {newState}");
         
         switch (newState)
         {
@@ -162,7 +192,7 @@ public class GameManager : MonoBehaviourPun
             // 多人模式：只有主客户端生成地牢并同步
             if (PhotonNetwork.IsMasterClient && dungeonGenerator != null)
             {
-                Debug.Log("[主客户端] 开始生成地牢并同步给所有客户端");
+                // Debug.Log("[主客户端] 开始生成地牢并同步给所有客户端");
                 
                 // 生成唯一的随机种子
                 int dungeonSeed = UnityEngine.Random.Range(1000, 999999);
@@ -434,6 +464,12 @@ public class GameManager : MonoBehaviourPun
         {
             activePlayers.Add(player);
             Debug.Log($"注册玩家: {player.playerID}，当前玩家数: {activePlayers.Count}");
+            
+            // 通知武器系统管理器设置新玩家的武器系统
+            if (weaponSystemManager != null)
+            {
+                weaponSystemManager.OnPlayerSpawned(player);
+            }
         }
     }
     

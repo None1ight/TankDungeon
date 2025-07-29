@@ -403,7 +403,7 @@ public class DungeonGenerator : MonoBehaviour
                 room.doorConfig = config;
                 
                 int configID = config.GetConfigurationID();
-                Debug.Log($"房间 {room.roomID} 门配置: 上{hasUp} 下{hasDown} 左{hasLeft} 右{hasRight} (配置ID: {configID})");
+                // Debug.Log($"房间 {room.roomID} 门配置: 上{hasUp} 下{hasDown} 左{hasLeft} 右{hasRight} (配置ID: {configID})");
                 
                 // ✅ 验证门配置与连接匹配
                 ValidateRoomDoorConfiguration(room);
@@ -826,7 +826,7 @@ public class DungeonGenerator : MonoBehaviour
             CreateDoorTrigger(connection, connection.fromSpawnPoint, true);
             CreateDoorTrigger(connection, connection.toSpawnPoint, false);
             
-            Debug.Log($"创建连接: 房间{fromRoom.roomID}({connection.fromDoor}) <-> 房间{toRoom.roomID}({connection.toDoor})");
+            // Debug.Log($"创建连接: 房间{fromRoom.roomID}({connection.fromDoor}) <-> 房间{toRoom.roomID}({connection.toDoor})");
         }
     }
     
@@ -905,7 +905,7 @@ public class DungeonGenerator : MonoBehaviour
             spawnPoint = CreateDefaultSpawnPoint(room, direction);
         }
         
-        Debug.Log($"获取传送点: 房间{room.roomID} {direction}方向 -> {spawnPoint?.name ?? "null"} 位置:{spawnPoint?.position}");
+        // Debug.Log($"获取传送点: 房间{room.roomID} {direction}方向 -> {spawnPoint?.name ?? "null"} 位置:{spawnPoint?.position}");
         return spawnPoint;
     }
 
@@ -975,7 +975,7 @@ public class DungeonGenerator : MonoBehaviour
         
         triggerObj.tag = "DoorTrigger";
         
-        Debug.Log($"创建门触发器: {triggerObj.name} 在位置 {spawnPoint.position} (房间: {spawnPoint.parent?.name})");
+        // Debug.Log($"创建门触发器: {triggerObj.name} 在位置 {spawnPoint.position} (房间: {spawnPoint.parent?.name})");
     }
     
     private void SetupCameras()
@@ -1010,7 +1010,7 @@ public class DungeonGenerator : MonoBehaviour
                 // 如果是起始房间，确保摄像头立即激活
                 if (isStartRoom)
                 {
-                    Debug.Log($"设置起始房间摄像头: 房间{room.roomID} 位置{room.worldPosition}");
+                    // Debug.Log($"设置起始房间摄像头: 房间{room.roomID} 位置{room.worldPosition}");
                 }
             }
             else
@@ -1028,7 +1028,11 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：设置固定摄像头
+    /// <summary>
+    /// 设置固定摄像头
+    /// </summary>
+    /// <param name="camera"> 摄像头 </param>
+    /// <param name="roomPosition"> 房间位置 </param>
     private void SetupFixedCamera(CinemachineVirtualCamera camera, Vector3 roomPosition)
     {
         // 设置摄像头位置为房间中心
@@ -1057,7 +1061,7 @@ public class DungeonGenerator : MonoBehaviour
         // 设置合适的视野大小
         camera.m_Lens.OrthographicSize = 8f;
         
-        Debug.Log($"设置固定摄像头: 位置{roomPosition}");
+        // Debug.Log($"设置固定摄像头: 位置{roomPosition}");
     }
 
     // 新增：强制激活摄像头

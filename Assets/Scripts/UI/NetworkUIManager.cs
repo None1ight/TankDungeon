@@ -646,19 +646,19 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         if (connectionPanel != null) 
         {
             connectionPanel.SetActive(false);
-            Debug.Log("隐藏连接面板");
+            //Debug.Log("隐藏连接面板");
         }
         
         if (roomPanel != null) 
         {
             roomPanel.SetActive(false);
-            Debug.Log("隐藏房间面板");
+            //Debug.Log("隐藏房间面板");
         }
         
         if (gameConnectPanel != null) 
         {
             gameConnectPanel.SetActive(false);
-            Debug.Log("隐藏游戏连接面板");
+            //Debug.Log("隐藏游戏连接面板");
         }
     }
 
@@ -670,23 +670,23 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         // 直接设置所有面板为false
         if (connectionPanel != null) 
         {
-            Debug.Log($"连接面板当前状态: {connectionPanel.activeSelf}");
+            // Debug.Log($"连接面板当前状态: {connectionPanel.activeSelf}");
             connectionPanel.SetActive(false);
-            Debug.Log($"连接面板设置后状态: {connectionPanel.activeSelf}");
+            // Debug.Log($"连接面板设置后状态: {connectionPanel.activeSelf}");
         }
         
         if (roomPanel != null) 
         {
-            Debug.Log($"房间面板当前状态: {roomPanel.activeSelf}");
+            // Debug.Log($"房间面板当前状态: {roomPanel.activeSelf}");
             roomPanel.SetActive(false);
-            Debug.Log($"房间面板设置后状态: {roomPanel.activeSelf}");
+            // Debug.Log($"房间面板设置后状态: {roomPanel.activeSelf}");
         }
         
         if (gameConnectPanel != null) 
         {
-            Debug.Log($"游戏连接面板当前状态: {gameConnectPanel.activeSelf}");
+            // Debug.Log($"游戏连接面板当前状态: {gameConnectPanel.activeSelf}");
             gameConnectPanel.SetActive(false);
-            Debug.Log($"游戏连接面板设置后状态: {gameConnectPanel.activeSelf}");
+            // Debug.Log($"游戏连接面板设置后状态: {gameConnectPanel.activeSelf}");
         }
         
         // 确保所有面板都被隐藏
