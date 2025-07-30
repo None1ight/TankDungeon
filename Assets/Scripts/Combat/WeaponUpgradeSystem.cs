@@ -76,7 +76,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
         SetupStartingWeapons();
         isInitialized = true;
         
-        Debug.Log($"✅ 武器升级系统初始化完成 - 总武器数: {allWeapons.Count}, 起始武器数: {ownedWeaponIDs.Count}");
+        Debug.Log($"武器升级系统初始化完成 - 总武器数: {allWeapons.Count}, 起始武器数: {ownedWeaponIDs.Count}");
     }
     
     /// <summary>
@@ -91,7 +91,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
             
             if (weaponDatabase == null)
             {
-                Debug.LogWarning("⚠️ 未找到武器数据库，请创建并分配WeaponDatabase资产");
+                Debug.LogWarning("未找到武器数据库，请创建并分配WeaponDatabase资产");
                 return false;
             }
         }
@@ -106,7 +106,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
         // 从数据库加载所有武器数据
         allWeapons = weaponDatabase.ToWeaponDataList();
         
-        Debug.Log($"📦 成功加载武器数据库: {weaponDatabase.name} - 包含 {allWeapons.Count} 种武器");
+        Debug.Log($"成功加载武器数据库: {weaponDatabase.name} - 包含 {allWeapons.Count} 种武器");
         return true;
     }
     
@@ -153,7 +153,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
             }
         }
         
-        Debug.Log($"🎯 设置起始武器完成，玩家获得 {ownedWeaponIDs.Count} 把武器");
+        Debug.Log($"设置起始武器完成，玩家获得 {ownedWeaponIDs.Count} 把武器");
     }
     
     /// <summary>
@@ -192,7 +192,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
             return true;
         }
         
-        Debug.Log($"📋 武器 {weapon.weaponName} 已经拥有");
+        Debug.Log($"武器 {weapon.weaponName} 已经拥有");
         return false;
     }
     
@@ -243,7 +243,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
         upgrade.upgradeLevel++;
         upgrade.isObtained = true;
         
-        Debug.Log($"💰 购买升级: {weapon.weaponName} - {upgrade.upgradeName} (等级 {upgrade.upgradeLevel})");
+        Debug.Log($"购买升级: {weapon.weaponName} - {upgrade.upgradeName} (等级 {upgrade.upgradeLevel})");
         return true;
     }
     
@@ -444,7 +444,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
             UnlockWeapon(weapon.weaponID);
         }
         
-        Debug.Log($"🔓 测试模式：已解锁所有 {allWeapons.Count} 种武器");
+        Debug.Log($"测试模式：已解锁所有 {allWeapons.Count} 种武器");
     }
     
     /// <summary>
@@ -489,6 +489,6 @@ public class WeaponUpgradeSystem : MonoBehaviour
         }
         
         InitializeSystem();
-        Debug.Log("�� 系统已重置");
+        Debug.Log("系统已重置");
     }
 }

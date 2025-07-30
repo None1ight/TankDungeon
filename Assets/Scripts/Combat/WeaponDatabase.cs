@@ -8,17 +8,17 @@ using System.Linq;
 [CreateAssetMenu(fileName = "武器数据库", menuName = "武器系统/武器数据库", order = 0)]
 public class WeaponDatabase : ScriptableObject
 {
-    [Header("🗄️ 武器数据库")]
+    [Header("武器数据库")]
     [Space(10)]
     [Tooltip("所有可用的武器配置")]
     public List<WeaponConfigAsset> allWeapons = new List<WeaponConfigAsset>();
     
-    [Header("🎯 起始配置")]
+    [Header("起始配置")]
     [Space(5)]
     [Tooltip("玩家开始游戏时默认拥有的武器")]
     public List<WeaponConfigAsset> startingWeapons = new List<WeaponConfigAsset>();
     
-    [Header("💰 经济设置")]
+    [Header("经济设置")]
     [Space(5)]
     [Tooltip("玩家初始金币数量")]
     [Range(0, 10000)]
@@ -28,7 +28,7 @@ public class WeaponDatabase : ScriptableObject
     [Range(1, 500)]
     public int coinsPerEnemy = 50;
     
-    [Header("🎲 掉落设置")]
+    [Header("掉落设置")]
     [Space(5)]
     [Tooltip("敌人掉落武器/升级的基础概率")]
     [Range(0f, 1f)]
@@ -42,7 +42,7 @@ public class WeaponDatabase : ScriptableObject
     [Range(1f, 5f)]
     public float eliteDropMultiplier = 2f;
     
-    [Header("🎮 游戏平衡配置")]
+    [Header("游戏平衡配置")]
     [Space(5)]
     [Tooltip("武器伤害全局倍数")]
     [Range(0.1f, 5f)]
@@ -56,7 +56,7 @@ public class WeaponDatabase : ScriptableObject
     [Range(0.5f, 3f)]
     public float globalAmmoMultiplier = 1f;
     
-    [Header("🔧 调试设置")]
+    [Header("调试设置")]
     [Space(5)]
     [Tooltip("启动时是否解锁所有武器")]
     public bool unlockAllWeaponsOnStart = false;
@@ -67,7 +67,7 @@ public class WeaponDatabase : ScriptableObject
     [Tooltip("显示详细调试信息")]
     public bool enableDetailedLogging = false;
     
-    [Header("🔍 调试信息")]
+    [Header("调试信息")]
     [Space(5)]
     [SerializeField, ReadOnly] 
     private int totalWeaponsCount;
@@ -274,11 +274,11 @@ public class WeaponDatabase : ScriptableObject
                 Debug.Log("✅ 已启用详细调试日志");
             }
             
-            Debug.Log("✅ 武器数据库配置已应用到系统");
+            Debug.Log("武器数据库配置已应用到系统");
         }
         else
         {
-            Debug.LogWarning("⚠️ 未找到武器升级系统实例");
+            Debug.LogWarning("未找到武器升级系统实例");
         }
     }
     

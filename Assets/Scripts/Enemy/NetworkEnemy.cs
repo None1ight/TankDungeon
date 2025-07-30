@@ -41,7 +41,9 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     public float dropRateModifier = 1f;       // 掉落几率修改器
     
     // 难度调节区域 - 用于后续游戏难度提升（兼容旧代码）
+    // 旧的难度系统（保留兼容性，推荐使用 EnemyDifficultyConfig）
     [System.Serializable]
+    [System.Obsolete("使用 EnemyDifficultyConfig 替代")]
     public class DifficultySettings
     {
         [Header("基础属性调节")]
@@ -50,25 +52,16 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         public float speedMultiplier = 1f;
         public float attackRangeMultiplier = 1f;
         public float detectionRangeMultiplier = 1f;
+        public float attackCooldownMultiplier = 1f;
         
         [Header("AI行为调节")]
-        public float attackCooldownMultiplier = 1f;
         public bool enableAdvancedAI = false;
-        public bool enableGroupBehavior = false;
-        public bool enableRetreatBehavior = false;
-        
-        [Header("特殊能力调节")]
-        public bool enableRangedAttack = false;
-        public bool enableShieldAbility = false;
-        public bool enableTeleportAbility = false;
-        public bool enableSummonAbility = false;
         
         [Header("掉落奖励调节")]
         public float dropRateMultiplier = 1f;
-        public bool enableRareDrops = false;
-        public bool enableBossDrops = false;
     }
     
+    [System.Obsolete("使用 EnemyDifficultyConfig 替代")]
     public DifficultySettings difficultySettings = new DifficultySettings();
     
     // 状态标记
@@ -115,6 +108,14 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     
     // 房间关联
     public int spawnRoomID = -1;
+    
+    // 事件
+    public event System.Action<NetworkEnemy> OnEnemyDeath;
+    
+    // 公共属性访问器
+    public bool IsDead => isDead;
+    public bool IsAggro => isAggro;
+    public bool IsAttacking => isAttacking;
     
     private void Awake()
     {
@@ -198,6 +199,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         }
         
         // 兼容旧难度系统
+#pragma warning disable CS0618 // 类型或成员已过时，但保留用于向后兼容
         if (difficultySettings != null)
         {
             maxHealth *= difficultySettings.healthMultiplier;
@@ -210,9 +212,34 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             useAdvancedAI = difficultySettings.enableAdvancedAI;
             dropRateModifier *= difficultySettings.dropRateMultiplier;
         }
+#pragma warning restore CS0618
         
         // 确保生命值更新
         currentHealth = maxHealth;
+    }
+    
+    /// <summary>
+    /// 应用新的难度配置系统
+    /// </summary>
+    public virtual void ApplyDifficultyConfig(EnemyDifficultyConfig config)
+    {
+        if (config == null) return;
+        
+        // 应用基础属性倍率
+        maxHealth *= config.healthMultiplier;
+        currentHealth = maxHealth;
+        attackDamage *= config.damageMultiplier;
+        moveSpeed *= config.speedMultiplier;
+        attackRange *= config.attackRangeMultiplier;
+        aggroRange *= config.detectionRangeMultiplier;
+        
+        // 应用特殊行为设置
+        useAdvancedAI = config.enableAdvancedAI;
+        
+        // 应用掉落设置
+        dropRateModifier *= config.dropRateMultiplier;
+        
+        Debug.Log($"应用难度配置到敌人 {name}，等级: {config.currentLevel}");
     }
     
     /// <summary>
@@ -614,6 +641,9 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         {
             EnemyDropSystem.Instance.ProcessEnemyDrop(this);
         }
+        
+        // 触发死亡事件
+        OnEnemyDeath?.Invoke(this);
         
         // 从敌人管理器中注销
         if (photonView.IsMine && EnemyManager.Instance != null)

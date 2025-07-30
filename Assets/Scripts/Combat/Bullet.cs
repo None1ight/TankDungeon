@@ -31,14 +31,14 @@ public class Bullet : MonoBehaviourPun
     private Vector2 direction;
     private float timeAlive = 0f;
     
-    // ✅ 网络状态标记
+    // 网络状态标记
     private bool isNetworkBullet = false;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         
-        // ✅ 检查是否是网络子弹
+        // 检查是否是网络子弹
         isNetworkBullet = (photonView != null && PhotonNetwork.IsConnected && PhotonNetwork.InRoom);
         
         // 添加轨迹效果
@@ -48,10 +48,6 @@ public class Bullet : MonoBehaviourPun
         }
     }
 
-    private void Start()
-    {
-        // Start 里不再设置 velocity，全部交给 Initialize/SetDirection
-    }
 
     private void Update()
     {

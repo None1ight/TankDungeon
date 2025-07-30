@@ -103,9 +103,6 @@ MonoBehaviour:
     tankEnemyChance: 0.2
     rangedEnemyChance: 0.1
     bossEnemyChance: 0
-    enableEliteEnemies: 0
-    enableBossSpawning: 0
-    enableGroupSpawning: 0
   roomID: 7
 --- !u!114 &6092559820208246592
 MonoBehaviour:

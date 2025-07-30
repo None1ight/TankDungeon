@@ -8,10 +8,13 @@ public class EnemyManager : MonoBehaviourPun
     public static EnemyManager Instance { get; private set; }
     
     [Header("敌人管理设置")]
-    public List<EnemySpawner> spawners = new List<EnemySpawner>();
     public List<NetworkEnemy> activeEnemies = new List<NetworkEnemy>();
+    public List<RoomEnemyController> roomControllers = new List<RoomEnemyController>();
     
-    //  全局难度设置
+    [Header("全局难度配置")]
+    public EnemyDifficultyConfig globalDifficultyConfig;
+    
+    //  全局难度设置（保留兼容性）
     [System.Serializable]
     public class GlobalDifficultySettings
     {
@@ -59,19 +62,6 @@ public class EnemyManager : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 注册敌人生成器
-    /// </summary>
-    /// <param name="spawner"> 敌人生成器 </param>
-    public void RegisterSpawner(EnemySpawner spawner)
-    {
-        if (!spawners.Contains(spawner))
-        {
-            spawners.Add(spawner);
-            Debug.Log($"注册敌人生成器: {spawner.name}");
-        }
-    }
-    
-    /// <summary>
     /// 注册活跃敌人
     /// </summary>
     /// <param name="enemy"> 活跃敌人 </param>
@@ -98,50 +88,29 @@ public class EnemyManager : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 开始所有生成器
+    /// 注册房间敌人控制器
     /// </summary>
-    [PunRPC]
-    public void StartAllSpawners()
+    /// <param name="roomController"> 房间敌人控制器 </param>
+    public void RegisterRoomController(RoomEnemyController roomController)
     {
-        foreach (EnemySpawner spawner in spawners)
+        if (!roomControllers.Contains(roomController))
         {
-            if (spawner != null)
-            {
-                spawner.StartSpawning();
-            }
+            roomControllers.Add(roomController);
+            Debug.Log($"注册房间敌人控制器: 房间 {roomController.roomID}");
         }
     }
     
     /// <summary>
-    /// 停止所有生成器
+    /// 注销房间敌人控制器
     /// </summary>
-    [PunRPC]
-    public void StopAllSpawners()
+    /// <param name="roomController"> 房间敌人控制器 </param>
+    public void UnregisterRoomController(RoomEnemyController roomController)
     {
-        foreach (EnemySpawner spawner in spawners)
+        if (roomControllers.Contains(roomController))
         {
-            if (spawner != null)
-            {
-                spawner.StopSpawning();
-            }
+            roomControllers.Remove(roomController);
+            Debug.Log($"注销房间敌人控制器: 房间 {roomController.roomID}");
         }
-    }
-    
-    /// <summary>
-    /// 清理所有敌人
-    /// </summary>
-    [PunRPC]
-    public void ClearAllEnemies()
-    {
-        foreach (EnemySpawner spawner in spawners)
-        {
-            if (spawner != null)
-            {
-                spawner.ClearAllEnemies();
-            }
-        }
-        
-        activeEnemies.Clear();
     }
     
     /// <summary>
@@ -165,8 +134,9 @@ public class EnemyManager : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 应用全局难度到所有敌人
+    /// 为所有敌人应用全局难度 （兼容旧系统）
     /// </summary>
+#pragma warning disable CS0618 // 保留向后兼容性，推荐使用 EnemyDifficultyConfig 系统
     private void ApplyGlobalDifficultyToAllEnemies()
     {
         foreach (NetworkEnemy enemy in activeEnemies)
@@ -181,6 +151,7 @@ public class EnemyManager : MonoBehaviourPun
             }
         }
     }
+#pragma warning restore CS0618
     
     /// <summary>
     /// 游戏状态变化处理
@@ -191,10 +162,8 @@ public class EnemyManager : MonoBehaviourPun
         switch (newState)
         {
             case GameManager.GameState.Playing:
-                if (photonView.IsMine)
-                {
-                    StartAllSpawners();
-                }
+                // 新系统中房间控制器会根据玩家进入自动处理敌人生成
+                Debug.Log("游戏开始，房间控制器将根据玩家进入自动生成敌人");
                 break;
                 
             case GameManager.GameState.Paused:
@@ -202,7 +171,14 @@ public class EnemyManager : MonoBehaviourPun
             case GameManager.GameState.Victory:
                 if (photonView.IsMine)
                 {
-                    StopAllSpawners();
+                    // 停止所有房间的敌人生成
+                    foreach (RoomEnemyController controller in roomControllers)
+                    {
+                        if (controller != null)
+                        {
+                            controller.ClearAllEnemies();
+                        }
+                    }
                 }
                 break;
         }
@@ -298,5 +274,87 @@ public class EnemyManager : MonoBehaviourPun
             return enemiesByRoom[roomID];
         }
         return new List<NetworkEnemy>();
+    }
+    
+    /// <summary>
+    /// 更新全局难度配置
+    /// </summary>
+    public void UpdateGlobalDifficultyConfig(int level)
+    {
+        if (globalDifficultyConfig != null)
+        {
+            globalDifficultyConfig.UpdateDifficultyForLevel(level);
+            
+            // 应用到所有房间控制器
+            foreach (RoomEnemyController controller in roomControllers)
+            {
+                if (controller != null)
+                {
+                    controller.UpdateDifficultyConfig(globalDifficultyConfig);
+                }
+            }
+            
+            Debug.Log($"更新全局难度配置到等级 {level}");
+        }
+    }
+    
+    /// <summary>
+    /// 获取房间控制器
+    /// </summary>
+    public RoomEnemyController GetRoomController(int roomID)
+    {
+        return roomControllers.Find(controller => controller.roomID == roomID);
+    }
+    
+    /// <summary>
+    /// 获取所有已清理的房间数量
+    /// </summary>
+    public int GetClearedRoomsCount()
+    {
+        int clearedCount = 0;
+        foreach (RoomEnemyController controller in roomControllers)
+        {
+            if (controller != null && controller.IsRoomCleared())
+            {
+                clearedCount++;
+            }
+        }
+        return clearedCount;
+    }
+    
+    /// <summary>
+    /// 检查所有房间是否已清理
+    /// </summary>
+    public bool AreAllRoomsCleared()
+    {
+        foreach (RoomEnemyController controller in roomControllers)
+        {
+            if (controller != null && !controller.IsRoomCleared() && 
+                controller.roomType != RoomEnemyController.RoomType.Start)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+    
+    /// <summary>
+    /// 强制清理所有房间
+    /// </summary>
+    [PunRPC]
+    public void ClearAllRooms()
+    {
+        foreach (RoomEnemyController controller in roomControllers)
+        {
+            if (controller != null)
+            {
+                controller.ClearAllEnemies();
+            }
+        }
+        
+        // 清理活跃敌人列表
+        activeEnemies.Clear();
+        
+        Debug.Log("强制清理所有房间的敌人");
     }
 } 

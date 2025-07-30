@@ -119,8 +119,10 @@ public class WeaponConfigAsset : ScriptableObject
     /// </summary>
     public WeaponData ToWeaponData()
     {
+        // 创建一个新的WeaponData对象
         WeaponData data = new WeaponData
         {
+            // 将当前对象的属性赋值给新的WeaponData对象
             weaponName = this.weaponName,
             weaponID = this.weaponID,
             weaponIcon = this.weaponIcon,
@@ -147,18 +149,22 @@ public class WeaponConfigAsset : ScriptableObject
             source = this.source,
             cost = this.cost,
             dropRate = this.dropRate,
+            // 创建一个新的WeaponUpgrade列表
             availableUpgrades = new List<WeaponUpgrade>()
         };
         
         // 转换升级配件
         foreach (var upgradeAsset in availableUpgrades)
         {
+            // 如果升级配件不为空
             if (upgradeAsset != null)
             {
+                // 将升级配件转换为WeaponUpgrade对象，并添加到列表中
                 data.availableUpgrades.Add(upgradeAsset.ToWeaponUpgrade());
             }
         }
         
+        // 返回新的WeaponData对象
         return data;
     }
     

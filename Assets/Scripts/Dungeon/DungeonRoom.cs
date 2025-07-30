@@ -25,8 +25,8 @@ public class DungeonRoom : MonoBehaviourPun
     public RoomDoorConfiguration doorConfiguration;   // 直接引用门配置
     public Collider2D roomBoundary;
     
-    [Header("敌人生成")]
-    public EnemySpawner enemySpawner;
+    [Header("敌人系统")]
+    public RoomEnemyController roomEnemyController;
     public float spawnDelay = 1.0f;
     public bool lockDoorsOnEnter = true;
     public bool unlockDoorsWhenCleared = true;
@@ -41,16 +41,10 @@ public class DungeonRoom : MonoBehaviourPun
     
     private void Awake()
     {
-        // 初始化敌人生成器
-        if (enemySpawner == null)
+        // 初始化新敌人系统
+        if (roomEnemyController == null)
         {
-            enemySpawner = GetComponentInChildren<EnemySpawner>();
-        }
-        
-        // 确保生成器不会自动开始生成
-        if (enemySpawner != null)
-        {
-            enemySpawner.spawnOnStart = false;
+            roomEnemyController = GetComponent<RoomEnemyController>();
         }
         
         // 初始化房间边界
@@ -81,6 +75,25 @@ public class DungeonRoom : MonoBehaviourPun
         if (DungeonManager.Instance != null)
         {
             DungeonManager.Instance.RegisterRoom(this);
+        }
+        
+        // 配置敌人系统2.0
+        if (roomEnemyController != null)
+        {
+            // 同步房间ID和类型
+            roomEnemyController.roomID = roomID;
+            
+            // 根据房间属性设置类型
+            if (isStartRoom)
+                roomEnemyController.roomType = RoomEnemyController.RoomType.Start;
+            else if (isBossRoom)
+                roomEnemyController.roomType = RoomEnemyController.RoomType.Boss;
+            else if (isEndRoom)
+                roomEnemyController.roomType = RoomEnemyController.RoomType.End;
+            else
+                roomEnemyController.roomType = RoomEnemyController.RoomType.Normal;
+                
+            Debug.Log($"配置房间 {roomID} 敌人控制器，类型: {roomEnemyController.roomType}");
         }
         
         // 注册门配置到门网络管理器（此时 roomID 已经被正确设置）
@@ -139,6 +152,12 @@ public class DungeonRoom : MonoBehaviourPun
                 ActivateRoom();
             }
             
+            // 新系统：通知房间敌人控制器
+            if (roomEnemyController != null)
+            {
+                roomEnemyController.OnPlayerEnterRoom();
+            }
+            
             // 通知地牢管理器当前玩家所在房间
             if (DungeonManager.Instance != null)
             {
@@ -155,6 +174,12 @@ public class DungeonRoom : MonoBehaviourPun
         if (playersInRoom.Contains(player))
         {
             playersInRoom.Remove(player);
+            
+            // 新系统：通知房间敌人控制器
+            if (roomEnemyController != null)
+            {
+                roomEnemyController.OnPlayerExitRoom();
+            }
         }
     }
     
@@ -192,18 +217,15 @@ public class DungeonRoom : MonoBehaviourPun
     {
         yield return new WaitForSeconds(spawnDelay);
         
-        if (enemySpawner != null && photonView.IsMine)
+        // 使用新系统RoomEnemyController
+        if (roomEnemyController != null)
         {
-            // 确保EnemySpawner有PhotonView
-            if (enemySpawner.photonView != null)
-            {
-                enemySpawner.photonView.RPC("StartSpawning", RpcTarget.All);
-            }
-            else
-            {
-                Debug.LogError($"房间 {roomName} 的敌人生成器没有PhotonView组件!");
-                enemySpawner.StartSpawning();
-            }
+            // 新系统已经在PlayerEnterRoom中自动处理敌人生成
+            Debug.Log($"房间 {roomName} 使用新敌人系统，敌人生成已自动启动");
+        }
+        else
+        {
+            Debug.LogWarning($"房间 {roomName} 没有配置 RoomEnemyController！请使用部署工具添加新敌人系统。");
         }
     }
     
@@ -215,9 +237,21 @@ public class DungeonRoom : MonoBehaviourPun
         // 只有主机执行检查
         if (!photonView.IsMine) return;
         
-        if (currentState == RoomState.Active && 
-            enemySpawner != null && 
-            enemySpawner.currentEnemyCount <= 0)
+        bool roomIsCleared = false;
+        
+        // 使用新系统RoomEnemyController
+        if (roomEnemyController != null)
+        {
+            roomIsCleared = roomEnemyController.IsRoomCleared();
+        }
+        else
+        {
+            // 没有敌人系统的房间（如起始房间）直接标记为已清理
+            roomIsCleared = true;
+            Debug.LogWarning($"房间 {roomName} 没有配置 RoomEnemyController，直接标记为已清理");
+        }
+        
+        if (roomIsCleared)
         {
             RoomCleared();
         }
@@ -239,18 +273,8 @@ public class DungeonRoom : MonoBehaviourPun
             doorConfiguration.UnlockAllDoors();
         }
         
-        // 停止敌人生成
-        if (enemySpawner != null && photonView.IsMine)
-        {
-            if (enemySpawner.photonView != null)
-            {
-                enemySpawner.photonView.RPC("StopSpawning", RpcTarget.All);
-            }
-            else
-            {
-                enemySpawner.StopSpawning();
-            }
-        }
+        // 新系统会自动处理敌人停止生成和清理
+        // RoomEnemyController 监听房间清理事件并自动停止生成
         
         // 通知地牢管理器房间已清理
         if (DungeonManager.Instance != null)
@@ -262,11 +286,11 @@ public class DungeonRoom : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 获取房间内的敌人数量
+    /// 获取房间内敌人数量
     /// </summary>
     public int GetEnemyCount()
     {
-        return enemySpawner?.currentEnemyCount ?? 0;
+        return roomEnemyController?.GetCurrentEnemyCount() ?? 0;
     }
     
     /// <summary>

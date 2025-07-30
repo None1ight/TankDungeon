@@ -266,9 +266,6 @@ MonoBehaviour:
     tankEnemyChance: 0.2
     rangedEnemyChance: 0.1
     bossEnemyChance: 0
-    enableEliteEnemies: 0
-    enableBossSpawning: 0
-    enableGroupSpawning: 0
   roomID: 5
 --- !u!114 &9089056617337225720
 MonoBehaviour:
@@ -2311,8 +2308,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   hasUpDoor: 1
-  hasDownDoor: 1
-  hasLeftDoor: 1
+  hasDownDoor: 0
+  hasLeftDoor: 0
   hasRightDoor: 1
   upDoorSpawn: {fileID: 3666156287437455567}
   downDoorSpawn: {fileID: 7502869961880009102}
@@ -2358,9 +2355,9 @@ MonoBehaviour:
   spawnWhenPlayerEnters: 1
   enemySpawnDelay: 1
   hasUpDoor: 1
-  hasDownDoor: 1
+  hasDownDoor: 0
   hasLeftDoor: 1
-  hasRightDoor: 1
+  hasRightDoor: 0
   startLocked: 0
   autoCreateComponents: 0
 --- !u!61 &7102570935548309629
@@ -2592,6 +2589,10 @@ PrefabInstance:
     - target: {fileID: 1746891687580082912, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_Layer
       value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 1746891687580082912, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2425613480777317515, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_Layer
