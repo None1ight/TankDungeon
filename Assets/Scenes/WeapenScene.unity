@@ -1279,7 +1279,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  roomCount: 10
+  roomCount: 17
   roomSize: {x: 38, y: 24}
   roomSpacing: 35
   cameraTransitionTime: 1

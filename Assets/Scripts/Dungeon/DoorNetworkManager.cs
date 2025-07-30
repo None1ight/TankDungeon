@@ -358,7 +358,7 @@ public class DoorNetworkManager : MonoBehaviourPun, IPunObservable
                 string roomInfo = doorConfig != null ? 
                     $"房间ID {kvp.Key}: {doorConfig.gameObject.name} (状态: {doorConfig.currentState})" : 
                     $"房间ID {kvp.Key}: null配置";
-                Debug.Log($"  ✅ {roomInfo}");
+                Debug.Log($" {roomInfo}");
             }
         }
         
