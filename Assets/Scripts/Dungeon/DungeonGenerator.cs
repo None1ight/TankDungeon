@@ -3,6 +3,14 @@ using Cinemachine;
 using System.Collections.Generic;
 using Photon.Pun;
 
+/// <summary>
+/// DungeonGenerator 类用于生成和管理地牢布局。
+/// 该类提供了一系列功能，创建房间、连接房间、以及通过摄像机切换房间视图。
+/// 它还支持多种类型的特殊房间（如起始房间、Boss 房间、终点房间等），并提供了调试工具来帮助开发者测试和调整地牢配置。
+/// </summary>
+/// <remarks>
+/// 需要正确设置房间预制体和其他相关参数以确保地牢能够正确生成。
+/// </remarks>
 public class DungeonGenerator : MonoBehaviour
 {
     [Header("预制房间设置")]
@@ -225,7 +233,7 @@ public class DungeonGenerator : MonoBehaviour
         connections?.Clear();
     }
     
-    // 公共接口方法（保持向后兼容）
+    // 公共接口方法（
     public DungeonLayoutGenerator.DungeonRoom GetRoom(int roomID)
     {
         return rooms != null && rooms.ContainsKey(roomID) ? rooms[roomID] : null;

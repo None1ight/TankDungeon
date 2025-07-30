@@ -1,8 +1,16 @@
 using UnityEngine;
 using System.Collections.Generic;
 
+/// <summary>
+/// 地牢连接管理器
+/// 用于管理地牢中的连接和传送点
+/// </summary>
 public class DungeonConnectionManager
 {
+    /// <summary>
+    /// 连接数据
+    /// 用于存储连接的传送点
+    /// </summary>
     public class ConnectionData
     {
         public Transform fromSpawnPoint;
@@ -17,6 +25,10 @@ public class DungeonConnectionManager
     
     private Dictionary<int, ConnectionData> connectionData = new Dictionary<int, ConnectionData>();
     
+    /// <summary>
+    /// 设置连接
+    /// 用于设置地牢中的连接和传送点
+    /// </summary>
     public void SetupConnections(Dictionary<int, DungeonLayoutGenerator.DungeonRoom> rooms,
                                 Dictionary<int, DungeonLayoutGenerator.RoomConnection> connections,
                                 DungeonGenerator dungeonGenerator)
@@ -76,6 +88,11 @@ public class DungeonConnectionManager
         }
     }
     
+    /// <summary>
+    /// 获取传送点
+    /// 用于获取地牢中的传送点
+    /// </summary>
+    /// <returns>传送点</returns>
     private Transform GetDoorSpawnPoint(DungeonLayoutGenerator.DungeonRoom room, DungeonLayoutGenerator.DoorDirection direction)
     {
         if (room.roomInstance == null) return null;

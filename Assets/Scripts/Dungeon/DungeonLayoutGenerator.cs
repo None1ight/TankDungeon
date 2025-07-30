@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 public class DungeonLayoutGenerator
 {
+    // 定义房间类
     public class DungeonRoom
     {
         public int roomID;
@@ -11,8 +12,16 @@ public class DungeonLayoutGenerator
         public RoomType type;
         public DoorConfigData doorConfigData;
         public GameObject roomInstance;
+        // 连接ID列表
         public List<int> connectionIDs = new List<int>();
         
+        /// <summary>
+        /// 构造函数，用于初始化
+        /// </summary>
+        /// <param name="id">房间ID</param>
+        /// <param name="gridPos">房间网格位置</param>
+        /// <param name="worldPos">房间世界坐标/param>
+        /// <param name="roomType">房间类型</param>
         public DungeonRoom(int id, Vector2Int gridPos, Vector3 worldPos, RoomType roomType)
         {
             roomID = id;
@@ -22,14 +31,23 @@ public class DungeonLayoutGenerator
         }
     }
     
+    /// <summary>
+    ///  定义房间连接类
+    /// </summary>
     public class RoomConnection
     {
+        // 连接ID
         public int connectionID;
+        // 起始房间ID
         public int fromRoomID;
+        // 目标房间ID
         public int toRoomID;
+        // 起始门方向
         public DoorDirection fromDoor;
+        // 目标门方向
         public DoorDirection toDoor;
         
+        //初始化
         public RoomConnection(int id, int fromRoom, int toRoom, DoorDirection fromDir, DoorDirection toDir)
         {
             connectionID = id;
@@ -40,15 +58,26 @@ public class DungeonLayoutGenerator
         }
     }
     
+    // 定义门配置数据类
     [System.Serializable]
     public class DoorConfigData
     {
         public bool hasUpDoor;
+        // 是否有上门
         public bool hasDownDoor;
+        // 是否有下门
         public bool hasLeftDoor;
+        // 是否有左门
         public bool hasRightDoor;
-        
+        // 是否有右门
+
+        /// <summary>
+        /// 获取当前门配置的唯一标识ID。
+        /// 该方法根据门的存在情况（上、下、左、右）计算一个整数ID，用于唯一标识不同的门配置。
+        /// </summary>
+        /// <returns>返回一个整数，表示基于门存在情况的独特配置ID。</returns>
         public int GetConfigurationID()
+            // 获取配置ID
         {
             int id = 0;
             if (hasUpDoor) id |= 1;
@@ -61,11 +90,13 @@ public class DungeonLayoutGenerator
     
     public enum RoomType
     {
+    // 定义房间类型枚举
         Start, Normal, Boss, End, Treasure, Shop
     }
     
     public enum DoorDirection
     {
+    // 定义门方向枚举
         Up, Down, Left, Right
     }
     
@@ -90,6 +121,7 @@ public class DungeonLayoutGenerator
     {
         rooms.Clear();
         connections.Clear();
+    // 生成布局方法
         currentRoomID = 0;
         connectionIDCounter = 0;
         
@@ -103,6 +135,7 @@ public class DungeonLayoutGenerator
         HashSet<Vector2Int> occupiedPositions = new HashSet<Vector2Int>();
         
         // 生成起始房间
+    // 生成房间位置方法
         Vector2Int startGridPos = Vector2Int.zero;
         Vector3 startWorldPos = GridToWorldPosition(startGridPos);
         
@@ -123,6 +156,7 @@ public class DungeonLayoutGenerator
         
         for (int i = 1; i < roomCount; i++)
         {
+    // 生成连接房间方法
             Vector2Int newGridPos = Vector2Int.zero;
             bool foundValidPosition = false;
             int maxAttempts = 20;
@@ -164,6 +198,7 @@ public class DungeonLayoutGenerator
         
         // 设置Boss房间（倒数第二个）
         if (rooms.Count > 2)
+    // 设置特殊房间类型方法
         {
             rooms[rooms.Count - 2].type = RoomType.Boss;
         }
@@ -192,11 +227,13 @@ public class DungeonLayoutGenerator
     }
     
     private void CreateMinimumSpanningTree()
+    // 确定房间连接方法
     {
         List<DungeonRoom> connectedRooms = new List<DungeonRoom>();
         List<DungeonRoom> unconnectedRooms = new List<DungeonRoom>(rooms.Values);
         
         if (unconnectedRooms.Count > 0)
+    // 创建最小生成树方法
         {
             connectedRooms.Add(unconnectedRooms[0]);
             unconnectedRooms.RemoveAt(0);
@@ -238,6 +275,7 @@ public class DungeonLayoutGenerator
         DoorDirection fromDir = GetDoorDirectionFromOffset(direction);
         DoorDirection toDir = GetOppositeDoorDirection(fromDir);
         
+    // 创建直接连接方法
         RoomConnection connection = new RoomConnection(
             connectionIDCounter++,
             room1.roomID,
@@ -257,6 +295,7 @@ public class DungeonLayoutGenerator
         {
             bool hasUp = false, hasDown = false, hasLeft = false, hasRight = false;
             
+    // 分配门配置方法
             foreach (int connectionID in room.connectionIDs)
             {
                 if (!connections.ContainsKey(connectionID)) continue;
