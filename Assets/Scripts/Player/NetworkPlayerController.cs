@@ -334,7 +334,11 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
     }
     
-    // 优化的Photon同步 - 减少数据包大小
+   /// <summary>
+   /// 同步玩家状态
+   /// </summary>
+   /// <param name="stream"> </param>
+   /// <param name="info"></param>
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)

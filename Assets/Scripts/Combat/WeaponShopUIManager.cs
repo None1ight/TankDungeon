@@ -87,14 +87,7 @@ public class WeaponShopUIManager : MonoBehaviour
                         var buttonText = shopItemButtons[i].GetComponentInChildren<TextMeshProUGUI>();
                         if (buttonText != null)
                         {
-                            if (isPurchased)
-                            {
-                                buttonText.text = "已购买";
-                            }
-                            else
-                            {
-                                buttonText.text = $"购买 ({item.price})";
-                            }
+                            buttonText.text = isPurchased ? "已购买" : $"购买 ({item.price})";
                         }
                     }
                 }

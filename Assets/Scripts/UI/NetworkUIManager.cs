@@ -259,6 +259,10 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         ShowConnectionPanel();
     }
 
+    /// <summary>
+    /// 当接收到区域列表时调用
+    /// </summary>
+    /// <param name="regionHandler">包含区域信息的处理器</param>
     public void OnRegionListReceived(RegionHandler regionHandler)
     {
         Debug.Log("接收到区域列表");
@@ -641,7 +645,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     // 新增公共方法
     public void HideAllPanels()
     {
-        Debug.Log("隐藏所有网络UI面板");
+        // Debug.Log("隐藏所有网络UI面板");
         
         if (connectionPanel != null) 
         {

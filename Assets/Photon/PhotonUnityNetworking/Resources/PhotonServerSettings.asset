@@ -79,6 +79,19 @@ MonoBehaviour:
   - FireWeaponRPC
   - SyncInitialTurretRPC
   - UpdateTurretRPC
+  - DealDamageRPC
+  - GenerateDropsRPC
+  - PickupRPC
+  - SyncDeath
+  - SyncRespawn
+  - SyncStats
+  - TakeDamageRPC
+  - ActivateRoom
+  - GenerateDungeon
+  - RoomCleared
+  - SetDoorState
+  - RequestDoorStateChange
+  - OnRoomDoorStateChanged
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

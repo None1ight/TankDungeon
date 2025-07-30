@@ -98,7 +98,7 @@ GameObject:
   - component: {fileID: 1797151974517015888}
   - component: {fileID: 1797151974517015903}
   m_Layer: 8
-  m_Name: Enemy_Fast_Prefab 1
+  m_Name: Enemy_Fast_Prefab
   m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -132,22 +132,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4ac6672eab5e492ea7e68307ea89f86, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  enemyName: "\u57FA\u7840\u654C\u4EBA"
+  enemyLevel: 1
+  isEliteEnemy: 0
+  enemyType: 1
   maxHealth: 60
   currentHealth: 0
+  healthBar: {fileID: 0}
   moveSpeed: 5
-  damage: 15
+  rotationSpeed: 120
   attackRange: 2
-  detectionRange: 8
-  enemyType: 1
+  attackDamage: 10
   attackCooldown: 1
-  canMove: 1
-  canAttack: 1
-  deathEffect: {fileID: 0}
-  hitEffect: {fileID: 0}
-  spriteRenderer: {fileID: 0}
-  syncInterval: 0.1
-  positionThreshold: 0.1
-  rotationThreshold: 5
+  aggroRange: 10
+  playerLayer:
+    serializedVersion: 2
+    m_Bits: 0
+  useAdvancedAI: 0
+  pursuitTime: 3
+  wanderRadius: 5
+  patrolSpeed: 1.5
+  dropRateModifier: 1
   difficultySettings:
     healthMultiplier: 1
     damageMultiplier: 1
@@ -165,6 +170,7 @@ MonoBehaviour:
     dropRateMultiplier: 1
     enableRareDrops: 0
     enableBossDrops: 0
+  spawnRoomID: -1
 --- !u!50 &1797151974517015889
 Rigidbody2D:
   serializedVersion: 4

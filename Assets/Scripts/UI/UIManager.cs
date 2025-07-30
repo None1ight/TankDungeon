@@ -295,7 +295,7 @@ public partial class UIManager : MonoBehaviour
     
     private void HideAllPanels()
     {
-        Debug.Log("隐藏所有网络UI面板");
+        // Debug.Log("隐藏所有网络UI面板");
         
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (gameUIPanel != null) gameUIPanel.SetActive(false);

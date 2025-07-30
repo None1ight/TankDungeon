@@ -121,7 +121,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2043520433247566925}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 8, z: 0}
+  m_LocalPosition: {x: 0, y: 9, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -190,7 +190,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8602314147187262508}
-  m_RootOrder: 4
+  m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1316930396264912390
 MonoBehaviour:
@@ -352,7 +352,7 @@ Transform:
   - {fileID: 3195392193545133641}
   - {fileID: 2500195351826586212}
   m_Father: {fileID: 8602314147187262508}
-  m_RootOrder: 0
+  m_RootOrder: 1
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6862997330520840011
 GameObject:
@@ -2376,13 +2376,11 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8602314147187262508}
-  - component: {fileID: 1734172684971729105}
   - component: {fileID: -2077628662346291298}
+  - component: {fileID: 1734172684971729105}
   - component: {fileID: 2713894816355010067}
   - component: {fileID: 1837708849928540756}
   - component: {fileID: 635887852620763765}
-  - component: {fileID: 1999153925880663414}
-  - component: {fileID: 1229048926627959949}
   m_Layer: 7
   m_Name: RoomPrefab_2
   m_TagString: Untagged
@@ -2402,48 +2400,15 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 4379920511645252333}
   - {fileID: 4388917417071809543}
   - {fileID: 8602314147189419130}
   - {fileID: 4123933413136696350}
   - {fileID: 424562181817438763}
-  - {fileID: 4379920511645252333}
   - {fileID: 7917997187736987907}
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1734172684971729105
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8602314147187262509}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b7f6bde9b248147639058150df7aec30, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  hasUpDoor: 0
-  hasDownDoor: 1
-  hasLeftDoor: 0
-  hasRightDoor: 0
-  upDoorSpawn: {fileID: 3666156287437455567}
-  downDoorSpawn: {fileID: 7502869961880009102}
-  leftDoorSpawn: {fileID: 3195392193545133641}
-  rightDoorSpawn: {fileID: 2500195351826586212}
-  roomCenter: {fileID: 4388917417071809543}
-  upDoor: {fileID: 0}
-  downDoor: {fileID: 3049847021202736148}
-  leftDoor: {fileID: 0}
-  rightDoor: {fileID: 0}
-  doorState: 0
-  startLocked: 0
-  openVisual: {fileID: 0}
-  closedVisual: {fileID: 0}
-  lockedVisual: {fileID: 0}
-  openSound: {fileID: 0}
-  closeSound: {fileID: 0}
-  lockSound: {fileID: 0}
 --- !u!114 &-2077628662346291298
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2470,12 +2435,45 @@ MonoBehaviour:
   spawnInterval: 3
   spawnWhenPlayerEnters: 1
   enemySpawnDelay: 1
-  createDefaultDoors: 1
-  hasUpDoor: 1
+  hasUpDoor: 0
   hasDownDoor: 1
-  hasLeftDoor: 1
-  hasRightDoor: 1
+  hasLeftDoor: 0
+  hasRightDoor: 0
+  startLocked: 0
   autoCreateComponents: 0
+--- !u!114 &1734172684971729105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8602314147187262509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7f6bde9b248147639058150df7aec30, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  hasUpDoor: 0
+  hasDownDoor: 1
+  hasLeftDoor: 0
+  hasRightDoor: 0
+  upDoorSpawn: {fileID: 3666156287437455567}
+  downDoorSpawn: {fileID: 7502869961880009102}
+  leftDoorSpawn: {fileID: 3195392193545133641}
+  rightDoorSpawn: {fileID: 2500195351826586212}
+  roomCenter: {fileID: 4388917417071809543}
+  upDoor: {fileID: 0}
+  downDoor: {fileID: 3049847021202736148}
+  leftDoor: {fileID: 0}
+  rightDoor: {fileID: 0}
+  currentState: 0
+  startLocked: 0
+  openVisual: {fileID: 0}
+  closedVisual: {fileID: 0}
+  lockedVisual: {fileID: 0}
+  openSound: {fileID: 0}
+  closeSound: {fileID: 0}
+  lockSound: {fileID: 0}
 --- !u!61 &2713894816355010067
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -2517,7 +2515,7 @@ MonoBehaviour:
   roomName: RoomPrefab_2
   roomID: 2
   currentState: 1
-  doorManager: {fileID: 1999153925880663414}
+  doorConfiguration: {fileID: 1734172684971729105}
   roomBoundary: {fileID: 2713894816355010067}
   enemySpawner: {fileID: 0}
   spawnDelay: 1
@@ -2548,60 +2546,6 @@ MonoBehaviour:
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
---- !u!114 &1999153925880663414
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8602314147187262509}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9f40eeebaddd34c36890824ef3c06cd6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  doors: []
-  autoSetupDoors: 1
-  createDefaultDoorsIfMissing: 1
-  hasUpDoor: 0
-  hasDownDoor: 1
-  hasLeftDoor: 0
-  hasRightDoor: 0
---- !u!114 &1229048926627959949
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8602314147187262509}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7bcd68bd700344fe0b35d98783a24e58, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  enemyPrefabs: []
-  spawnPoints: []
-  spawnInterval: 3
-  maxEnemiesPerRoom: 5
-  spawnOnStart: 1
-  isSpawning: 0
-  currentEnemyCount: 0
-  totalEnemiesSpawned: 0
-  spawnDifficulty:
-    spawnIntervalMultiplier: 1
-    maxEnemiesMultiplier: 1
-    enableWaveSpawning: 0
-    waveSize: 3
-    waveInterval: 10
-    basicEnemyChance: 0.4
-    fastEnemyChance: 0.3
-    tankEnemyChance: 0.2
-    rangedEnemyChance: 0.1
-    bossEnemyChance: 0
-    enableEliteEnemies: 0
-    enableBossSpawning: 0
-    enableGroupSpawning: 0
-  roomID: -1
 --- !u!1 &8602314147189419131
 GameObject:
   m_ObjectHideFlags: 0
@@ -2634,7 +2578,7 @@ Transform:
   - {fileID: 8602314145982444663}
   - {fileID: 8602314145913754489}
   m_Father: {fileID: 8602314147187262508}
-  m_RootOrder: 1
+  m_RootOrder: 2
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!156049354 &8602314147189419129
 Grid:
@@ -2669,7 +2613,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7908509989735105504, guid: 163301e522c314d868ca01f8256cb744, type: 3}
       propertyPath: m_RootOrder
-      value: 3
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 7908509989735105504, guid: 163301e522c314d868ca01f8256cb744, type: 3}
       propertyPath: m_LocalPosition.x
@@ -2741,6 +2685,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2636562413591075321, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4797904846835994257, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_Layer
       value: 7
@@ -2759,7 +2707,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6135123584620041719, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_RootOrder
-      value: 2
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 6135123584620041719, guid: 436cd0b907ca240ccb912109ca2c3fca, type: 3}
       propertyPath: m_LocalPosition.x

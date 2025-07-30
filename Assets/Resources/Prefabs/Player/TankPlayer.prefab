@@ -206,17 +206,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHealth: 100
   currentHealth: 100
-  baseSpeed: 5
-  baseDamage: 25
-  baseFireRate: 0.5
-  baseBulletSpeed: 10
-  baseRotationSpeed: 180
-  speedMultiplier: 1
-  damageMultiplier: 1
-  fireRateMultiplier: 1
-  bulletSpeedMultiplier: 1
-  rotationSpeedMultiplier: 1
-  healthMultiplier: 1
+  healthRegenRate: 0
+  healthRegenDelay: 5
+  hasShield: 0
+  maxShield: 50
+  currentShield: 0
+  shieldRegenRate: 5
+  shieldRegenDelay: 3
+  shieldDamageReduction: 0.7
+  maxEnergy: 100
+  currentEnergy: 100
+  energyRegenRate: 10
+  energyRegenDelay: 1
+  isInvulnerable: 0
+  invulnerabilityTime: 0.5
+  healthBar: {fileID: 0}
+  shieldBar: {fileID: 0}
+  energyBar: {fileID: 0}
 --- !u!1 &41813130288332193
 GameObject:
   m_ObjectHideFlags: 0

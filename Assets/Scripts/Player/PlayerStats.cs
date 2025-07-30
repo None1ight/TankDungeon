@@ -8,7 +8,7 @@ using System;
 /// <summary>
 /// 玩家状态类 - 处理玩家的生命值、护盾和能量
 /// </summary>
-public class PlayerStats : MonoBehaviourPun
+public class PlayerStats : MonoBehaviourPun, IPunObservable
 {
     public static event Action<int> OnPlayerDied; // 玩家ID
 
@@ -547,6 +547,33 @@ public class PlayerStats : MonoBehaviourPun
         
         // 播放重生特效
         PlayRespawnEffect();
+    }
+    
+    #endregion
+
+    #region IPunObservable 实现
+    
+    /// <summary>
+    /// 网络同步数据
+    /// </summary>
+    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
+    {
+        if (stream.IsWriting)
+        {
+            // 发送数据到其他客户端
+            stream.SendNext(currentHealth);
+            stream.SendNext(currentShield);
+            stream.SendNext(currentEnergy);
+            stream.SendNext(hasShield);
+        }
+        else
+        {
+            // 从其他客户端接收数据
+            currentHealth = (float)stream.ReceiveNext();
+            currentShield = (float)stream.ReceiveNext();
+            currentEnergy = (float)stream.ReceiveNext();
+            hasShield = (bool)stream.ReceiveNext();
+        }
     }
     
     #endregion

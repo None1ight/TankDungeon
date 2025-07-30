@@ -33,7 +33,8 @@ public class RoomEnemySetup : MonoBehaviour
     public bool startLocked = false;
     
     [Header("自动创建")]
-    public bool autoCreateComponents = false;
+    [ SerializeField]
+    private bool autoCreateComponents = false;
     
     private void OnValidate()
     {
@@ -122,7 +123,7 @@ public class RoomEnemySetup : MonoBehaviour
         
         if (spawner == null)
         {
-            // 创建敌人生成器对象
+            // 创建敌人生成器对象，在房间子物体
             GameObject spawnerObj = new GameObject("EnemySpawner");
             spawnerObj.transform.SetParent(transform);
             spawnerObj.transform.localPosition = Vector3.zero;
@@ -182,8 +183,8 @@ public class RoomEnemySetup : MonoBehaviour
             point.transform.SetParent(spawnPointsHolder);
             
             // 根据索引放置在不同位置
-            float x = (i % 2 == 0) ? -4f : 4f;
-            float y = (i < 2) ? -2f : 2f;
+            float x = (i % 2 == 0) ? -8f : 8f;
+            float y = (i < 2) ? -4f : 4f;
             point.transform.localPosition = new Vector3(x, y, 0);
             
             spawnPoints.Add(point.transform);

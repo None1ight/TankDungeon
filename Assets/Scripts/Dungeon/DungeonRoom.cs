@@ -65,6 +65,9 @@ public class DungeonRoom : MonoBehaviourPun
             doorConfiguration = GetComponent<RoomDoorConfiguration>();
         }
         
+        // 延迟注册门配置，等待 Start() 时正确的 roomID 被设置
+        // 注册将在 Start() 方法中进行
+        
         // 如果是起始房间，设置为已清理状态
         if (isStartRoom)
         {
@@ -78,6 +81,22 @@ public class DungeonRoom : MonoBehaviourPun
         if (DungeonManager.Instance != null)
         {
             DungeonManager.Instance.RegisterRoom(this);
+        }
+        
+        // 注册门配置到门网络管理器（此时 roomID 已经被正确设置）
+        if (doorConfiguration != null && DoorNetworkManager.Instance != null)
+        {
+            // 使用正确的 roomID 注册
+            DoorNetworkManager.Instance.RegisterRoomDoor(roomID, doorConfiguration);
+            Debug.Log($"房间 {roomID} ({roomName}) 的门配置已正确注册到门网络管理器");
+        }
+        else if (doorConfiguration != null)
+        {
+            Debug.LogWarning($"房间 {roomID} ({roomName}) 的门配置无法注册：门网络管理器不存在");
+        }
+        else
+        {
+            Debug.LogWarning($"房间 {roomID} ({roomName}) 没有门配置组件");
         }
         
         // 如果是起始房间，确保门是打开的
@@ -153,6 +172,10 @@ public class DungeonRoom : MonoBehaviourPun
         // 锁定所有门
         if (lockDoorsOnEnter && doorConfiguration != null)
         {
+            Debug.Log($"   房间 {roomName} 激活，尝试锁定门"+
+            $"   房间PhotonView: {photonView?.ViewID}"+
+            $"   门配置PhotonView: {doorConfiguration.photonView?.ViewID}");
+            
             doorConfiguration.LockAllDoors();
         }
         
@@ -252,5 +275,111 @@ public class DungeonRoom : MonoBehaviourPun
     public int GetPlayerCount()
     {
         return playersInRoom.Count;
+    }
+    
+    #region 调试方法
+    
+    /// <summary>
+    /// 调试房间ID设置
+    /// </summary>
+    [ContextMenu("调试房间ID")]
+    public void DebugRoomID()
+    {
+        Debug.Log($"=== 房间ID调试信息 ===");
+        Debug.Log($"房间名称: {roomName}");
+        Debug.Log($"房间ID: {roomID}");
+        Debug.Log($"GameObject名称: {gameObject.name}");
+        Debug.Log($"门配置: {(doorConfiguration != null ? "存在" : "不存在")}");
+        
+        if (DoorNetworkManager.Instance != null)
+        {
+            bool isRegistered = DoorNetworkManager.Instance.IsRoomRegistered(roomID);
+            Debug.Log($"是否已注册到门网络管理器: {isRegistered}");
+        }
+        else
+        {
+            Debug.LogWarning("门网络管理器不存在");
+        }
+        
+        Debug.Log("===================");
+    }
+    
+    /// <summary>
+    /// 测试锁定门
+    /// </summary>
+    [ContextMenu("测试锁定房间门")]
+    public void TestLockRoomDoors()
+    {
+        Debug.Log($"=== 手动测试锁定房间门: {roomName} (ID: {roomID}) ===");
+        
+        if (doorConfiguration != null)
+        {
+            Debug.Log($"主机状态: {PhotonNetwork.IsMasterClient}");
+            Debug.Log($"房间PhotonView: ViewID={photonView?.ViewID}, IsMine={photonView?.IsMine}");
+            Debug.Log($"门配置PhotonView: ViewID={doorConfiguration.photonView?.ViewID}, IsMine={doorConfiguration.photonView?.IsMine}");
+            
+            doorConfiguration.LockAllDoors();
+        }
+        else
+        {
+            Debug.LogError("门配置组件为空！");
+        }
+    }
+    
+    /// <summary>
+    /// 测试解锁门
+    /// </summary>
+    [ContextMenu("测试解锁房间门")]
+    public void TestUnlockRoomDoors()
+    {
+        Debug.Log($"=== 手动测试解锁房间门: {roomName} ===");
+        
+        if (doorConfiguration != null)
+        {
+            doorConfiguration.UnlockAllDoors();
+        }
+        else
+        {
+            Debug.LogError("门配置组件为空！");
+        }
+    }
+    
+    /// <summary>
+    /// 调试房间网络状态
+    /// </summary>
+    [ContextMenu("调试房间网络状态")]
+    public void DebugRoomNetworkStatus()
+    {
+        Debug.Log("=== 房间网络状态调试 ==="+
+            $"房间名称: {roomName}"+
+            $"房间ID: {roomID}"+
+            $"房间状态: {currentState}"+
+            $"是否为主机: {PhotonNetwork.IsMasterClient}"+
+            $"房间PhotonView: 存在={photonView != null}, ViewID={photonView?.ViewID}, IsMine={photonView?.IsMine}");
+       
+        
+        if (doorConfiguration != null)
+        {
+            Debug.Log($"门配置: 存在=true, 状态={doorConfiguration.currentState}");
+            Debug.Log($"门配置PhotonView: 存在={doorConfiguration.photonView != null}, ViewID={doorConfiguration.photonView?.ViewID}, IsMine={doorConfiguration.photonView?.IsMine}");
+        }
+        else
+        {
+            Debug.LogError("门配置组件为空！");
+        }
+        
+        Debug.Log($"房间内玩家数量: {playersInRoom.Count}");
+        Debug.Log("=== 调试完成 ===");
+    }
+    
+    #endregion
+    
+    private void OnDestroy()
+    {
+        // 注销门配置
+        if (DoorNetworkManager.Instance != null)
+        {
+            DoorNetworkManager.Instance.UnregisterRoomDoor(roomID);
+        }
     }
 }

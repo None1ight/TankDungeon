@@ -179,10 +179,12 @@ public class BulletPrefabManager : MonoBehaviour
         }
         return Color.white;
     }
-    
+
     /// <summary>
-    /// 根据武器类型设置子弹属性
+    /// 根据武器类型设置子弹的属性
     /// </summary>
+    /// <param name="bulletScript">要配置的子弹脚本实例</param>
+    /// <param name="weaponType">决定子弹属性的武器类型</param>
     private void SetupBulletByWeaponType(Bullet bulletScript, WeaponType weaponType)
     {
         switch (weaponType)

@@ -40,6 +40,7 @@ public class DungeonGenerator : MonoBehaviour
         public Vector3 worldPosition;
         public RoomType type;
         public RoomDoorConfiguration doorConfig;
+        public DoorConfigData doorConfigData; // 临时门配置数据
         public GameObject roomInstance;
         public CinemachineVirtualCamera roomCamera;
         public List<int> connectionIDs = new List<int>();
@@ -52,7 +53,7 @@ public class DungeonGenerator : MonoBehaviour
             type = roomType;
         }
         
-        // 新增：从房间实例获取摄像头
+        // 从房间实例获取摄像头
         public CinemachineVirtualCamera GetRoomCamera()
         {
             if (roomInstance != null)
@@ -72,6 +73,7 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
     
+    //房间连接
     [System.Serializable]
     public class RoomConnection
     {
@@ -93,6 +95,7 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
     
+    //房间类型
     public enum RoomType
     {
         Start, Normal, Boss, End, Treasure, Shop
@@ -103,6 +106,26 @@ public class DungeonGenerator : MonoBehaviour
         Up, Down, Left, Right
     }
     
+    // 简单的门配置数据结构（非MonoBehaviour）
+    [System.Serializable]
+    public class DoorConfigData
+    {
+        public bool hasUpDoor;
+        public bool hasDownDoor;
+        public bool hasLeftDoor;
+        public bool hasRightDoor;
+        
+        public int GetConfigurationID()
+        {
+            int id = 0;
+            if (hasUpDoor) id |= 1;      // 位 0
+            if (hasDownDoor) id |= 2;    // 位 1
+            if (hasLeftDoor) id |= 4;    // 位 2
+            if (hasRightDoor) id |= 8;   // 位 3
+            return id;
+        }
+    }
+    
     public void GenerateDungeon(int level)
     {
         Debug.Log($"开始生成地牢 - 等级: {level}");
@@ -111,11 +134,19 @@ public class DungeonGenerator : MonoBehaviour
         {
             ClearDungeon();
             CreateDungeonParent();
+            
+            // 创建门网络管理器（如果需要）
+            Debug.Log("检查并创建门网络管理器");
+            CreateDoorNetworkManagerSafely();
+            
             GenerateRoomLayout();
             DetermineRoomConnections();
             InstantiateRooms();
             SetupConnections();
             SetupCameras();
+            
+            // 在地牢生成完成后再尝试创建门网络管理器
+            // CreateDoorNetworkManagerAfterGeneration(); // 暂时注释，确保地牢生成正常
             
             Debug.Log($"地牢生成完成 - 房间数: {rooms.Count}");
         }
@@ -139,6 +170,139 @@ public class DungeonGenerator : MonoBehaviour
         Debug.Log($"创建地牢父物体: {dungeonParentObj.name}");
     }
     
+    /// <summary>
+    /// 创建门网络管理器
+    /// </summary>
+    private void CreateDoorNetworkManager()
+    {
+        Debug.Log($"开始创建门网络管理器: 是否为主机={PhotonNetwork.IsMasterClient}");
+        
+        // 只有主机创建门网络管理器
+        if (!PhotonNetwork.IsMasterClient) 
+        {
+            Debug.Log("非主机，跳过创建门网络管理器");
+            return;
+        }
+        
+        // 检查是否已存在
+        if (DoorNetworkManager.Instance != null)
+        {
+            Debug.Log("门网络管理器已存在，跳过创建");
+            return;
+        }
+        
+        try
+        {
+            Debug.Log("步骤1: 创建GameObject");
+            // 创建门网络管理器GameObject作为根对象
+            GameObject doorManagerObj = new GameObject("DoorNetworkManager");
+            if (doorManagerObj == null)
+            {
+                Debug.LogError("创建门网络管理器GameObject失败");
+                return;
+            }
+            
+            Debug.Log("步骤2: GameObject创建成功，开始添加DoorNetworkManager组件");
+            
+            // 先添加PhotonView组件，确保网络环境准备好
+            PhotonView photonView = doorManagerObj.AddComponent<PhotonView>();
+            if (photonView == null)
+            {
+                Debug.LogError("添加PhotonView组件失败");
+                DestroyImmediate(doorManagerObj);
+                return;
+            }
+            
+            Debug.Log("步骤3: PhotonView组件添加成功，开始添加DoorNetworkManager组件");
+            
+            // 然后添加DoorNetworkManager组件
+            DoorNetworkManager doorManager = doorManagerObj.AddComponent<DoorNetworkManager>();
+            if (doorManager == null)
+            {
+                Debug.LogError("添加DoorNetworkManager组件失败");
+                DestroyImmediate(doorManagerObj);
+                return;
+            }
+            
+            Debug.Log("步骤4: DoorNetworkManager组件添加成功，配置PhotonView");
+            
+            // 配置PhotonView（暂时不添加到ObservedComponents，避免潜在问题）
+            // photonView.ObservedComponents.Add(doorManager);
+            
+            Debug.Log("门网络管理器创建完成");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"创建门网络管理器时发生异常: {e.Message}");
+            Debug.LogError($"异常堆栈: {e.StackTrace}");
+            
+            // 如果创建失败，尝试不使用网络功能继续运行
+            Debug.LogWarning("门网络管理器创建失败，尝试创建简化版本");
+            CreateSimpleDoorNetworkManager();
+        }
+    }
+    
+    /// <summary>
+    /// 创建简化的门网络管理器（无网络功能）
+    /// </summary>
+    private void CreateSimpleDoorNetworkManager()
+    {
+        try
+        {
+            Debug.Log("创建简化版门网络管理器");
+            
+            GameObject doorManagerObj = new GameObject("DoorNetworkManager_Simple");
+            DoorNetworkManager doorManager = doorManagerObj.AddComponent<DoorNetworkManager>();
+            
+            if (doorManager != null)
+            {
+                Debug.Log("简化版门网络管理器创建成功");
+            }
+            else
+            {
+                Debug.LogError("简化版门网络管理器创建失败");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"创建简化版门网络管理器失败: {e.Message}");
+        }
+    }
+    
+    /// <summary>
+    /// 安全地创建门网络管理器
+    /// </summary>
+    private void CreateDoorNetworkManagerSafely()
+    {
+        // 检查是否已存在
+        if (DoorNetworkManager.Instance != null)
+        {
+            Debug.Log("门网络管理器已存在，跳过创建");
+            return;
+        }
+        
+        // 只有主机且网络已连接时才创建网络版本
+        if (PhotonNetwork.IsMasterClient && PhotonNetwork.IsConnected)
+        {
+            Debug.Log("作为主机创建网络门管理器");
+            
+            try
+            {
+                CreateDoorNetworkManager();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"创建网络门管理器失败: {e.Message}，创建简化版本");
+                CreateSimpleDoorNetworkManager();
+            }
+        }
+        else
+        {
+            Debug.Log("创建本地门管理器（非主机或未连接网络）");
+            CreateSimpleDoorNetworkManager();
+        }
+    }
+    
     private void CreateEmergencyDungeon()
     {
         Debug.Log("创建紧急备用地牢");
@@ -152,7 +316,8 @@ public class DungeonGenerator : MonoBehaviour
         // 创建单个房间
         Vector3 roomPos = Vector3.zero;
         DungeonRoom emergencyRoom = new DungeonRoom(0, Vector2Int.zero, roomPos, RoomType.Start);
-        emergencyRoom.doorConfig = CreateDefaultDoorConfig();
+        emergencyRoom.doorConfig = null; // 将在房间实例化时设置
+        emergencyRoom.doorConfigData = null; // 紧急情况下使用预制体默认配置
         
         rooms.Add(0, emergencyRoom);
         
@@ -391,34 +556,39 @@ public class DungeonGenerator : MonoBehaviour
                 }
             }
             
-            // 安全的门配置创建
+            // 创建简单的门配置数据结构
             try
             {
-                RoomDoorConfiguration config = new RoomDoorConfiguration();
-                config.hasUpDoor = hasUp;
-                config.hasDownDoor = hasDown;
-                config.hasLeftDoor = hasLeft;
-                config.hasRightDoor = hasRight;
+                // 不能直接new MonoBehaviour，所以创建一个临时的门配置数据
+                var tempConfig = new DoorConfigData
+                {
+                    hasUpDoor = hasUp,
+                    hasDownDoor = hasDown,
+                    hasLeftDoor = hasLeft,
+                    hasRightDoor = hasRight
+                };
                 
-                room.doorConfig = config;
+                // 将临时配置存储到room中（稍后会在实例化时应用）
+                room.doorConfigData = tempConfig;
                 
-                int configID = config.GetConfigurationID();
-                // Debug.Log($"房间 {room.roomID} 门配置: 上{hasUp} 下{hasDown} 左{hasLeft} 右{hasRight} (配置ID: {configID})");
+                int configID = tempConfig.GetConfigurationID();
+                Debug.Log($"房间 {room.roomID} 门配置: 上{hasUp} 下{hasDown} 左{hasLeft} 右{hasRight} (配置ID: {configID})");
                 
-                // ✅ 验证门配置与连接匹配
-                ValidateRoomDoorConfiguration(room);
+                // 验证门配置与连接匹配
+                ValidateRoomDoorConfigurationData(room, tempConfig);
             }
             catch (System.Exception e)
             {
                 Debug.LogError($"创建房间 {room.roomID} 门配置失败: {e.Message}");
                 
-                // 创建默认配置
-                room.doorConfig = CreateDefaultDoorConfig();
+                // 设置为null，将在房间实例化时从组件获取
+                room.doorConfig = null;
+                room.doorConfigData = null;
             }
         }
     }
 
-    // ✅ 新增：验证房间门配置与连接的一致性
+    // 验证房间门配置与连接的一致性
     private void ValidateRoomDoorConfiguration(DungeonRoom room)
     {
         if (room.doorConfig == null) return;
@@ -454,42 +624,92 @@ public class DungeonGenerator : MonoBehaviour
             
             if (!hasDoor)
             {
-                Debug.LogError($"❌ 房间 {room.roomID} 缺少必需的 {requiredDoor} 门！连接ID: {connectionID}");
+                Debug.LogError($" 房间 {room.roomID} 缺少必需的 {requiredDoor} 门！连接ID: {connectionID}");
             }
             else
             {
-                Debug.Log($"✅ 房间 {room.roomID} {requiredDoor} 门配置正确");
-                         }
+                Debug.Log($" 房间 {room.roomID} {requiredDoor} 门配置正确");
+            }
          }
      }
+     
+     // 验证房间门配置数据与连接的一致性
+     private void ValidateRoomDoorConfigurationData(DungeonRoom room, DoorConfigData configData)
+     {
+         if (configData == null) return;
+
+         foreach (int connectionID in room.connectionIDs)
+         {
+             if (!connections.ContainsKey(connectionID)) continue;
+             
+             RoomConnection connection = connections[connectionID];
+             DoorDirection requiredDoor;
+             
+             if (connection.fromRoomID == room.roomID)
+             {
+                 requiredDoor = connection.fromDoor;
+             }
+             else if (connection.toRoomID == room.roomID)
+             {
+                 requiredDoor = connection.toDoor;
+             }
+             else
+             {
+                 continue;
+             }
+             
+             bool hasDoor = false;
+             switch (requiredDoor)
+             {
+                 case DoorDirection.Up: hasDoor = configData.hasUpDoor; break;
+                 case DoorDirection.Down: hasDoor = configData.hasDownDoor; break;
+                 case DoorDirection.Left: hasDoor = configData.hasLeftDoor; break;
+                 case DoorDirection.Right: hasDoor = configData.hasRightDoor; break;
+             }
+             
+             if (!hasDoor)
+             {
+                 Debug.LogError($" 房间 {room.roomID} 缺少必需的 {requiredDoor} 门！连接ID: {connectionID}");
+             }
+             else
+             {
+                 Debug.Log($" 房间 {room.roomID} {requiredDoor} 门配置正确");
+             }
+          }
+      }
 
    
 
-    // ✅ 验证房间是否有指定方向的门
+    // 验证房间是否有指定方向的门
     private bool ValidateRoomHasDoor(DungeonRoom room, DoorDirection direction)
     {
-        if (room.doorConfig == null) return false;
-        
-        switch (direction)
+        // 优先使用doorConfigData，如果没有则使用doorConfig
+        if (room.doorConfigData != null)
         {
-            case DoorDirection.Up: return room.doorConfig.hasUpDoor;
-            case DoorDirection.Down: return room.doorConfig.hasDownDoor;
-            case DoorDirection.Left: return room.doorConfig.hasLeftDoor;
-            case DoorDirection.Right: return room.doorConfig.hasRightDoor;
-            default: return false;
+            switch (direction)
+            {
+                case DoorDirection.Up: return room.doorConfigData.hasUpDoor;
+                case DoorDirection.Down: return room.doorConfigData.hasDownDoor;
+                case DoorDirection.Left: return room.doorConfigData.hasLeftDoor;
+                case DoorDirection.Right: return room.doorConfigData.hasRightDoor;
+                default: return false;
+            }
         }
+        else if (room.doorConfig != null)
+        {
+            switch (direction)
+            {
+                case DoorDirection.Up: return room.doorConfig.hasUpDoor;
+                case DoorDirection.Down: return room.doorConfig.hasDownDoor;
+                case DoorDirection.Left: return room.doorConfig.hasLeftDoor;
+                case DoorDirection.Right: return room.doorConfig.hasRightDoor;
+                default: return false;
+            }
+        }
+        
+        return false;
     }
 
-    // 创建默认门配置
-    private RoomDoorConfiguration CreateDefaultDoorConfig()
-    {
-        RoomDoorConfiguration config = new RoomDoorConfiguration();
-        config.hasUpDoor = false;
-        config.hasDownDoor = false;
-        config.hasLeftDoor = false;
-        config.hasRightDoor = false;
-        return config;
-    }
 
     private bool HasPrefabForConfig(RoomType roomType, int configID)
     {
@@ -603,16 +823,31 @@ public class DungeonGenerator : MonoBehaviour
 
     private bool HasDoorInDirection(DungeonRoom room, DoorDirection direction)
     {
-        if (room.doorConfig == null) return false;
-        
-        switch (direction)
+        // 优先使用doorConfigData，如果没有则使用doorConfig
+        if (room.doorConfigData != null)
         {
-            case DoorDirection.Up: return room.doorConfig.hasUpDoor;
-            case DoorDirection.Down: return room.doorConfig.hasDownDoor;
-            case DoorDirection.Left: return room.doorConfig.hasLeftDoor;
-            case DoorDirection.Right: return room.doorConfig.hasRightDoor;
-            default: return false;
+            switch (direction)
+            {
+                case DoorDirection.Up: return room.doorConfigData.hasUpDoor;
+                case DoorDirection.Down: return room.doorConfigData.hasDownDoor;
+                case DoorDirection.Left: return room.doorConfigData.hasLeftDoor;
+                case DoorDirection.Right: return room.doorConfigData.hasRightDoor;
+                default: return false;
+            }
         }
+        else if (room.doorConfig != null)
+        {
+            switch (direction)
+            {
+                case DoorDirection.Up: return room.doorConfig.hasUpDoor;
+                case DoorDirection.Down: return room.doorConfig.hasDownDoor;
+                case DoorDirection.Left: return room.doorConfig.hasLeftDoor;
+                case DoorDirection.Right: return room.doorConfig.hasRightDoor;
+                default: return false;
+            }
+        }
+        
+        return false;
     }
 
     private DungeonRoom FindRoomAtGridPosition(Vector2Int gridPos)
@@ -698,11 +933,25 @@ public class DungeonGenerator : MonoBehaviour
         return config;
     }
     
+    /// <summary>
+    /// 实例化房间
+    /// </summary>
     private void InstantiateRooms()
     {
         foreach (var room in rooms.Values)
         {
-            int configID = room.doorConfig.GetConfigurationID();
+            // 使用doorConfigData来获取配置ID
+            int configID = 0; // 默认配置ID（无门）
+            if (room.doorConfigData != null)
+            {
+                configID = room.doorConfigData.GetConfigurationID();
+                Debug.Log($"房间 {room.roomID} 使用门配置ID: {configID} (上:{room.doorConfigData.hasUpDoor} 下:{room.doorConfigData.hasDownDoor} 左:{room.doorConfigData.hasLeftDoor} 右:{room.doorConfigData.hasRightDoor})");
+            }
+            else
+            {
+                Debug.LogWarning($"房间 {room.roomID} 的门配置数据为空，使用默认配置ID: {configID}");
+            }
+            
             GameObject roomPrefab = GetRoomPrefab(room.type, configID);
             
             if (roomPrefab != null)
@@ -714,12 +963,22 @@ public class DungeonGenerator : MonoBehaviour
                 RoomDoorConfiguration doorConfig = room.roomInstance.GetComponent<RoomDoorConfiguration>();
                 if (doorConfig != null)
                 {
-                    // 强制设置门配置以确保匹配
-                    doorConfig.hasUpDoor = room.doorConfig.hasUpDoor;
-                    doorConfig.hasDownDoor = room.doorConfig.hasDownDoor;
-                    doorConfig.hasLeftDoor = room.doorConfig.hasLeftDoor;
-                    doorConfig.hasRightDoor = room.doorConfig.hasRightDoor;
+                    // 如果有门配置数据，则应用到组件；否则保持预制体的默认设置
+                    if (room.doorConfigData != null)
+                    {
+                        // 强制设置门配置以确保匹配
+                        doorConfig.hasUpDoor = room.doorConfigData.hasUpDoor;
+                        doorConfig.hasDownDoor = room.doorConfigData.hasDownDoor;
+                        doorConfig.hasLeftDoor = room.doorConfigData.hasLeftDoor;
+                        doorConfig.hasRightDoor = room.doorConfigData.hasRightDoor;
+                        Debug.Log($"房间 {room.roomID} 应用门配置: 上{room.doorConfigData.hasUpDoor} 下{room.doorConfigData.hasDownDoor} 左{room.doorConfigData.hasLeftDoor} 右{room.doorConfigData.hasRightDoor}");
+                    }
+                    else
+                    {
+                        Debug.Log($"房间 {room.roomID} 使用预制体的默认门配置");
+                    }
                     
+                    // 更新房间的门配置引用
                     room.doorConfig = doorConfig;
                     
                     // Debug.Log($"房间 {room.roomID} 门配置: 上{doorConfig.hasUpDoor} 下{doorConfig.hasDownDoor} 左{doorConfig.hasLeftDoor} 右{doorConfig.hasRightDoor}");
@@ -789,11 +1048,20 @@ public class DungeonGenerator : MonoBehaviour
             RoomDoorConfiguration doorConfig = room.roomInstance.GetComponent<RoomDoorConfiguration>();
             if (doorConfig != null)
             {
-                // 强制设置正确的门配置
-                doorConfig.hasUpDoor = room.doorConfig.hasUpDoor;
-                doorConfig.hasDownDoor = room.doorConfig.hasDownDoor;
-                doorConfig.hasLeftDoor = room.doorConfig.hasLeftDoor;
-                doorConfig.hasRightDoor = room.doorConfig.hasRightDoor;
+                // 如果有门配置数据，则应用到组件；否则保持预制体的默认设置
+                if (room.doorConfigData != null)
+                {
+                    // 强制设置正确的门配置
+                    doorConfig.hasUpDoor = room.doorConfigData.hasUpDoor;
+                    doorConfig.hasDownDoor = room.doorConfigData.hasDownDoor;
+                    doorConfig.hasLeftDoor = room.doorConfigData.hasLeftDoor;
+                    doorConfig.hasRightDoor = room.doorConfigData.hasRightDoor;
+                    Debug.Log($"备用房间 {room.roomID} 应用门配置: 上{room.doorConfigData.hasUpDoor} 下{room.doorConfigData.hasDownDoor} 左{room.doorConfigData.hasLeftDoor} 右{room.doorConfigData.hasRightDoor}");
+                }
+                else
+                {
+                    Debug.Log($"备用房间 {room.roomID} 使用预制体的默认门配置");
+                }
                 
                 room.doorConfig = doorConfig;
                 
@@ -1495,7 +1763,7 @@ public class DungeonGenerator : MonoBehaviour
         Debug.Log("=== 传送测试完成 ===");
     }
 
-    // 新增：查找玩家所在房间
+    // 查找玩家所在房间
     private DungeonRoom FindRoomContainingPlayer(GameObject player)
     {
         Vector3 playerPos = player.transform.position;
@@ -1513,7 +1781,9 @@ public class DungeonGenerator : MonoBehaviour
         return null;
     }
 
-    // 新增：手动传送玩家
+    /// <summary>
+    /// 手动传送玩家
+    /// </summary>
     private System.Collections.IEnumerator ManualTeleportPlayer(GameObject player, int targetRoomID)
     {
         DungeonRoom targetRoom = GetRoom(targetRoomID);
@@ -1539,7 +1809,9 @@ public class DungeonGenerator : MonoBehaviour
         Debug.Log("手动传送完成");
     }
 
-    // 新增：强制更新摄像头
+    /// <summary>
+    /// 强制更新摄像头
+    /// </summary>
     private void ForceCameraUpdate()
     {
         var brain = Camera.main?.GetComponent<CinemachineBrain>();
@@ -1554,7 +1826,9 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：确认摄像头切换
+    /// <summary>
+    /// 确认摄像头切换
+    /// </summary>
     private System.Collections.IEnumerator ConfirmCameraSwitch()
     {
         yield return null; // 等待一帧
@@ -1570,7 +1844,9 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：清理门触发器
+    /// <summary>
+    /// 清理门触发器
+    /// </summary>
     private void ClearDoorTriggers()
     {
         GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
@@ -1584,7 +1860,9 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：获取特定连接的门触发器
+    /// <summary>
+    /// 获取特定连接的门触发器
+    /// </summary>
     public RoomTeleporter[] GetDoorTriggersForConnection(int connectionID)
     {
         List<RoomTeleporter> teleporters = new List<RoomTeleporter>();
@@ -1606,7 +1884,9 @@ public class DungeonGenerator : MonoBehaviour
         return teleporters.ToArray();
     }
 
-    // 新增：禁用特定房间的所有门触发器
+    /// <summary>
+    /// 禁用特定房间的所有门触发器
+    /// </summary>
     public void DisableRoomDoorTriggers(int roomID)
     {
         DungeonRoom room = GetRoom(roomID);
@@ -1622,7 +1902,9 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：启用特定房间的所有门触发器
+    /// <summary>
+    /// 启用特定房间的所有门触发器
+    /// </summary>
     public void EnableRoomDoorTriggers(int roomID)
     {
         DungeonRoom room = GetRoom(roomID);
@@ -1638,7 +1920,9 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：调试门触发器状态
+    /// <summary>
+    /// 调试门触发器状态
+    /// </summary>
     [ContextMenu("调试门触发器状态")]
     public void DebugDoorTriggerStatus()
     {
@@ -1661,7 +1945,9 @@ public class DungeonGenerator : MonoBehaviour
         Debug.Log("=== 门触发器状态调试完成 ===");
     }
 
-    // 新增：禁用所有门触发器
+    /// <summary>
+    /// 禁用所有门触发器
+    /// </summary>
     [ContextMenu("禁用所有门触发器")]
     public void DisableAllDoorTriggers()
     {
@@ -1677,7 +1963,9 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：启用所有门触发器
+    /// <summary>
+    /// 启用所有门触发器
+    /// </summary>
     [ContextMenu("启用所有门触发器")]
     public void EnableAllDoorTriggers()
     {
@@ -1693,7 +1981,9 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
-    // 新增：调试房间摄像头
+    /// <summary>
+    /// 调试房间摄像头
+    /// </summary>
     [ContextMenu("调试房间摄像头")]
     public void DebugRoomCameras()
     {
@@ -1716,7 +2006,9 @@ public class DungeonGenerator : MonoBehaviour
         Debug.Log("=== 房间摄像头调试完成 ===");
     }
 
-    // 新增：验证所有房间都有摄像头
+    /// <summary>
+    /// 验证所有房间都有摄像头
+    /// </summary>
     [ContextMenu("验证房间摄像头")]
     public void ValidateRoomCameras()
     {
@@ -1735,13 +2027,55 @@ public class DungeonGenerator : MonoBehaviour
         
         if (allValid)
         {
-            Debug.Log("✅ 所有房间都有摄像头");
+            Debug.Log("所有房间都有摄像头");
         }
         else
         {
-            Debug.LogError("❌ 部分房间缺少摄像头");
+            Debug.LogError("部分房间缺少摄像头");
         }
         
         Debug.Log("=== 验证完成 ===");
+    }
+    
+    /// <summary>
+    /// 调试房间门配置生成
+    /// </summary>
+    [ContextMenu("调试房间门配置生成")]
+    public void DebugRoomDoorGeneration()
+    {
+        Debug.Log("=== 房间门配置生成调试 ===");
+        
+        foreach (var room in rooms.Values)
+        {
+            Debug.Log($"房间 {room.roomID} ({room.type}):");
+            Debug.Log($"  网格位置: {room.gridPosition}");
+            Debug.Log($"  世界位置: {room.worldPosition}");
+            Debug.Log($"  连接数量: {room.connectionIDs.Count}");
+            
+            if (room.doorConfigData != null)
+            {
+                int configID = room.doorConfigData.GetConfigurationID();
+                Debug.Log($"  门配置ID: {configID}");
+                Debug.Log($"  门配置: 上{room.doorConfigData.hasUpDoor} 下{room.doorConfigData.hasDownDoor} 左{room.doorConfigData.hasLeftDoor} 右{room.doorConfigData.hasRightDoor}");
+            }
+            else
+            {
+                Debug.LogWarning($"  门配置数据为空!");
+            }
+            
+            // 显示连接信息
+            foreach (int connectionID in room.connectionIDs)
+            {
+                if (connections.ContainsKey(connectionID))
+                {
+                    RoomConnection conn = connections[connectionID];
+                    Debug.Log($"  连接 {connectionID}: 房间{conn.fromRoomID}({conn.fromDoor}) <-> 房间{conn.toRoomID}({conn.toDoor})");
+                }
+            }
+            
+            Debug.Log($"  实例预制体: {room.roomInstance?.name ?? "未实例化"}");
+        }
+        
+        Debug.Log("=== 调试完成 ===");
     }
 } 
