@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using Photon.Pun;
 
 public class DungeonRoomInstantiator
 {
@@ -93,6 +94,12 @@ public class DungeonRoomInstantiator
             dungeonRoom.isEndRoom = (room.type == DungeonLayoutGenerator.RoomType.End);
             dungeonRoom.isBossRoom = (room.type == DungeonLayoutGenerator.RoomType.Boss);
             
+            // 配置PhotonView（如果存在）
+            SetupRoomPhotonView(room.roomInstance);
+            
+            // 配置RoomEnemyController（如果存在）
+            SetupRoomEnemyController(room.roomInstance, room.roomID);
+            
             Debug.Log($"设置房间 {room.roomID} 类型: {room.type}");
         }
         else
@@ -168,6 +175,55 @@ public class DungeonRoomInstantiator
             case DungeonLayoutGenerator.RoomType.Treasure: return treasureRoomVariants;
             case DungeonLayoutGenerator.RoomType.Shop: return shopRoomVariants;
             default: return roomPrefabs;
+        }
+    }
+    
+    /// <summary>
+    /// 配置房间的PhotonView
+    /// </summary>
+    private void SetupRoomPhotonView(GameObject roomInstance)
+    {
+        PhotonView photonView = roomInstance.GetComponent<PhotonView>();
+        if (photonView != null && PhotonNetwork.IsConnected)
+        {
+            // 为运行时生成的房间分配动态ViewID
+            if (photonView.ViewID == 0)
+            {
+                bool success = PhotonNetwork.AllocateSceneViewID(photonView);
+                if (success)
+                {
+                    Debug.Log($"为房间 {roomInstance.name} 成功分配PhotonView ID: {photonView.ViewID}");
+                }
+                else
+                {
+                    Debug.LogWarning($"为房间 {roomInstance.name} 分配PhotonView ID失败");
+                }
+            }
+            
+            // 确保PhotonView配置正确
+            photonView.Synchronization = ViewSynchronization.UnreliableOnChange;
+            photonView.enabled = true;
+        }
+    }
+    
+    /// <summary>
+    /// 配置房间的敌人控制器
+    /// </summary>
+    private void SetupRoomEnemyController(GameObject roomInstance, int roomID)
+    {
+        RoomEnemyController roomController = roomInstance.GetComponent<RoomEnemyController>();
+        if (roomController != null)
+        {
+            // 设置房间ID
+            roomController.roomID = roomID;
+            
+            // 注册到EnemyManager
+            if (EnemyManager.Instance != null)
+            {
+                EnemyManager.Instance.RegisterRoomController(roomController);
+            }
+            
+            Debug.Log($"配置房间 {roomID} 的敌人控制器");
         }
     }
 } 

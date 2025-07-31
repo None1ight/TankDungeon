@@ -38,6 +38,7 @@ Transform:
   - {fileID: 41813130288332204}
   - {fileID: 7540180845425317499}
   - {fileID: 605075965495396261}
+  - {fileID: 388146077879458566}
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -165,7 +166,7 @@ Rigidbody2D:
   m_Interpolate: 0
   m_SleepingMode: 1
   m_CollisionDetection: 0
-  m_Constraints: 0
+  m_Constraints: 4
 --- !u!61 &7655197564905818954
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -503,6 +504,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Turret_0_lv1
       objectReference: {fileID: 0}
+    - target: {fileID: 4046859890647214983, guid: 203f0cb12c0d64b37ae2aad3800f9200, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6412846711454759187, guid: 203f0cb12c0d64b37ae2aad3800f9200, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 203f0cb12c0d64b37ae2aad3800f9200, type: 3}
 --- !u!4 &605075965495396261 stripped
@@ -514,4 +523,70 @@ Transform:
 Transform:
   m_CorrespondingSourceObject: {fileID: 5392046164424673970, guid: 203f0cb12c0d64b37ae2aad3800f9200, type: 3}
   m_PrefabInstance: {fileID: 1381628653212967527}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &2174066949650071236
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    m_TransformParent: {fileID: 5752822727496735888}
+    m_Modifications:
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_RootOrder
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4046859890647214983, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_Name
+      value: Turret_3_lv3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4046859890647214983, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+--- !u!4 &388146077879458566 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1966153917447824834, guid: bcd93d4ed35b54cf59a273ad5c4eaaa0, type: 3}
+  m_PrefabInstance: {fileID: 2174066949650071236}
   m_PrefabAsset: {fileID: 0}

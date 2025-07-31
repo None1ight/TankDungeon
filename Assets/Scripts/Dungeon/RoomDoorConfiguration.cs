@@ -369,30 +369,30 @@ public class RoomDoorConfiguration : MonoBehaviourPun
     {
         bool shouldBlock = currentState != DoorState.Open;
         
-        Debug.Log($"🔍 验证门碰撞器状态: 应该阻挡={shouldBlock}");
+        Debug.Log($"验证门碰撞器状态: 应该阻挡={shouldBlock}");
         
         if (upDoor != null && hasUpDoor)
         {
             Collider2D col = upDoor.GetComponent<Collider2D>();
-            Debug.Log($"   上门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
+            // Debug.Log($"   上门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
         }
         
         if (downDoor != null && hasDownDoor)
         {
             Collider2D col = downDoor.GetComponent<Collider2D>();
-            Debug.Log($"   下门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
+            // Debug.Log($"   下门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
         }
         
         if (leftDoor != null && hasLeftDoor)
         {
             Collider2D col = leftDoor.GetComponent<Collider2D>();
-            Debug.Log($"   左门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
+            //Debug.Log($"   左门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
         }
         
         if (rightDoor != null && hasRightDoor)
         {
             Collider2D col = rightDoor.GetComponent<Collider2D>();
-            Debug.Log($"   右门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
+            //Debug.Log($"   右门碰撞器: 存在={col != null}, 启用={col?.enabled}, 应该启用={shouldBlock}");
         }
     }
     

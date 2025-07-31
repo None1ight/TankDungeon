@@ -357,4 +357,22 @@ public class EnemyManager : MonoBehaviourPun
         
         Debug.Log("强制清理所有房间的敌人");
     }
+    
+    /// <summary>
+    /// 通过EnemyManager启动房间敌人生成（用于运行时生成的房间）
+    /// </summary>
+    [PunRPC]
+    public void StartRoomSpawning(int roomID)
+    {
+        RoomEnemyController controller = GetRoomController(roomID);
+        if (controller != null)
+        {
+            controller.StartEnemySpawning();
+            Debug.Log($"通过EnemyManager启动房间 {roomID} 的敌人生成");
+        }
+        else
+        {
+            Debug.LogWarning($"无法找到房间 {roomID} 的控制器");
+        }
+    }
 } 

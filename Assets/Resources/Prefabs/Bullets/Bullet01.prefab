@@ -14,9 +14,9 @@ GameObject:
   - component: {fileID: 6007076275483373375}
   - component: {fileID: 7169063197994431766}
   - component: {fileID: 8092305731664812305}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: Bullet01
-  m_TagString: Untagged
+  m_TagString: Bullet
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -74,11 +74,19 @@ MonoBehaviour:
   damage: 25
   lifetime: 5
   destroyOnHit: 1
+  canBounce: 0
+  maxBounces: 0
+  currentBounces: 0
+  canPenetrate: 0
+  maxPenetrations: 0
+  currentPenetrations: 0
+  destroyOnWallHit: 1
   hitEffect: {fileID: 0}
   trailEffect: {fileID: 0}
+  bounceEffect: {fileID: 0}
   hitLayers:
     serializedVersion: 2
-    m_Bits: 23
+    m_Bits: 407
 --- !u!212 &6007076275483373375
 SpriteRenderer:
   m_ObjectHideFlags: 0

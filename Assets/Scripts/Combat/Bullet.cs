@@ -38,8 +38,8 @@ public class Bullet : MonoBehaviourPun
     {
         rb = GetComponent<Rigidbody2D>();
         
-        // 检查是否是网络子弹
-        isNetworkBullet = (photonView != null && PhotonNetwork.IsConnected && PhotonNetwork.InRoom);
+        // 检查是否是网络子弹（更准确的检测）
+        isNetworkBullet = (photonView != null && PhotonNetwork.IsConnected && PhotonNetwork.InRoom && photonView.ViewID > 0);
         
         // 添加轨迹效果
         if (trailEffect != null)
@@ -113,10 +113,17 @@ public class Bullet : MonoBehaviourPun
 
     private void OnTriggerEnter2D(Collider2D other)
     {
+        Debug.Log($"[子弹触发] 检测到碰撞: {other.gameObject.name}, Layer: {other.gameObject.layer}");
+        
         // ✅ 改进的碰撞检查
         if (ShouldHandleCollision())
         {
+            Debug.Log($"[子弹触发] 通过碰撞检查，开始处理碰撞");
             HandleCollision(other);
+        }
+        else
+        {
+            Debug.Log($"[子弹触发] 未通过碰撞检查 - 网络子弹: {isNetworkBullet}, 是否拥有者: {(photonView != null ? photonView.IsMine : "null")}");
         }
     }
 
@@ -129,28 +136,41 @@ public class Bullet : MonoBehaviourPun
         }
     }
     
-    // ✅ 新增：碰撞处理检查
+    // 碰撞处理检查
     private bool ShouldHandleCollision()
     {
-        if (isNetworkBullet)
+        // 检查是否是真正的网络子弹（通过PhotonNetwork.Instantiate创建）
+        bool isTrueNetworkBullet = (photonView != null && PhotonNetwork.IsConnected && PhotonNetwork.InRoom && photonView.ViewID > 0);
+        
+        Debug.Log($"[碰撞检查] 网络状态 - 连接: {PhotonNetwork.IsConnected}, 房间: {PhotonNetwork.InRoom}, photonView: {photonView != null}, ViewID: {(photonView != null ? photonView.ViewID.ToString() : "null")}, 真正网络子弹: {isTrueNetworkBullet}");
+        
+        if (isTrueNetworkBullet)
         {
-            // 网络模式：只有拥有者处理碰撞
-            return photonView != null && photonView.IsMine;
+            // 真正的网络子弹：只有拥有者处理碰撞
+            bool canHandle = photonView.IsMine;
+            Debug.Log($"[碰撞检查] 网络子弹 - 是否拥有者: {canHandle}");
+            return canHandle;
         }
         else
         {
-            // 单机模式：直接处理
+            // 本地子弹或单机模式：直接处理
+            Debug.Log($"[碰撞检查] 本地子弹 - 允许处理碰撞");
             return true;
         }
     }
 
     private void HandleCollision(Collider2D other)
     {
-        // 检查是否在命中层级中
-        if (!IsInLayerMask(other.gameObject, hitLayers))
+        Debug.Log($"[碰撞处理] 开始处理 {other.gameObject.name} 的碰撞");
+        
+        // 检查是否在命中层级中 (临时禁用层级检查)
+        if (false && !IsInLayerMask(other.gameObject, hitLayers))
         {
+            Debug.Log($"[碰撞处理] {other.gameObject.name} 不在命中层级中 - Layer: {other.gameObject.layer}, hitLayers: {hitLayers.value}");
             return;
         }
+        
+        Debug.Log($"[碰撞处理] {other.gameObject.name} 通过层级检查");
         
         // 避免击中自己
         PlayerController player = other.GetComponent<PlayerController>();
@@ -170,8 +190,13 @@ public class Bullet : MonoBehaviourPun
         NetworkEnemy enemy = other.GetComponent<NetworkEnemy>();
         if (enemy != null)
         {
+            Debug.Log($"[敌人碰撞] 找到敌人组件: {enemy.name}, 开始处理伤害");
             HandleEnemyCollision(enemy);
             return;
+        }
+        else
+        {
+            Debug.Log($"[敌人碰撞] {other.gameObject.name} 没有 NetworkEnemy 组件");
         }
         
         // 处理玩家碰撞
@@ -232,13 +257,17 @@ public class Bullet : MonoBehaviourPun
     
     private void HandleEnemyCollision(NetworkEnemy enemy)
     {
+        Debug.Log($"[敌人伤害] 开始处理敌人 {enemy.name} 的伤害，伤害值: {damage}");
+        
         // 造成伤害
             if (photonView != null && PhotonNetwork.IsConnected)
             {
-                enemy.photonView.RPC("TakeDamage", RpcTarget.All, damage, ownerID);
+                Debug.Log($"[敌人伤害] 网络模式 - 通过RPC造成伤害");
+                enemy.photonView.RPC("TakeDamageRPC", RpcTarget.All, damage, ownerID);
             }
             else
             {
+                Debug.Log($"[敌人伤害] 单机模式 - 直接造成伤害");
                 enemy.TakeDamage(damage, ownerID);
             }
             
@@ -253,16 +282,22 @@ public class Bullet : MonoBehaviourPun
         if (canPenetrate && currentPenetrations < maxPenetrations)
         {
             currentPenetrations++;
-            Debug.Log($"子弹穿透! 穿透次数: {currentPenetrations}/{maxPenetrations}");
+            Debug.Log($"[子弹穿透] 子弹穿透! 穿透次数: {currentPenetrations}/{maxPenetrations}");
         }
-        else if (destroyOnHit)
-            {
-                DestroyBullet();
-            }
-        }
-        
-    private void HandlePlayerCollision(PlayerController player)
+        else
         {
+            Debug.Log($"[子弹销毁] 无法穿透或已达穿透上限，销毁子弹");
+            // 无法穿透或已达穿透上限，销毁子弹
+            DestroyBullet();
+        }
+        }
+
+    /// <summary>
+    /// 处理子弹与玩家碰撞的逻辑
+    /// </summary>
+    /// <param name="player">与子弹发生碰撞的玩家控制器实例</param>
+    private void HandlePlayerCollision(PlayerController player)
+    {
             player.TakeDamage(damage);
             
             if (destroyOnHit)

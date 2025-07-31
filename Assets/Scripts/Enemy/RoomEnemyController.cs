@@ -43,7 +43,9 @@ public class RoomEnemyController : MonoBehaviourPun
         Elite,      // 精英房间
         Boss,       // Boss房间
         Start,      // 起始房间
-        End         // 结束房间
+        End,        // 结束房间
+        Shop,       // 商店房间
+        Treasure    // 宝藏房间
     }
     
     private void Awake()
@@ -143,14 +145,30 @@ public class RoomEnemyController : MonoBehaviourPun
         
         playerInRoom = true;
         
-        // 起始房间和已清理房间不生成敌人
-        if (roomType == RoomType.Start || roomCleared)
+        // 检查房间是否应该生成敌人
+        if (!ShouldSpawnEnemies())
             return;
         
         // 主机负责生成逻辑
         if (PhotonNetwork.IsMasterClient)
         {
-            photonView.RPC("StartEnemySpawning", RpcTarget.All);
+            // 对于运行时生成的房间，直接调用方法而不是RPC
+            if (photonView != null && photonView.ViewID != 0)
+            {
+                // 有效的PhotonView，使用RPC
+                photonView.RPC("StartEnemySpawning", RpcTarget.All);
+            }
+            else
+            {
+                // 运行时生成的房间，直接调用本地方法，然后通过网络事件同步
+                StartEnemySpawning();
+                
+                // 通过EnemyManager通知其他客户端
+                if (EnemyManager.Instance != null && EnemyManager.Instance.photonView != null)
+                {
+                    EnemyManager.Instance.photonView.RPC("StartRoomSpawning", RpcTarget.Others, roomID);
+                }
+            }
         }
         
         Debug.Log($"玩家进入房间 {roomID}");
@@ -176,7 +194,7 @@ public class RoomEnemyController : MonoBehaviourPun
     /// 开始敌人生成
     /// </summary>
     [PunRPC]
-    private void StartEnemySpawning()
+    public void StartEnemySpawning()
     {
         if (spawningActive || roomCleared) return;
         
@@ -194,7 +212,7 @@ public class RoomEnemyController : MonoBehaviourPun
     /// 停止敌人生成
     /// </summary>
     [PunRPC]
-    private void StopEnemySpawning()
+    public void StopEnemySpawning()
     {
         spawningActive = false;
         
@@ -212,22 +230,27 @@ public class RoomEnemyController : MonoBehaviourPun
     /// </summary>
     private IEnumerator SpawnEnemiesCoroutine()
     {
+        // 获取房间类型配置
+        EnemySpawnConfig spawnConfig = GetSpawnConfigForRoomType();
+        
+        Debug.Log($"房间 {roomID} ({roomType}) 开始生成敌人，配置：最大敌人={spawnConfig.maxEnemies}, 间隔={spawnConfig.spawnInterval}s");
+        
         // 初始延迟
         yield return new WaitForSeconds(spawnDelay);
         
         int spawnedCount = 0;
         
-        while (spawningActive && spawnedCount < maxEnemies)
+        while (spawningActive && spawnedCount < spawnConfig.maxEnemies)
         {
             // 检查当前活跃敌人数量
-            if (activeEnemies.Count < maxEnemies)
+            if (activeEnemies.Count < spawnConfig.maxEnemies)
             {
-                SpawnSingleEnemy();
+                SpawnSingleEnemyWithConfig(spawnConfig);
                 spawnedCount++;
             }
             
-            // 应用难度调整的生成间隔
-            float adjustedInterval = spawnInterval / (difficultyConfig?.spawnRateMultiplier ?? 1f);
+            // 应用难度和房间类型调整的生成间隔
+            float adjustedInterval = spawnConfig.spawnInterval / (difficultyConfig?.spawnRateMultiplier ?? 1f);
             yield return new WaitForSeconds(adjustedInterval);
         }
         
@@ -248,9 +271,24 @@ public class RoomEnemyController : MonoBehaviourPun
         // 选择生成点
         Transform spawnPoint = SelectSpawnPoint();
         
+        // 获取Resources路径
+        string resourcePath;
+        
+#if UNITY_EDITOR
+        resourcePath = GetEnemyResourcePath(enemyPrefab);
+#else
+        resourcePath = GetEnemyResourcePathRuntime(enemyPrefab);
+#endif
+        
+        if (string.IsNullOrEmpty(resourcePath))
+        {
+            Debug.LogError($"无法获取敌人预制体的Resources路径: {enemyPrefab.name}");
+            return;
+        }
+        
         // 网络实例化
         GameObject enemyObj = PhotonNetwork.Instantiate(
-            enemyPrefab.name, 
+            resourcePath, 
             spawnPoint.position, 
             spawnPoint.rotation
         );
@@ -264,6 +302,53 @@ public class RoomEnemyController : MonoBehaviourPun
         }
         
         Debug.Log($"房间 {roomID} 生成敌人: {enemyPrefab.name}");
+    }
+    
+    /// <summary>
+    /// 根据房间配置生成单个敌人
+    /// </summary>
+    private void SpawnSingleEnemyWithConfig(EnemySpawnConfig config)
+    {
+        if (enemyPrefabs == null || enemyPrefabs.Length == 0) return;
+        
+        // 选择敌人类型（根据房间配置）
+        GameObject enemyPrefab = SelectEnemyPrefabWithConfig(config);
+        if (enemyPrefab == null) return;
+        
+        // 选择生成点
+        Transform spawnPoint = SelectSpawnPoint();
+        
+        // 获取Resources路径
+        string resourcePath;
+        
+#if UNITY_EDITOR
+        resourcePath = GetEnemyResourcePath(enemyPrefab);
+#else
+        resourcePath = GetEnemyResourcePathRuntime(enemyPrefab);
+#endif
+        
+        if (string.IsNullOrEmpty(resourcePath))
+        {
+            Debug.LogError($"无法获取敌人预制体的Resources路径: {enemyPrefab.name}");
+            return;
+        }
+        
+        // 网络实例化
+        GameObject enemyObj = PhotonNetwork.Instantiate(
+            resourcePath, 
+            spawnPoint.position, 
+            spawnPoint.rotation
+        );
+        
+        // 配置敌人
+        NetworkEnemy enemy = enemyObj.GetComponent<NetworkEnemy>();
+        if (enemy != null)
+        {
+            ConfigureSpawnedEnemyWithConfig(enemy, config);
+            RegisterEnemy(enemy);
+        }
+        
+        Debug.Log($"房间 {roomID} ({roomType}) 生成敌人: {enemyPrefab.name}");
     }
     
     /// <summary>
@@ -289,6 +374,33 @@ public class RoomEnemyController : MonoBehaviourPun
         
         // 默认随机选择
         return enemyPrefabs[UnityEngine.Random.Range(0, enemyPrefabs.Length)];
+    }
+    
+    /// <summary>
+    /// 根据房间配置选择敌人预制体
+    /// </summary>
+    private GameObject SelectEnemyPrefabWithConfig(EnemySpawnConfig config)
+    {
+        if (config.preferredEnemyTypes != null && config.preferredEnemyTypes.Length > 0)
+        {
+            // 优先选择配置中指定的敌人类型
+            NetworkEnemy.EnemyType targetType = config.preferredEnemyTypes[
+                UnityEngine.Random.Range(0, config.preferredEnemyTypes.Length)
+            ];
+            
+            // 查找对应类型的预制体
+            foreach (GameObject prefab in enemyPrefabs)
+            {
+                NetworkEnemy enemy = prefab.GetComponent<NetworkEnemy>();
+                if (enemy != null && enemy.enemyType == targetType)
+                {
+                    return prefab;
+                }
+            }
+        }
+        
+        // 如果没找到指定类型，回退到默认选择
+        return SelectEnemyPrefab();
     }
     
     /// <summary>
@@ -325,6 +437,45 @@ public class RoomEnemyController : MonoBehaviourPun
                 enemy.enemyLevel = Mathf.Max(enemy.enemyLevel, 5);
                 break;
         }
+    }
+    
+    /// <summary>
+    /// 根据房间配置配置生成的敌人
+    /// </summary>
+    private void ConfigureSpawnedEnemyWithConfig(NetworkEnemy enemy, EnemySpawnConfig config)
+    {
+        // 设置房间ID
+        enemy.spawnRoomID = roomID;
+        
+        // 应用难度配置
+        if (difficultyConfig != null)
+        {
+            enemy.ApplyDifficultyConfig(difficultyConfig);
+        }
+        
+        // 根据房间类型和配置设置特殊属性
+        switch (roomType)
+        {
+            case RoomType.Normal:
+                // 普通房间敌人无特殊设置
+                break;
+                
+            case RoomType.Elite:
+                // 精英房间的敌人有概率成为精英
+                if (config.allowEliteEnemies && UnityEngine.Random.value < 0.7f)
+                {
+                    enemy.isEliteEnemy = true;
+                    enemy.enemyLevel = Mathf.Max(enemy.enemyLevel, 2);
+                }
+                break;
+                
+            case RoomType.Boss:
+                // Boss房间的敌人等级较高
+                enemy.enemyLevel = Mathf.Max(enemy.enemyLevel, 5);
+                break;
+        }
+        
+        Debug.Log($"配置敌人: 房间{roomID}({roomType}), 敌人类型:{enemy.enemyType}, 等级:{enemy.enemyLevel}, 精英:{enemy.isEliteEnemy}");
     }
     
     /// <summary>
@@ -374,9 +525,24 @@ public class RoomEnemyController : MonoBehaviourPun
     /// </summary>
     private void CheckRoomCleared()
     {
-        if (!roomCleared && activeEnemies.Count == 0 && !spawningActive)
+        // 如果房间已经被标记为清理完成，直接返回
+        if (roomCleared) return;
+        
+        // 检查是否还有活跃的敌人
+        if (activeEnemies.Count == 0)
         {
-            photonView.RPC("MarkRoomCleared", RpcTarget.All);
+            // 如果没有敌人且还在生成，先停止生成
+            if (spawningActive)
+            {
+                Debug.Log($"房间 {roomID} 没有活跃敌人，停止生成");
+                StopEnemySpawning();
+            }
+            
+            // 标记房间为已清理
+            if (PhotonNetwork.IsMasterClient)
+            {
+                photonView.RPC("MarkRoomCleared", RpcTarget.All);
+            }
         }
     }
     
@@ -435,6 +601,102 @@ public class RoomEnemyController : MonoBehaviourPun
     }
     
     /// <summary>
+    /// 判断房间是否应该生成敌人
+    /// </summary>
+    private bool ShouldSpawnEnemies()
+    {
+        // 房间已清理，不生成敌人
+        if (roomCleared)
+        {
+            Debug.Log($"房间 {roomID} 已清理，跳过敌人生成");
+            return false;
+        }
+        
+        // 根据房间类型判断
+        switch (roomType)
+        {
+            case RoomType.Start:
+                Debug.Log($"房间 {roomID} 是起始房间，不生成敌人");
+                return false;
+                
+            case RoomType.End:
+                Debug.Log($"房间 {roomID} 是结束房间，不生成敌人");
+                return false;
+                
+            case RoomType.Shop:
+                Debug.Log($"房间 {roomID} 是商店房间，不生成敌人");
+                return false;
+                
+            case RoomType.Treasure:
+                Debug.Log($"房间 {roomID} 是宝藏房间，不生成敌人");
+                return false;
+                
+            case RoomType.Boss:
+                Debug.Log($"房间 {roomID} 是Boss房间，暂时不生成小怪（等待后续配置）");
+                return false; // Boss房间暂时不生成小怪，等待后续专门配置
+                
+            case RoomType.Normal:
+                Debug.Log($"房间 {roomID} 是普通房间，开始生成敌人");
+                return true;
+                
+            case RoomType.Elite:
+                Debug.Log($"房间 {roomID} 是精英房间，开始生成精英敌人");
+                return true;
+                
+            default:
+                Debug.LogWarning($"房间 {roomID} 类型未识别: {roomType}，默认不生成敌人");
+                return false;
+        }
+    }
+    
+    /// <summary>
+    /// 根据房间类型获取敌人生成配置
+    /// </summary>
+    private EnemySpawnConfig GetSpawnConfigForRoomType()
+    {
+        switch (roomType)
+        {
+            case RoomType.Normal:
+                return new EnemySpawnConfig
+                {
+                    maxEnemies = this.maxEnemies,
+                    spawnInterval = 2f,
+                    allowEliteEnemies = false,
+                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Basic, NetworkEnemy.EnemyType.Fast }
+                };
+                
+            case RoomType.Elite:
+                return new EnemySpawnConfig
+                {
+                    maxEnemies = Mathf.Max(2, this.maxEnemies - 2), // 精英房间敌人数量稍少但更强
+                    spawnInterval = 3f,
+                    allowEliteEnemies = true,
+                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Tank, NetworkEnemy.EnemyType.Ranged, NetworkEnemy.EnemyType.Fast }
+                };
+                
+            default:
+                return new EnemySpawnConfig
+                {
+                    maxEnemies = this.maxEnemies,
+                    spawnInterval = 2f,
+                    allowEliteEnemies = false,
+                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Basic }
+                };
+        }
+    }
+    
+    /// <summary>
+    /// 敌人生成配置结构
+    /// </summary>
+    private class EnemySpawnConfig
+    {
+        public int maxEnemies;
+        public float spawnInterval;
+        public bool allowEliteEnemies;
+        public NetworkEnemy.EnemyType[] preferredEnemyTypes;
+    }
+    
+    /// <summary>
     /// 房间是否已清理
     /// </summary>
     public bool IsRoomCleared()
@@ -457,6 +719,86 @@ public class RoomEnemyController : MonoBehaviourPun
                 enemy.ApplyDifficultyConfig(difficultyConfig);
             }
         }
+    }
+    
+    /// <summary>
+    /// 获取敌人预制体在Resources文件夹中的路径（仅在编辑器中可用）
+    /// </summary>
+#if UNITY_EDITOR
+    private string GetEnemyResourcePath(GameObject enemyPrefab)
+    {
+        if (enemyPrefab == null) return null;
+        
+        // 获取预制体的完整路径
+        string assetPath = UnityEditor.AssetDatabase.GetAssetPath(enemyPrefab);
+        
+        if (string.IsNullOrEmpty(assetPath))
+        {
+            Debug.LogError($"无法获取预制体路径: {enemyPrefab.name}");
+            return null;
+        }
+        
+        // 检查是否在Resources文件夹中
+        int resourcesIndex = assetPath.IndexOf("Resources/");
+        if (resourcesIndex == -1)
+        {
+            Debug.LogError($"预制体不在Resources文件夹中: {assetPath}");
+            return null;
+        }
+        
+        // 提取Resources路径（去除Assets/...Resources/前缀和.prefab后缀）
+        string resourcePath = assetPath.Substring(resourcesIndex + "Resources/".Length);
+        if (resourcePath.EndsWith(".prefab"))
+        {
+            resourcePath = resourcePath.Substring(0, resourcePath.Length - ".prefab".Length);
+        }
+        
+        Debug.Log($"敌人预制体Resources路径: {resourcePath} (来源: {assetPath})");
+        return resourcePath;
+    }
+#endif
+    
+    /// <summary>
+    /// 运行时版本的获取Resources路径（不使用编辑器API）
+    /// </summary>
+    private string GetEnemyResourcePathRuntime(GameObject enemyPrefab)
+    {
+        if (enemyPrefab == null) return null;
+        
+        // 在运行时，我们需要预先配置好的路径映射
+        // 或者使用预制体名称在Resources中查找
+        string prefabName = enemyPrefab.name;
+        
+        // 尝试常见的敌人预制体路径（根据你的文件夹结构）
+        string[] possiblePaths = {
+            $"Prefabs/Enemy/{prefabName}",      // Assets/Resources/Prefabs/Enemy/
+            $"Enemy/{prefabName}",              // Assets/Resources/Enemy/
+            $"Enemies/{prefabName}",            // Assets/Resources/Enemies/
+            prefabName                          // 直接在Resources根目录
+        };
+        
+        foreach (string path in possiblePaths)
+        {
+            GameObject testLoad = Resources.Load<GameObject>(path);
+            if (testLoad != null)
+            {
+                Debug.Log($"✅ 找到敌人预制体路径: {path}");
+                return path;
+            }
+            else
+            {
+                Debug.Log($"🔍 尝试路径失败: {path}");
+            }
+        }
+        
+        Debug.LogError($"❌ 无法在Resources中找到敌人预制体: {prefabName}");
+        Debug.LogError($"请确保预制体位于以下路径之一：");
+        foreach (string path in possiblePaths)
+        {
+            Debug.LogError($"  - Assets/Resources/{path}.prefab");
+        }
+        
+        return null;
     }
     
     private void OnDestroy()

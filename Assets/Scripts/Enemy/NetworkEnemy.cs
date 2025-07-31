@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 using UnityEngine.UI;
@@ -18,7 +17,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     [Header("生命值设置")]
     public float maxHealth = 100f;
     public float currentHealth = 100f;
-    public Image healthBar;
+    public Slider healthBar;
     
     [Header("移动设置")]
     public float moveSpeed = 3.0f;
@@ -512,7 +511,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         {
             // 计算生命百分比
             float healthPercent = currentHealth / maxHealth;
-            healthBar.fillAmount = healthPercent;
+            healthBar.value= healthPercent;
         }
     }
     

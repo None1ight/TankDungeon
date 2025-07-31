@@ -19,7 +19,7 @@ public class UnityCleanupHelper : EditorWindow
     
     private void OnGUI()
     {
-        GUILayout.Label("Unity清理助手", EditorStyles.boldLabel);
+        GUILayout.Label("Unity清理工具", EditorStyles.boldLabel);
         EditorGUILayout.Space();
         
         EditorGUILayout.HelpBox(
@@ -100,23 +100,23 @@ public class UnityCleanupHelper : EditorWindow
     private void PerformAutomaticCleanup()
     {
         cleanupResults.Clear();
-        cleanupResults.Add("🔄 开始自动清理...");
+        cleanupResults.Add("开始自动清理...");
         
         // 1. 刷新资源数据库
         AssetDatabase.Refresh();
-        cleanupResults.Add("✅ 步骤1: 资源数据库已刷新");
+        cleanupResults.Add("步骤1: 资源数据库已刷新");
         
         // 2. 扫描丢失的脚本
         ScanForMissingScripts();
         
         // 3. 重新导入Enemy文件夹
         AssetDatabase.ImportAsset("Assets/Scripts/Enemy", ImportAssetOptions.ImportRecursive);
-        cleanupResults.Add("✅ 步骤3: Enemy文件夹已重新导入");
+        cleanupResults.Add("步骤3: Enemy文件夹已重新导入");
         
         // 4. 清理编辑器缓存
         ClearEditorCache();
         
-        cleanupResults.Add("🎉 自动清理完成！请检查控制台是否还有错误。");
+        cleanupResults.Add("自动清理完成！请检查控制台是否还有错误。");
     }
     
     /// <summary>
@@ -130,7 +130,7 @@ public class UnityCleanupHelper : EditorWindow
         // 强制重新编译
         AssetDatabase.Refresh();
         
-        cleanupResults.Add("✅ 编辑器缓存已清理");
+        cleanupResults.Add("编辑器缓存已清理");
     }
     
     /// <summary>
@@ -138,7 +138,7 @@ public class UnityCleanupHelper : EditorWindow
     /// </summary>
     private void ScanForMissingScripts()
     {
-        cleanupResults.Add("🔍 扫描丢失的脚本引用...");
+        cleanupResults.Add("扫描丢失的脚本引用...");
         
         int missingScriptsFound = 0;
         
@@ -156,7 +156,7 @@ public class UnityCleanupHelper : EditorWindow
                 {
                     if (component == null)
                     {
-                        cleanupResults.Add($"⚠️ 发现丢失脚本: {path}");
+                        cleanupResults.Add($"发现丢失脚本: {path}");
                         missingScriptsFound++;
                     }
                 }
@@ -170,17 +170,17 @@ public class UnityCleanupHelper : EditorWindow
             string path = AssetDatabase.GUIDToAssetPath(guid);
             if (path.Contains("Assets/Scenes/"))
             {
-                cleanupResults.Add($"🔍 场景文件: {path} (需要手动打开检查)");
+                cleanupResults.Add($"场景文件: {path} (需要手动打开检查)");
             }
         }
         
         if (missingScriptsFound == 0)
         {
-            cleanupResults.Add("✅ 未发现丢失的脚本引用");
+            cleanupResults.Add("未发现丢失的脚本引用");
         }
         else
         {
-            cleanupResults.Add($"⚠️ 发现 {missingScriptsFound} 个丢失的脚本引用，建议手动清理");
+            cleanupResults.Add($"发现 {missingScriptsFound} 个丢失的脚本引用，建议手动清理");
         }
     }
 }
@@ -220,11 +220,11 @@ public class RuntimeCleanupHelper : MonoBehaviour
         
         if (missingCount > 0)
         {
-            Debug.LogWarning($"⚠️ 运行时检测到 {missingCount} 个丢失的组件，建议使用清理工具");
+            Debug.LogWarning($"运行时检测到 {missingCount} 个丢失的组件，建议使用清理工具");
         }
         else
         {
-            Debug.Log("✅ 运行时检测：没有发现丢失的组件");
+            Debug.Log("运行时检测：没有发现丢失的组件");
         }
     }
 } 

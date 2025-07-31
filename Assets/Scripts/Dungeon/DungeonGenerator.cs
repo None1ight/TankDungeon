@@ -6,7 +6,7 @@ using Photon.Pun;
 /// <summary>
 /// DungeonGenerator 类用于生成和管理地牢布局。
 /// 该类提供了一系列功能，创建房间、连接房间、以及通过摄像机切换房间视图。
-/// 它还支持多种类型的特殊房间（如起始房间、Boss 房间、终点房间等），并提供了调试工具来帮助开发者测试和调整地牢配置。
+/// 它还支持多种类型的特殊房间（如起始房间、Boss 房间、终点房间等），并提供了调试工具来测试和调整地牢配置。
 /// </summary>
 /// <remarks>
 /// 需要正确设置房间预制体和其他相关参数以确保地牢能够正确生成。
@@ -83,15 +83,15 @@ public class DungeonGenerator : MonoBehaviour
     
     private void InitializeComponents()
     {
-        layoutGenerator = new DungeonLayoutGenerator();
-        roomInstantiator = new DungeonRoomInstantiator();
-        connectionManager = new DungeonConnectionManager();
-        cameraManager = new DungeonCameraManager();
-        debugger = new DungeonDebugger();
+        layoutGenerator = new DungeonLayoutGenerator(); // 地牢布局生成器
+        roomInstantiator = new DungeonRoomInstantiator(); // 房间实例化器
+        connectionManager = new DungeonConnectionManager(); // 房间连接管理器
+        cameraManager = new DungeonCameraManager(); // 摄像头管理器
+        debugger = new DungeonDebugger(); // 调试器
         
-        layoutGenerator.Initialize(roomCount, roomSpacing);
-        cameraManager.Initialize(cameraTransitionTime);
-        debugger.Initialize(this);
+        layoutGenerator.Initialize(roomCount, roomSpacing); // 初始化地牢布局生成器
+        cameraManager.Initialize(cameraTransitionTime); // 初始化摄像头管理器
+        debugger.Initialize(this); // 初始化调试器
     }
     
     public void GenerateDungeon(int level)

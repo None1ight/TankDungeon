@@ -92,6 +92,12 @@ MonoBehaviour:
   - SetDoorState
   - RequestDoorStateChange
   - OnRoomDoorStateChanged
+  - ClearAllEnemiesRPC
+  - ClearAllRooms
+  - MarkRoomCleared
+  - StartEnemySpawning
+  - StopEnemySpawning
+  - StartRoomSpawning
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

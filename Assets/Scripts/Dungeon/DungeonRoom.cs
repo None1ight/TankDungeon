@@ -35,6 +35,8 @@ public class DungeonRoom : MonoBehaviourPun
     public bool isStartRoom = false;    // 是起始房间
     public bool isEndRoom = false;      // 是结束房间
     public bool isBossRoom = false;     // 是Boss房间
+    public bool isShopRoom = false;     // 是商店房间
+    public bool isTreasureRoom = false; // 是宝藏房间
     
     private List<GameObject> playersInRoom = new List<GameObject>();
     private bool hasActivated = false;
@@ -71,8 +73,29 @@ public class DungeonRoom : MonoBehaviourPun
     
     private void Start()
     {
-        // 注册房间到地牢管理器
-        if (DungeonManager.Instance != null)
+        // 初始化本地数据
+        playersInRoom = new List<GameObject>();
+        
+        // 获取组件引用
+        if (roomBoundary == null)
+        {
+            roomBoundary = GetComponent<Collider2D>();
+        }
+        
+        // 获取房间敌人控制器
+        if (roomEnemyController == null)
+        {
+            roomEnemyController = GetComponent<RoomEnemyController>();
+        }
+        
+        // 获取门配置
+        if (doorConfiguration == null)
+        {
+            doorConfiguration = GetComponent<RoomDoorConfiguration>();
+        }
+        
+        // 注册自己到地牢管理器（如果是主机）
+        if (photonView.IsMine && DungeonManager.Instance != null)
         {
             DungeonManager.Instance.RegisterRoom(this);
         }
@@ -90,10 +113,17 @@ public class DungeonRoom : MonoBehaviourPun
                 roomEnemyController.roomType = RoomEnemyController.RoomType.Boss;
             else if (isEndRoom)
                 roomEnemyController.roomType = RoomEnemyController.RoomType.End;
+            else if (isShopRoom)
+                roomEnemyController.roomType = RoomEnemyController.RoomType.Shop;
+            else if (isTreasureRoom)
+                roomEnemyController.roomType = RoomEnemyController.RoomType.Treasure;
             else
                 roomEnemyController.roomType = RoomEnemyController.RoomType.Normal;
                 
             Debug.Log($"配置房间 {roomID} 敌人控制器，类型: {roomEnemyController.roomType}");
+            
+            // 监听静态事件，当任何房间清理完成时检查是否是当前房间
+            RoomEnemyController.OnRoomCleared += OnRoomEnemyControllerCleared;
         }
         
         // 注册门配置到门网络管理器（此时 roomID 已经被正确设置）
@@ -116,6 +146,27 @@ public class DungeonRoom : MonoBehaviourPun
         if (isStartRoom && doorConfiguration != null)
         {
             doorConfiguration.OpenAllDoors();
+        }
+        
+        // 初始状态设置
+        if (currentState == RoomState.Inactive)
+        {
+            currentState = RoomState.Waiting;
+        }
+        
+        Debug.Log($"房间 {roomName} (ID: {roomID}) 初始化完成，状态: {currentState}");
+    }
+    
+    /// <summary>
+    /// 处理房间敌人控制器的清理事件
+    /// </summary>
+    private void OnRoomEnemyControllerCleared(int clearedRoomID)
+    {
+        // 只处理当前房间的清理事件
+        if (clearedRoomID == roomID && photonView.IsMine)
+        {
+            Debug.Log($"接收到房间 {roomID} 敌人控制器清理事件，检查房间状态");
+            CheckRoomCleared();
         }
     }
     
@@ -147,6 +198,7 @@ public class DungeonRoom : MonoBehaviourPun
             playersInRoom.Add(player);
             
             // 如果是主机且房间尚未激活，则开始敌人生成
+            // 但跳过已经清理的房间（如起始房间）
             if (photonView.IsMine && currentState == RoomState.Waiting && !hasActivated)
             {
                 ActivateRoom();
@@ -192,22 +244,40 @@ public class DungeonRoom : MonoBehaviourPun
         if (currentState != RoomState.Waiting) return;
         
         hasActivated = true;
-        currentState = RoomState.Active;
         
-        // 锁定所有门
-        if (lockDoorsOnEnter && doorConfiguration != null)
+        // 检查是否需要战斗的房间
+        bool needsCombat = ShouldRoomHaveCombat();
+        
+        if (needsCombat)
         {
-            Debug.Log($"   房间 {roomName} 激活，尝试锁定门"+
-            $"   房间PhotonView: {photonView?.ViewID}"+
-            $"   门配置PhotonView: {doorConfiguration.photonView?.ViewID}");
+            // 需要战斗的房间设置为激活状态并锁门
+            currentState = RoomState.Active;
             
-            doorConfiguration.LockAllDoors();
+            // 锁定所有门
+            if (lockDoorsOnEnter && doorConfiguration != null)
+            {
+                Debug.Log($"房间 {roomName} 激活战斗模式，锁定门");
+                doorConfiguration.LockAllDoors();
+            }
+            
+            // 延迟生成敌人
+            StartCoroutine(DelayedEnemySpawn());
+            Debug.Log($"房间 {roomName} (ID: {roomID}) 已激活，开始生成敌人");
         }
-        
-        // 延迟生成敌人
-        StartCoroutine(DelayedEnemySpawn());
-        
-        Debug.Log($"房间 {roomName} (ID: {roomID}) 已激活，开始生成敌人");
+        else
+        {
+            // 不需要战斗的房间直接设置为已清理状态
+            currentState = RoomState.Cleared;
+            
+            // 确保门是开启的
+            if (doorConfiguration != null)
+            {
+                doorConfiguration.UnlockAllDoors();
+                Debug.Log($"房间 {roomName} 无需战斗，保持门开启");
+            }
+            
+            Debug.Log($"房间 {roomName} (ID: {roomID}) 已激活，无需战斗");
+        }
     }
     
     /// <summary>
@@ -301,6 +371,45 @@ public class DungeonRoom : MonoBehaviourPun
         return playersInRoom.Count;
     }
     
+    /// <summary>
+    /// 判断房间是否需要战斗
+    /// </summary>
+    private bool ShouldRoomHaveCombat()
+    {
+        // 起始房间不需要战斗
+        if (isStartRoom)
+            return false;
+            
+        // 结束房间通常不需要战斗（除非特别设计）
+        if (isEndRoom)
+            return false;
+            
+        // 商店房间不需要战斗
+        if (isShopRoom)
+            return false;
+            
+        // 宝藏房间不需要战斗
+        if (isTreasureRoom)
+            return false;
+            
+        // 检查是否有敌人控制器且配置了敌人
+        if (roomEnemyController != null)
+        {
+            // 检查是否有敌人预制体配置
+            if (roomEnemyController.enemyPrefabs != null && roomEnemyController.enemyPrefabs.Length > 0)
+            {
+                // 检查房间类型，只有特定类型的房间需要战斗
+                RoomEnemyController.RoomType roomType = roomEnemyController.roomType;
+                return roomType == RoomEnemyController.RoomType.Normal || 
+                       roomType == RoomEnemyController.RoomType.Elite || 
+                       roomType == RoomEnemyController.RoomType.Boss;
+            }
+        }
+        
+        // 默认不需要战斗
+        return false;
+    }
+    
     #region 调试方法
     
     /// <summary>
@@ -309,11 +418,12 @@ public class DungeonRoom : MonoBehaviourPun
     [ContextMenu("调试房间ID")]
     public void DebugRoomID()
     {
-        Debug.Log($"=== 房间ID调试信息 ===");
-        Debug.Log($"房间名称: {roomName}");
-        Debug.Log($"房间ID: {roomID}");
-        Debug.Log($"GameObject名称: {gameObject.name}");
-        Debug.Log($"门配置: {(doorConfiguration != null ? "存在" : "不存在")}");
+        Debug.Log($"=== 房间ID调试信息 ==="+
+                $"房间名称: {roomName}"+
+                $"房间ID: {roomID}"+
+                $"GameObject名称: {gameObject.name}"+
+                $"门配置: {(doorConfiguration != null ? "存在" : "不存在")}");
+
         
         if (DoorNetworkManager.Instance != null)
         {
@@ -326,6 +436,48 @@ public class DungeonRoom : MonoBehaviourPun
         }
         
         Debug.Log("===================");
+    }
+    
+    /// <summary>
+    /// 调试房间战斗状态
+    /// </summary>
+    [ContextMenu("调试房间战斗状态")]
+    public void DebugCombatStatus()
+    {
+        Debug.Log($"=== 房间战斗状态调试 ===");
+        Debug.Log($"房间名称: {roomName} (ID: {roomID})");
+        Debug.Log($"房间状态: {currentState}");
+        Debug.Log($"是起始房间: {isStartRoom}");
+        Debug.Log($"是结束房间: {isEndRoom}");
+        Debug.Log($"是Boss房间: {isBossRoom}");
+        Debug.Log($"是商店房间: {isShopRoom}");
+        Debug.Log($"是宝藏房间: {isTreasureRoom}");
+        Debug.Log($"是否需要战斗: {ShouldRoomHaveCombat()}");
+        Debug.Log($"已激活: {hasActivated}");
+        Debug.Log($"房间内玩家数: {playersInRoom.Count}");
+        
+        if (roomEnemyController != null)
+        {
+            Debug.Log($"敌人控制器: 存在");
+            Debug.Log($"敌人控制器类型: {roomEnemyController.roomType}");
+            Debug.Log($"敌人预制体数量: {roomEnemyController.enemyPrefabs?.Length ?? 0}");
+            Debug.Log($"当前敌人数量: {roomEnemyController.GetCurrentEnemyCount()}");
+        }
+        else
+        {
+            Debug.Log($"敌人控制器: 不存在");
+        }
+        
+        if (doorConfiguration != null)
+        {
+            Debug.Log($"门状态: {doorConfiguration.currentState}");
+        }
+        else
+        {
+            Debug.Log($"门配置: 不存在");
+        }
+        
+        Debug.Log("====================");
     }
     
     /// <summary>
@@ -369,6 +521,34 @@ public class DungeonRoom : MonoBehaviourPun
     }
     
     /// <summary>
+    /// 强制设置房间为已清理状态
+    /// </summary>
+    [ContextMenu("强制清理房间")]
+    public void ForceRoomCleared()
+    {
+        Debug.Log($"=== 强制清理房间: {roomName} ===");
+        
+        currentState = RoomState.Cleared;
+        
+        // 解锁所有门
+        if (doorConfiguration != null)
+        {
+            doorConfiguration.UnlockAllDoors();
+            Debug.Log("已解锁所有门");
+        }
+        
+        // 停止敌人生成
+        if (roomEnemyController != null)
+        {
+            roomEnemyController.StopEnemySpawning();
+            roomEnemyController.ClearAllEnemies();
+            Debug.Log("已停止敌人生成并清理所有敌人");
+        }
+        
+        Debug.Log($"房间 {roomName} 已强制设置为清理状态");
+    }
+    
+    /// <summary>
     /// 调试房间网络状态
     /// </summary>
     [ContextMenu("调试房间网络状态")]
@@ -396,14 +576,66 @@ public class DungeonRoom : MonoBehaviourPun
         Debug.Log("=== 调试完成 ===");
     }
     
+    [ContextMenu("测试敌人清理和门解锁")]
+    public void TestEnemyClearAndDoorUnlock()
+    {
+        Debug.Log("=== 开始测试敌人清理和门解锁功能 ===");
+        
+        if (roomEnemyController != null)
+        {
+            Debug.Log($"房间 {roomID} 当前敌人数量: {roomEnemyController.GetCurrentEnemyCount()}");
+            Debug.Log($"房间 {roomID} 是否已清理: {roomEnemyController.IsRoomCleared()}");
+            
+            // 强制清理所有敌人来测试
+            Debug.Log("强制清理所有敌人以测试门解锁功能...");
+            roomEnemyController.ClearAllEnemies();
+            
+            // 延迟检查结果
+            StartCoroutine(DelayedTestResult());
+        }
+        else
+        {
+            Debug.LogWarning("房间没有敌人控制器，无法测试");
+        }
+    }
+    
+    private IEnumerator DelayedTestResult()
+    {
+        yield return new WaitForSeconds(1f);
+        
+        Debug.Log($"测试结果 - 房间状态: {currentState}");
+        if (doorConfiguration != null)
+        {
+            Debug.Log($"测试结果 - 门状态: {doorConfiguration.currentState}");
+        }
+        
+        if (currentState == RoomState.Cleared)
+        {
+            Debug.Log("✅ 测试成功：房间已清理，门应该已解锁");
+        }
+        else
+        {
+            Debug.LogError("❌ 测试失败：房间状态不正确");
+        }
+    }
+    
     #endregion
     
     private void OnDestroy()
     {
+        // 注销敌人控制器事件监听
+        RoomEnemyController.OnRoomCleared -= OnRoomEnemyControllerCleared;
+        
         // 注销门配置
         if (DoorNetworkManager.Instance != null)
         {
             DoorNetworkManager.Instance.UnregisterRoomDoor(roomID);
+        }
+        
+        // 从地牢管理器注销
+        if (DungeonManager.Instance != null)
+        {
+            // 这里不需要显式注销，因为DungeonManager会在场景销毁时自动清理
         }
     }
 }
