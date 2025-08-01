@@ -250,7 +250,6 @@ public class Bullet : MonoBehaviourPun
     
     private Vector2 GetWallNormal(Collider2D wall)
     {
-        // 简单的法线计算，可以根据需要改进
         Vector2 toWall = (Vector2)wall.transform.position - (Vector2)transform.position;
         return toWall.normalized;
     }

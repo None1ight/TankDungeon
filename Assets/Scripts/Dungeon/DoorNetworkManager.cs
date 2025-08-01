@@ -18,7 +18,6 @@ public class DoorNetworkManager : MonoBehaviourPun, IPunObservable
         
         try
         {
-            // 单例模式
             if (Instance == null)
             {
                 Instance = this;
@@ -69,7 +68,7 @@ public class DoorNetworkManager : MonoBehaviourPun, IPunObservable
         }
         
         roomDoors[roomID] = doorConfig;
-        Debug.Log($"✅ 成功注册房间门: RoomID={roomID}, DoorConfig={doorConfig.gameObject.name}, 总注册数量={roomDoors.Count}");
+        Debug.Log($"成功注册房间门: RoomID={roomID}, DoorConfig={doorConfig.gameObject.name}, 总注册数量={roomDoors.Count}");
     }
     
     /// <summary>
@@ -80,7 +79,6 @@ public class DoorNetworkManager : MonoBehaviourPun, IPunObservable
         if (roomDoors.ContainsKey(roomID))
         {
             roomDoors.Remove(roomID);
-            Debug.Log($"注销房间门: RoomID={roomID}");
         }
     }
     
@@ -104,7 +102,7 @@ public class DoorNetworkManager : MonoBehaviourPun, IPunObservable
         // 检查PhotonView是否存在
         if (photonView == null)
         {
-            Debug.LogError("DoorNetworkManager 的 PhotonView 为空！检查组件配置...");
+            Debug.LogError("DoorNetworkManager 的 PhotonView =null");
             
             PhotonView pv = GetComponent<PhotonView>();
             if (pv == null)
@@ -191,7 +189,7 @@ public class DoorNetworkManager : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            Debug.LogWarning($"❌ 未找到房间 {roomID} 的门配置。当前已注册房间: [{string.Join(", ", roomDoors.Keys)}], 总数量: {roomDoors.Count}");
+            Debug.LogWarning($"未找到房间 {roomID} 的门配置。当前已注册房间: [{string.Join(", ", roomDoors.Keys)}], 总数量: {roomDoors.Count}");
         }
     }
     

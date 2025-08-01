@@ -173,7 +173,7 @@ public class WeaponUpgradeSystem : MonoBehaviour
             ownedWeaponIDs.Add(weaponID);
             weapon.isObtained = true;
             
-            Debug.Log($"🔓 解锁武器: {weapon.weaponName}");
+            Debug.Log($"解锁武器: {weapon.weaponName}");
             
             // 通知武器系统装备新武器
             var weaponSystem = FindObjectOfType<WeaponSystem>();

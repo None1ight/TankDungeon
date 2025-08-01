@@ -34,6 +34,9 @@ public partial class UIManager : MonoBehaviour
         if (settingsButton != null)
             settingsButton.onClick.AddListener(OnSettingsClicked);
         
+        if(settingBackButton != null)
+            settingBackButton.onClick.AddListener(OnSettingsBackClicked);
+        
         if (quitButton != null)
             quitButton.onClick.AddListener(OnQuitClicked);
         
@@ -99,8 +102,11 @@ public partial class UIManager : MonoBehaviour
         // 初始化武器系统UI
         InitializeWeaponUI();
         
-        // 初始化商店系统UI
-        InitializeShopUI();
+        // 初始化商店系统UI - 委托给WeaponShopUIManager
+        if (weaponShopUIManager != null)
+        {
+            weaponShopUIManager.InitializeUI();
+        }
         
         // 验证UI配置
         ValidateUIConfiguration();
@@ -378,6 +384,11 @@ public partial class UIManager : MonoBehaviour
     {
         ShowSettings();
     }
+    private void OnSettingsBackClicked()
+    {
+        HideSettings();
+    }
+    
     
     private void OnQuitClicked()
     {
@@ -788,7 +799,7 @@ public partial class UIManager : MonoBehaviour
         bool isAiming = Input.GetMouseButton(1); // 右键瞄准
         weaponSystem.SetAiming(isAiming);
         
-        // 商店快捷键
+        // 商店快捷键 - 委托给WeaponShopUIManager
         if (Input.GetKeyDown(KeyCode.Tab))
         {
             ToggleShopDisplay();
@@ -797,176 +808,27 @@ public partial class UIManager : MonoBehaviour
     
     #endregion
     
-    #region 商店系统UI管理
-    
-    private bool isShopDisplayed = false;
+    #region 商店系统UI管理 - 简化版本
     
     /// <summary>
-    /// 初始化商店UI
-    /// </summary>
-    private void InitializeShopUI()
-    {
-        // 设置刷新商店按钮
-        if (refreshShopButton != null)
-        {
-            refreshShopButton.onClick.AddListener(() =>
-            {
-                WeaponShopSystem.Instance?.RefreshShopWithCost();
-                UpdateShopDisplay();
-            });
-        }
-        
-        // 设置商店物品按钮
-        for (int i = 0; i < shopItemButtons.Length; i++)
-        {
-            int index = i;
-            if (shopItemButtons[i] != null)
-            {
-                shopItemButtons[i].onClick.AddListener(() =>
-                {
-                    PurchaseShopItem(index);
-                });
-            }
-        }
-    }
-    
-    /// <summary>
-    /// 更新商店显示
-    /// </summary>
-    public void UpdateShopDisplay()
-    {
-        if (WeaponShopSystem.Instance == null) return;
-        
-        // 更新商店状态文本
-        if (shopStatusText != null)
-        {
-            shopStatusText.text = WeaponShopSystem.Instance.GetShopStatusText();
-        }
-        
-        // 更新金币显示
-        if (playerCoinsText != null)
-        {
-            playerCoinsText.text = $"金币: {WeaponUpgradeSystem.Instance?.playerCoins ?? 0}";
-        }
-        
-        // 如果有UI配置，使用动态创建的商店物品
-        if (uiPrefabConfig != null && uiPrefabConfig.shopItemPrefab != null)
-        {
-            UpdateShopDisplayWithPrefabs();
-        }
-        else
-        {
-            // 使用传统的按钮数组方式
-            UpdateShopDisplayTraditional();
-        }
-    }
-    
-    /// <summary>
-    /// 使用预制体动态创建商店显示
-    /// </summary>
-    private void UpdateShopDisplayWithPrefabs()
-    {
-        var shopItems = WeaponShopSystem.Instance.currentShopItems;
-        
-        // 清理现有的商店物品UI
-        if (shopUIPanel != null)
-        {
-            var existingItems = shopUIPanel.GetComponentsInChildren<Button>();
-            foreach (var item in existingItems)
-            {
-                if (item.name.Contains("ShopItem"))
-                {
-                    Destroy(item.gameObject);
-                }
-            }
-        }
-        
-        // 创建新的商店物品UI
-        Transform parent = shopUIPanel?.transform ?? transform;
-        for (int i = 0; i < shopItems.Count; i++)
-        {
-            var shopItem = shopItems[i];
-            GameObject itemUI = CreateShopItemUI(parent, shopItem);
-            
-            if (itemUI != null)
-            {
-                itemUI.name = $"ShopItem_{i}";
-                
-                // 设置购买逻辑
-                var button = itemUI.GetComponent<Button>();
-                if (button != null)
-                {
-                    int itemIndex = i; // 捕获索引
-                    button.onClick.RemoveAllListeners();
-                    button.onClick.AddListener(() => PurchaseShopItem(itemIndex));
-                    
-                    // 设置按钮可交互性
-                    button.interactable = !shopItem.isPurchased && 
-                        (WeaponUpgradeSystem.Instance?.playerCoins ?? 0) >= shopItem.price;
-                }
-            }
-        }
-    }
-    
-    /// <summary>
-    /// 传统方式更新商店显示
-    /// </summary>
-    private void UpdateShopDisplayTraditional()
-    {
-        var shopItems = WeaponShopSystem.Instance.currentShopItems;
-        for (int i = 0; i < shopItemButtons.Length; i++)
-        {
-            if (shopItemButtons[i] != null)
-            {
-                bool hasItem = i < shopItems.Count;
-                shopItemButtons[i].gameObject.SetActive(hasItem);
-                
-                if (hasItem && i < shopItemTexts.Length && shopItemTexts[i] != null)
-                {
-                    var item = shopItems[i];
-                    shopItemTexts[i].text = $"{item.GetDisplayName()}\n价格: {item.price}\n{item.GetDescription()}";
-                    shopItemButtons[i].interactable = !item.isPurchased && 
-                        (WeaponUpgradeSystem.Instance?.playerCoins ?? 0) >= item.price;
-                }
-            }
-        }
-    }
-    
-    /// <summary>
-    /// 购买商店物品
-    /// </summary>
-    private void PurchaseShopItem(int itemIndex)
-    {
-        if (WeaponShopSystem.Instance != null)
-        {
-            bool success = WeaponShopSystem.Instance.PurchaseItem(itemIndex);
-            if (success)
-            {
-                UpdateShopDisplay();
-                ShowNotification("购买成功！");
-            }
-            else
-            {
-                ShowNotification("购买失败：金币不足或物品已售出");
-            }
-        }
-    }
-    
-    /// <summary>
-    /// 切换商店显示
+    /// 切换商店显示 - 委托给WeaponShopUIManager
     /// </summary>
     public void ToggleShopDisplay()
     {
-        isShopDisplayed = !isShopDisplayed;
-        
-        if (shopUIPanel != null)
+        if (weaponShopUIManager != null)
         {
-            shopUIPanel.SetActive(isShopDisplayed);
+            weaponShopUIManager.ToggleShopDisplay();
         }
-        
-        if (isShopDisplayed)
+    }
+    
+    /// <summary>
+    /// 更新商店显示 - 委托给WeaponShopUIManager
+    /// </summary>
+    public void UpdateShopDisplay()
+    {
+        if (weaponShopUIManager != null)
         {
-            UpdateShopDisplay();
+            weaponShopUIManager.UpdateShopDisplay();
         }
     }
     
@@ -1079,37 +941,7 @@ public partial class UIManager : MonoBehaviour
         }
     }
     
-    /// <summary>
-    /// 动态创建商店物品UI
-    /// </summary>
-    public GameObject CreateShopItemUI(Transform parent, WeaponShopSystem.ShopItem shopItem)
-    {
-        if (uiPrefabConfig?.shopItemPrefab == null)
-        {
-            Debug.LogError("商店物品预制体未配置");
-            return null;
-        }
-        
-        GameObject itemUI = Instantiate(uiPrefabConfig.shopItemPrefab, parent);
-        
-        // 配置商店物品UI
-        var itemText = itemUI.GetComponentInChildren<Text>();
-        if (itemText != null)
-        {
-            itemText.text = $"{shopItem.GetDisplayName()}\n价格: {shopItem.price}\n{shopItem.GetDescription()}";
-        }
-        
-        var itemButton = itemUI.GetComponent<Button>();
-        if (itemButton != null)
-        {
-            itemButton.onClick.AddListener(() => {
-                // 这里可以添加购买逻辑
-                Debug.Log($"点击购买: {shopItem.GetDisplayName()}");
-            });
-        }
-        
-        return itemUI;
-    }
+
     
     /// <summary>
     /// 动态创建武器槽UI
@@ -1237,9 +1069,8 @@ public partial class UIManager : MonoBehaviour
         
         GameObject damageUI = Instantiate(uiPrefabConfig.damageNumberPrefab);
         
-        // 转换世界坐标到屏幕坐标
-        Vector3 screenPos = Camera.main.WorldToScreenPoint(worldPosition);
-        damageUI.transform.position = screenPos;
+        
+        damageUI.transform.position = worldPosition;
         
         var damageText = damageUI.GetComponentInChildren<Text>();
         if (damageText != null)
@@ -1263,9 +1094,9 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     private IEnumerator AnimateDamageNumber(GameObject damageUI)
     {
-        float duration = 1f;
+        float duration = 2f;
         Vector3 startPos = damageUI.transform.position;
-        Vector3 endPos = startPos + Vector3.up * 100f;
+        Vector3 endPos = startPos + Vector3.up * 2f;
         
         for (float t = 0; t < duration; t += Time.deltaTime)
         {

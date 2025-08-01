@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using Cinemachine;
 
+#if UNITY_EDITOR
 /// <summary>
 /// 地牢调试器
 /// 用于调试地牢生成和连接
@@ -313,3 +314,4 @@ public class DungeonDebugger
         }
     }
 } 
+#endif

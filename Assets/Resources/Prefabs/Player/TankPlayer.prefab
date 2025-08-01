@@ -221,9 +221,6 @@ MonoBehaviour:
   energyRegenDelay: 1
   isInvulnerable: 0
   invulnerabilityTime: 0.5
-  healthBar: {fileID: 0}
-  shieldBar: {fileID: 0}
-  energyBar: {fileID: 0}
 --- !u!1 &41813130288332193
 GameObject:
   m_ObjectHideFlags: 0

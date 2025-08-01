@@ -637,10 +637,9 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         }
     }
 
-    // 新增字段和方法
     private bool hasUserInitiatedConnection = false;
-    private bool isReady = false;  // 玩家准备状态
-    private bool hasSpawnedPlayer = false; // 新增：生成标记
+    private bool isReady = false; 
+    private bool hasSpawnedPlayer = false;
 
     // 新增公共方法
     public void HideAllPanels()

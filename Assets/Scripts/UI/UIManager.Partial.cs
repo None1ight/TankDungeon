@@ -53,7 +53,9 @@ public partial class UIManager :MonoBehaviour{
     public Slider masterVolumeSlider;
     public Slider musicVolumeSlider;
     public Slider sfxVolumeSlider;
-    public Toggle fullscreenToggle;
+    public Toggle IsFullScreen;
+    public Button settingBackButton;
+
     
     [Header("武器系统UI")]
     public GameObject weaponUIPanel;           // 武器UI面板
@@ -64,14 +66,9 @@ public partial class UIManager :MonoBehaviour{
     public Image weaponIcon;                   // 武器图标
     public Text weaponHintText;                // 武器提示文本
     
-    [Header("商店系统UI")]
-    public GameObject shopUIPanel;             // 商店UI面板
-    public Text shopStatusText;                // 商店状态文本
-    public Button[] shopItemButtons;           // 商店物品按钮
-    public Text[] shopItemTexts;               // 商店物品文本
-    public Text playerCoinsText;               // 玩家金币文本
-    public Button refreshShopButton;           // 刷新商店按钮
-    public Button toggleShopButton;            // 切换商店按钮
+    [Header("商店系统UI管理器")]
+    public WeaponShopUIManager weaponShopUIManager; // 商店UI管理器引用
+    public Button toggleShopButton;            // 保留切换商店按钮（因为可能在主UI中）
     
     [Header("升级系统UI")]
     public GameObject upgradeUIPanel;          // 升级UI面板

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c370efc040e9846caadbba8f170adf54, type: 3}
   m_Name: UIPrefabConfig
   m_EditorClassIdentifier: 
-  shopPanelPrefab: {fileID: 0}
+  shopPanelPrefab: {fileID: 5409446523715723624, guid: 87a652cd5a1634216b0d5d09355f3ef6, type: 3}
   shopItemPrefab: {fileID: 0}
   shopItemButtonPrefab: {fileID: 0}
   weaponSlotPrefab: {fileID: 0}
@@ -25,7 +25,7 @@ MonoBehaviour:
   notificationPrefab: {fileID: 0}
   weaponUnlockPrefab: {fileID: 0}
   upgradeNotifyPrefab: {fileID: 0}
-  damageNumberPrefab: {fileID: 0}
+  damageNumberPrefab: {fileID: 6787899611425495956, guid: d4762c75650c144938870e1cdf8ec284, type: 3}
   healthBarPrefab: {fileID: 0}
   minimapPrefab: {fileID: 0}
   crosshairPrefab: {fileID: 0}

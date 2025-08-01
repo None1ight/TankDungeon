@@ -43,8 +43,7 @@ public class UIPrefabConfig : ScriptableObject
     {
         var config = CreateInstance<UIPrefabConfig>();
         
-        // 这里可以设置默认的预制体路径或引用
-        // 在实际使用时，需要在Unity编辑器中手动分配预制体引用
+       
         
         return config;
     }

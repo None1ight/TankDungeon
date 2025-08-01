@@ -4,7 +4,8 @@ using Photon.Pun;
 using UnityEngine.UI;
 
 /// <summary>
-/// 网络敌人基类 - 处理敌人基础行为、属性和网络同步
+/// 网络敌人基类 
+/// 处理敌人基础行为、属性和网络同步
 /// </summary>
 public class NetworkEnemy : MonoBehaviourPun, IPunObservable
 {
@@ -301,16 +302,19 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                     float distanceToPlayer = Vector2.Distance(transform.position, targetPlayer.position);
                     if (distanceToPlayer <= attackRange)
                     {
+                        Debug.Log($"敌人 {name} 进入攻击范围，距离: {distanceToPlayer:F2}, 攻击范围: {attackRange}");
                         currentState = AIState.Attack;
                     }
                     else if (distanceToPlayer > aggroRange * 1.5f)
                     {
                         // 玩家逃出扩展仇恨范围
+                        Debug.Log($"敌人 {name} 玩家逃出仇恨范围，转为闲置状态");
                         currentState = AIState.Idle;
                     }
                 }
                 else
                 {
+                    Debug.LogWarning($"敌人 {name} 在追逐状态但没有目标玩家");
                     currentState = AIState.Idle;
                 }
                 break;
@@ -415,11 +419,31 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void AttackBehavior()
     {
-        if (targetPlayer != null && Time.time >= lastAttackTime + attackCooldown)
+        if (targetPlayer != null)
         {
-            // 执行攻击
-            PerformAttack();
-            lastAttackTime = Time.time;
+            // 攻击时停止移动
+            if (rb != null)
+            {
+                rb.velocity = Vector2.zero;
+            }
+            
+            // 面向目标玩家
+            RotateTowards(targetPlayer.position);
+            
+            // 检查攻击冷却时间
+            if (Time.time >= lastAttackTime + attackCooldown)
+            {
+                Debug.Log($"敌人 {name} 开始攻击玩家 {targetPlayer.name}，攻击类型: {enemyType}");
+                
+                // 执行攻击
+                PerformAttack();
+                lastAttackTime = Time.time;
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"敌人 {name} 在攻击状态但没有目标玩家");
+            currentState = AIState.Idle;
         }
     }
     
@@ -436,7 +460,14 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void PerformAttack()
     {
-        // 基础攻击实现 - 可在子类中重写为不同攻击类型
+        // Boss类型敌人不在此处理，留给子类重写
+        if (enemyType == EnemyType.Boss)
+        {
+            Debug.Log($"Boss敌人 {name} 跳过基础攻击系统");
+            return;
+        }
+        
+        Debug.Log($"敌人 {name} 执行 {enemyType} 类型攻击，伤害: {attackDamage}，范围: {attackRange}");
         
         // 播放攻击动画
         if (animator != null)
@@ -444,19 +475,288 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             animator.SetTrigger("Attack");
         }
         
-        // 伤害检测
-        Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(transform.position, attackRange, playerLayer);
-        
-        foreach (var hit in hitPlayers)
+        // 根据敌人类型执行不同的攻击
+        switch (enemyType)
         {
-            // 尝试获取玩家控制器并造成伤害
-            PlayerController playerController = hit.GetComponent<PlayerController>();
-            if (playerController != null)
+            case EnemyType.Basic:
+                PerformBasicAttack();
+                break;
+            case EnemyType.Fast:
+                PerformFastAttack();
+                break;
+            case EnemyType.Tank:
+                PerformTankAttack();
+                break;
+            case EnemyType.Ranged:
+                PerformRangedAttack();
+                break;
+            default:
+                Debug.LogWarning($"未知的敌人类型: {enemyType}，使用基础攻击");
+                PerformBasicAttack();
+                break;
+        }
+    }
+    
+    /// <summary>
+    /// 基础敌人攻击 - 简单近战攻击
+    /// </summary>
+    protected virtual void PerformBasicAttack()
+    {
+        // 创建攻击触发器
+        StartCoroutine(CreateAttackTrigger("BasicAttack", attackRange, attackDamage, 0.2f));
+    }
+    
+    /// <summary>
+    /// 快速敌人攻击 - 连续快速攻击
+    /// </summary>
+    protected virtual void PerformFastAttack()
+    {
+        // 快速敌人攻击范围稍小但伤害稍低
+        float fastAttackRange = attackRange * 0.8f;
+        float fastAttackDamage = attackDamage * 0.7f;
+        
+        // 创建快速攻击触发器，持续时间短
+        StartCoroutine(CreateAttackTrigger("FastAttack", fastAttackRange, fastAttackDamage, 0.15f));
+    }
+    
+    /// <summary>
+    /// 坦克敌人攻击 - 重型范围攻击
+    /// </summary>
+    protected virtual void PerformTankAttack()
+    {
+        // 坦克敌人攻击范围大伤害高但有延迟
+        float tankAttackRange = attackRange * 1.5f;
+        float tankAttackDamage = attackDamage * 1.5f;
+        
+        // 延迟0.3秒再创建攻击触发器，给玩家反应时间
+        StartCoroutine(DelayedTankAttack(tankAttackRange, tankAttackDamage));
+    }
+    
+    /// <summary>
+    /// 远程敌人攻击 - 发射弹射物
+    /// </summary>
+    protected virtual void PerformRangedAttack()
+    {
+        if (targetPlayer != null)
+        {
+            // 计算朝向目标的方向
+            Vector2 direction = (targetPlayer.position - transform.position).normalized;
+            
+            // 创建弹射物
+            CreateProjectile(direction);
+        }
+    }
+    
+    /// <summary>
+    /// 创建攻击触发器协程
+    /// </summary>
+    protected virtual IEnumerator CreateAttackTrigger(string attackType, float range, float damage, float duration)
+    {
+        Debug.Log($"创建攻击触发器: {attackType}, 范围: {range}, 伤害: {damage}, 持续时间: {duration}");
+        
+        // 创建触发器游戏对象
+        GameObject attackTrigger = new GameObject($"{attackType}_Trigger");
+        attackTrigger.transform.position = transform.position;
+        attackTrigger.transform.parent = transform;
+        
+        // 添加碰撞器并设置为触发器
+        CircleCollider2D triggerCollider = attackTrigger.AddComponent<CircleCollider2D>();
+        triggerCollider.radius = range;
+        triggerCollider.isTrigger = true;
+        
+        // 添加Rigidbody2D（触发器需要）
+        Rigidbody2D triggerRb = attackTrigger.AddComponent<Rigidbody2D>();
+        triggerRb.isKinematic = true;
+        
+        // 添加攻击触发器组件
+        AttackTrigger attackTriggerComponent = attackTrigger.AddComponent<AttackTrigger>();
+        attackTriggerComponent.Initialize(damage, photonView.ViewID, playerLayer);
+        
+        Debug.Log($"攻击触发器初始化完成，玩家层级: {playerLayer.value}");
+        
+        // 可选：添加视觉效果
+        if (attackType == "TankAttack")
+        {
+            // 为坦克攻击添加警告圈效果
+            CreateAttackWarningEffect(attackTrigger, range);
+        }
+        else
+        {
+            // 为其他攻击也添加简单的视觉效果
+            CreateAttackWarningEffect(attackTrigger, range);
+        }
+        
+        // 等待指定时间
+        yield return new WaitForSeconds(duration);
+        
+        Debug.Log($"攻击触发器 {attackType} 持续时间结束，销毁触发器");
+        
+        // 销毁触发器
+        if (attackTrigger != null)
+        {
+            Destroy(attackTrigger);
+        }
+    }
+    
+    /// <summary>
+    /// 延迟坦克攻击
+    /// </summary>
+    protected virtual IEnumerator DelayedTankAttack(float range, float damage)
+    {
+        // 先创建警告效果
+        GameObject warningEffect = CreateTankAttackWarning(range);
+        
+        // 等待警告时间
+        yield return new WaitForSeconds(0.3f);
+        
+        // 销毁警告效果
+        if (warningEffect != null)
+        {
+            Destroy(warningEffect);
+        }
+        
+        // 执行实际攻击
+        StartCoroutine(CreateAttackTrigger("TankAttack", range, damage, 0.3f));
+    }
+    
+    /// <summary>
+    /// 创建坦克攻击警告效果
+    /// </summary>
+    protected virtual GameObject CreateTankAttackWarning(float range)
+    {
+        GameObject warning = new GameObject("TankAttackWarning");
+        warning.transform.position = transform.position;
+        warning.transform.parent = transform;
+        
+        // 添加精灵渲染器显示警告圈
+        SpriteRenderer warningRenderer = warning.AddComponent<SpriteRenderer>();
+        
+        // 创建一个简单的圆形精灵作为警告效果
+        Texture2D circleTexture = CreateCircleTexture((int)(range * 100));
+        Sprite circleSprite = Sprite.Create(circleTexture, new Rect(0, 0, circleTexture.width, circleTexture.height), Vector2.one * 0.5f);
+        warningRenderer.sprite = circleSprite;
+        warningRenderer.color = new Color(1f, 0f, 0f, 0.3f); // 半透明红色
+        
+        // 设置缩放
+        warning.transform.localScale = Vector3.one * range / 5f;
+        
+        return warning;
+    }
+    
+    /// <summary>
+    /// 创建攻击警告效果
+    /// </summary>
+    protected virtual void CreateAttackWarningEffect(GameObject attackTrigger, float range)
+    {
+        // 为攻击触发器添加视觉效果
+        SpriteRenderer effectRenderer = attackTrigger.AddComponent<SpriteRenderer>();
+        
+        // 创建圆形纹理
+        Texture2D circleTexture = CreateCircleTexture((int)(range * 100));
+        Sprite circleSprite = Sprite.Create(circleTexture, new Rect(0, 0, circleTexture.width, circleTexture.height), Vector2.one * 0.5f);
+        effectRenderer.sprite = circleSprite;
+        effectRenderer.color = new Color(1f, 0.5f, 0f, 0.4f); // 半透明橙色
+        
+        // 设置渲染层级
+        effectRenderer.sortingOrder = -1;
+    }
+    
+    /// <summary>
+    /// 创建圆形纹理
+    /// </summary>
+    protected virtual Texture2D CreateCircleTexture(int size)
+    {
+        Texture2D texture = new Texture2D(size, size);
+        Color[] pixels = new Color[size * size];
+        
+        Vector2 center = Vector2.one * size * 0.5f;
+        float radius = size * 0.5f;
+        
+        for (int x = 0; x < size; x++)
+        {
+            for (int y = 0; y < size; y++)
             {
-                // 通过RPC同步伤害
-                photonView.RPC("DealDamageRPC", RpcTarget.All, hit.gameObject.GetPhotonView().ViewID, attackDamage);
+                float distance = Vector2.Distance(new Vector2(x, y), center);
+                if (distance <= radius)
+                {
+                    float alpha = 1f - (distance / radius);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+                else
+                {
+                    pixels[y * size + x] = Color.clear;
+                }
             }
         }
+        
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return texture;
+    }
+    
+    /// <summary>
+    /// 创建弹射物
+    /// </summary>
+    protected virtual void CreateProjectile(Vector2 direction)
+    {
+        // 创建弹射物游戏对象
+        GameObject projectile = new GameObject("EnemyProjectile");
+        projectile.transform.position = transform.position;
+        
+        // 添加精灵渲染器
+        SpriteRenderer projectileRenderer = projectile.AddComponent<SpriteRenderer>();
+        
+        // 创建简单的弹射物精灵
+        Texture2D bulletTexture = CreateBulletTexture();
+        Sprite bulletSprite = Sprite.Create(bulletTexture, new Rect(0, 0, bulletTexture.width, bulletTexture.height), Vector2.one * 0.5f);
+        projectileRenderer.sprite = bulletSprite;
+        projectileRenderer.color = Color.red;
+        
+        // 添加碰撞器
+        CircleCollider2D projectileCollider = projectile.AddComponent<CircleCollider2D>();
+        projectileCollider.isTrigger = true;
+        projectileCollider.radius = 0.2f;
+        
+        // 添加刚体
+        Rigidbody2D projectileRb = projectile.AddComponent<Rigidbody2D>();
+        projectileRb.gravityScale = 0f;
+        
+        // 添加弹射物组件
+        EnemyProjectile projectileComponent = projectile.AddComponent<EnemyProjectile>();
+        projectileComponent.Initialize(direction, attackDamage, photonView.ViewID, playerLayer);
+    }
+    
+    /// <summary>
+    /// 创建子弹纹理
+    /// </summary>
+    protected virtual Texture2D CreateBulletTexture()
+    {
+        int size = 16;
+        Texture2D texture = new Texture2D(size, size);
+        Color[] pixels = new Color[size * size];
+        
+        Vector2 center = Vector2.one * size * 0.5f;
+        float radius = size * 0.4f;
+        
+        for (int x = 0; x < size; x++)
+        {
+            for (int y = 0; y < size; y++)
+            {
+                float distance = Vector2.Distance(new Vector2(x, y), center);
+                if (distance <= radius)
+                {
+                    pixels[y * size + x] = Color.white;
+                }
+                else
+                {
+                    pixels[y * size + x] = Color.clear;
+                }
+            }
+        }
+        
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return texture;
     }
     
     /// <summary>
@@ -575,11 +875,25 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         PhotonView targetView = PhotonView.Find(targetViewID);
         if (targetView != null)
         {
-            PlayerController player = targetView.GetComponent<PlayerController>();
-            if (player != null)
+            // 只有玩家的拥有者客户端才处理伤害
+            if (targetView.IsMine)
             {
-                player.TakeDamage(damageAmount);
+                PlayerController player = targetView.GetComponent<PlayerController>();
+                if (player != null)
+                {
+                    Debug.Log($"玩家拥有者处理伤害 - 玩家ID: {player.playerID}, 伤害: {damageAmount}, ViewID: {targetViewID}");
+                    player.TakeDamage(damageAmount);
+                }
+                
             }
+            else
+            {
+                Debug.Log($"非玩家拥有者跳过伤害处理, ViewID: {targetViewID}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"找不到目标PhotonView, ViewID: {targetViewID}");
         }
     }
     
@@ -596,9 +910,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             targetPlayer = attackerView.transform;
             
             // 转为追逐状态
-            currentState = AIState.Chase;
-            
-            // 提高仇恨范围
+            currentState = AIState.Chase;            
             aggroRange *= 1.5f;
         }
     }

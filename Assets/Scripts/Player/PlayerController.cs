@@ -821,21 +821,56 @@ public class PlayerController : MonoBehaviourPun
     // 其他必要方法
     public void TakeDamage(float damage)
     {
+        Debug.Log($"PlayerController.TakeDamage调用 - 玩家ID: {playerID}, 伤害: {damage}");
+        
         if (playerStats != null)
         {
-            playerStats.photonView.RPC("TakeDamage", RpcTarget.All, damage, -1);
+            // 直接调用本地PlayerStats的TakeDamage方法
+            // 不再使用RPC，因为伤害已经通过AttackTrigger的RPC同步到所有客户端了
+            Debug.Log($"直接调用本地PlayerStats.TakeDamage - 伤害: {damage}");
+            playerStats.TakeDamage(damage);
         }
         else
         {
-            Debug.Log($"Player {playerID} took {damage} damage");
+            Debug.LogWarning($"Player {playerID} 没有PlayerStats组件，无法处理伤害: {damage}");
         }
     }
     
+    /// <summary>
+    /// 设置控制启用状态
+    /// </summary>
+    public void SetControlEnabled(bool enabled)
+    {
+        isAlive = enabled;
+        
+        // 如果禁用控制，停止所有输入和移动
+        if (!enabled)
+        {
+            moveInput = Vector2.zero;
+            aimDirection = Vector2.zero;
+            
+            // 停止物理移动
+            if (rb != null)
+            {
+                rb.velocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+            }
+        }
+        
+        Debug.Log($"玩家 {playerID} 控制状态设置为: {enabled}");
+    }
+    
+    /// <summary>
+    /// 玩家死亡（简化版本，主要逻辑在PlayerStats中）
+    /// </summary>
     public void Die()
     {
-        isAlive = false;
-        gameObject.SetActive(false);
-        GameManager.Instance?.CheckGameOver();
+        Debug.Log($"PlayerController.Die调用 - 玩家ID: {playerID}");
+        
+        // 禁用控制
+        SetControlEnabled(false);
+        
+        // 注意：不再立即禁用GameObject，让PlayerStats控制死亡流程
     }
     
     public void ReachEnd()
