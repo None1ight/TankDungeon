@@ -113,26 +113,16 @@ public class Bullet : MonoBehaviourPun
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        Debug.Log($"[子弹触发] 检测到碰撞: {other.gameObject.name}, Layer: {other.gameObject.layer}");
+        Debug.Log($"[子弹触发] 检测到Trigger碰撞: {other.gameObject.name}, Layer: {other.gameObject.layer}");
         
-        // ✅ 改进的碰撞检查
         if (ShouldHandleCollision())
         {
-            Debug.Log($"[子弹触发] 通过碰撞检查，开始处理碰撞");
+            Debug.Log($"[子弹触发] 通过Trigger检查，开始处理碰撞");
             HandleCollision(other);
         }
         else
         {
-            Debug.Log($"[子弹触发] 未通过碰撞检查 - 网络子弹: {isNetworkBullet}, 是否拥有者: {(photonView != null ? photonView.IsMine : "null")}");
-        }
-    }
-
-    private void OnCollisionEnter2D(Collision2D collision)
-    {
-        // ✅ 改进的碰撞检查
-        if (ShouldHandleCollision())
-        {
-            HandleCollision(collision.collider);
+            Debug.Log($"[子弹触发] 未通过Trigger检查 - 网络子弹: {isNetworkBullet}, 是否拥有者: {(photonView != null ? photonView.IsMine : "null")}");
         }
     }
     

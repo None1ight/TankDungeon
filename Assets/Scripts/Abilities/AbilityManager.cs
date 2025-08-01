@@ -7,7 +7,7 @@ public class AbilityManager : MonoBehaviour
 {
     public static AbilityManager Instance;
 
-    public List<Ability> allAbilities; // 在Inspector中拖入所有创建的能力
+    public List<Ability> allAbilities;
 
     private void Awake()
     {

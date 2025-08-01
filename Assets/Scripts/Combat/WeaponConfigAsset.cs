@@ -272,7 +272,7 @@ public class WeaponUpgradeAsset : ScriptableObject
     [Range(0, 5000)]
     public int cost = 100;
     
-    [Tooltip("怪物掉落概率（0-1）")]
+    [Tooltip("怪物掉落概率(0-1)")]
     [Range(0f, 1f)]
     public float dropRate = 0.1f;
     

@@ -48,6 +48,8 @@ public class EnemyManager : MonoBehaviourPun
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            
+
         }
         else
         {
@@ -96,7 +98,7 @@ public class EnemyManager : MonoBehaviourPun
         if (!roomControllers.Contains(roomController))
         {
             roomControllers.Add(roomController);
-            Debug.Log($"注册房间敌人控制器: 房间 {roomController.roomID}");
+            // Debug.Log($"注册房间敌人控制器: 房间 {roomController.roomID}");
         }
     }
     
@@ -109,7 +111,7 @@ public class EnemyManager : MonoBehaviourPun
         if (roomControllers.Contains(roomController))
         {
             roomControllers.Remove(roomController);
-            Debug.Log($"注销房间敌人控制器: 房间 {roomController.roomID}");
+            // Debug.Log($"注销房间敌人控制器: 房间 {roomController.roomID}");
         }
     }
     
@@ -201,7 +203,7 @@ public class EnemyManager : MonoBehaviourPun
     }
 
     // 添加字段
-    private Dictionary<int, List<NetworkEnemy>> enemiesByRoom = new Dictionary<int, List<NetworkEnemy>>();
+    private Dictionary<int, List<NetworkEnemy>> enemiesByRoom  = new Dictionary<int, List<NetworkEnemy>>();
 
     /// <summary>
     /// 按房间ID注册敌人

@@ -83,7 +83,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
             needsUIUpdate = true;
         }
         
-        // 只有在数值发生变化时才更新UI（大大减少UI更新频率）
+        // 只有在数值发生变化时才更新Ui
         if (needsUIUpdate)
         {
             UpdateUI();
@@ -157,6 +157,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         {
             return photonView.IsMine;
         }
+        // 单人模式
         return true;
     }
     

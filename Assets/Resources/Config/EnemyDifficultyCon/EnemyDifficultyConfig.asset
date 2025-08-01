@@ -25,10 +25,10 @@ MonoBehaviour:
   dropRateMultiplier: 1
   enableRareDrops: 0
   enemyTypeWeights:
-    basicEnemyWeight: 0.4
+    basicEnemyWeight: 0.1
     fastEnemyWeight: 0.3
-    tankEnemyWeight: 0.2
-    rangedEnemyWeight: 0.1
+    tankEnemyWeight: 0.3
+    rangedEnemyWeight: 0.3
     bossEnemyWeight: 0
   enableAdvancedAI: 0
   enableGroupBehavior: 0

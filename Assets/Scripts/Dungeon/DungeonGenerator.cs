@@ -44,38 +44,15 @@ public class DungeonGenerator : MonoBehaviour
     private Dictionary<int, DungeonLayoutGenerator.RoomConnection> connections;
     private Transform dungeonParent;
     
-    // 兼容性支持 - 使用DungeonLayoutGenerator的类型
-    public class DungeonRoom : DungeonLayoutGenerator.DungeonRoom
-    {
-        public DungeonRoom(int id, Vector2Int gridPos, Vector3 worldPos, DungeonLayoutGenerator.RoomType roomType) 
-            : base(id, gridPos, worldPos, roomType) { }
-    }
-    
     public class RoomConnection : DungeonLayoutGenerator.RoomConnection
     {
         public Transform fromSpawnPoint;
         public Transform toSpawnPoint;
         
-        public RoomConnection(int id, int fromRoom, int toRoom, DungeonLayoutGenerator.DoorDirection fromDir, DungeonLayoutGenerator.DoorDirection toDir)
+        public RoomConnection(int id, int fromRoom, int toRoom,
+            DungeonLayoutGenerator.DoorDirection fromDir, DungeonLayoutGenerator.DoorDirection toDir)
             : base(id, fromRoom, toRoom, fromDir, toDir) { }
     }
-    
-    // 类型别名，保持向后兼容
-    public static class DungeonTypes
-    {
-        public static DungeonLayoutGenerator.RoomType RoomType_Start => DungeonLayoutGenerator.RoomType.Start;
-        public static DungeonLayoutGenerator.RoomType RoomType_Normal => DungeonLayoutGenerator.RoomType.Normal;
-        public static DungeonLayoutGenerator.RoomType RoomType_Boss => DungeonLayoutGenerator.RoomType.Boss;
-        public static DungeonLayoutGenerator.RoomType RoomType_End => DungeonLayoutGenerator.RoomType.End;
-        public static DungeonLayoutGenerator.RoomType RoomType_Treasure => DungeonLayoutGenerator.RoomType.Treasure;
-        public static DungeonLayoutGenerator.RoomType RoomType_Shop => DungeonLayoutGenerator.RoomType.Shop;
-        
-        public static DungeonLayoutGenerator.DoorDirection DoorDirection_Up => DungeonLayoutGenerator.DoorDirection.Up;
-        public static DungeonLayoutGenerator.DoorDirection DoorDirection_Down => DungeonLayoutGenerator.DoorDirection.Down;
-        public static DungeonLayoutGenerator.DoorDirection DoorDirection_Left => DungeonLayoutGenerator.DoorDirection.Left;
-        public static DungeonLayoutGenerator.DoorDirection DoorDirection_Right => DungeonLayoutGenerator.DoorDirection.Right;
-    }
-    
     private void Awake()
     {
         InitializeComponents();

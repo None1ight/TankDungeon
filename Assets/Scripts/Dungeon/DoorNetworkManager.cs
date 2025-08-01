@@ -8,7 +8,8 @@ using System.Collections.Generic;
 public class DoorNetworkManager : MonoBehaviourPun, IPunObservable
 {
     public static DoorNetworkManager Instance { get; private set; }
-    
+
+    public bool isFadeActive = true;
     // 存储所有房间的门配置
     private Dictionary<int, RoomDoorConfiguration> roomDoors = new Dictionary<int, RoomDoorConfiguration>();
     

@@ -1,6 +1,9 @@
 using UnityEngine;
 using System.Collections.Generic;
 
+/// <summary>
+/// 用于生成地牢布局的类，包含房间位置、连接及门配置等信息的生成逻辑。
+/// </summary>
 public class DungeonLayoutGenerator
 {
     // 定义房间类
@@ -135,7 +138,7 @@ public class DungeonLayoutGenerator
         HashSet<Vector2Int> occupiedPositions = new HashSet<Vector2Int>();
         
         // 生成起始房间
-    // 生成房间位置方法
+        // 生成房间位置方法
         Vector2Int startGridPos = Vector2Int.zero;
         Vector3 startWorldPos = GridToWorldPosition(startGridPos);
         
@@ -156,7 +159,7 @@ public class DungeonLayoutGenerator
         
         for (int i = 1; i < roomCount; i++)
         {
-    // 生成连接房间方法
+            // 生成连接房间方法
             Vector2Int newGridPos = Vector2Int.zero;
             bool foundValidPosition = false;
             int maxAttempts = 20;
@@ -198,7 +201,7 @@ public class DungeonLayoutGenerator
         
         // 设置Boss房间（倒数第二个）
         if (rooms.Count > 2)
-    // 设置特殊房间类型方法
+        // 设置特殊房间类型方法
         {
             rooms[rooms.Count - 2].type = RoomType.Boss;
         }

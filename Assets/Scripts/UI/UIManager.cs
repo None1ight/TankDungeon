@@ -778,16 +778,6 @@ public partial class UIManager : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha4)) SwitchWeapon(3);
         if (Input.GetKeyDown(KeyCode.Alpha5)) SwitchWeapon(4);
         
-        // 鼠标滚轮切换武器
-        float scroll = Input.GetAxis("Mouse ScrollWheel");
-        if (scroll > 0f)
-        {
-            weaponSystem.NextWeapon();
-        }
-        else if (scroll < 0f)
-        {
-            weaponSystem.PreviousWeapon();
-        }
         
         // 装弹快捷键
         if (Input.GetKeyDown(KeyCode.R))

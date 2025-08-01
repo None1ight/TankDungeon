@@ -14,7 +14,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     public Button connectButton;
     public Button disconnectButton;
     public Text connectionStatusText;
-    
+
     [Header("房间界面")]
     public GameObject roomPanel;
     public Button createRoomButton;
@@ -22,7 +22,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     public Button joinRandomButton;
     public InputField roomNameInput;
     public Text roomStatusText;
-    
+
     [Header("游戏房间联机界面")]
     public GameObject gameConnectPanel;
     public Text playerCountText;
@@ -31,28 +31,28 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     public Button startGameButton;  // 开始游戏/准备按钮
     public Text gameStatusText;     // 游戏状态文本
     public Text buttonText;         // 新增：按钮文本组件
-    
+
     [Header("玩家列表")]
     public Transform playerListContent;
     public GameObject playerListItemPrefab;
-    
+
     [Header("设置")]
     public InputField playerNameInput;
     public Slider maxPlayersSlider;
     public Text maxPlayersText;
-    
+
     private readonly List<GameObject> playerListItems = new();
     private Dictionary<int, bool> playerReadyStates = new Dictionary<int, bool>();  // 存储所有玩家的准备状态
-    
+
     private void Start()
     {
         InitializeUI();
         SetupEventListeners();
         UpdateUI();
-        
+
         // 注册Photon回调
         PhotonNetwork.AddCallbackTarget(this);
-        
+
     }
 
     private void Awake()
@@ -65,7 +65,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         // 取消注册Photon回调
         PhotonNetwork.RemoveCallbackTarget(this);
     }
-    
+
     private void InitializeUI()
     {
         // 设置默认值
@@ -73,18 +73,18 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             playerNameInput.text = PhotonNetwork.NickName ?? "Player";
         }
-        
+
         if (maxPlayersSlider != null)
         {
             maxPlayersSlider.value = 4;
             UpdateMaxPlayersText();
         }
-        
+
         // 初始状态：不显示任何面板，等待用户操作
         hasUserInitiatedConnection = false;
         HideAllPanels();
     }
-    
+
     private void SetupEventListeners()
     {
         // 连接按钮
@@ -92,59 +92,59 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             connectButton.onClick.AddListener(ConnectToServer);
         }
-        
+
         if (disconnectButton != null)
         {
             disconnectButton.onClick.AddListener(DisconnectFromServer);
         }
-        
+
         // 房间按钮
         if (createRoomButton != null)
         {
             createRoomButton.onClick.AddListener(CreateRoom);
         }
-        
+
         if (joinRoomButton != null)
         {
             joinRoomButton.onClick.AddListener(JoinRoom);
         }
-        
+
         if (joinRandomButton != null)
         {
             joinRandomButton.onClick.AddListener(JoinRandomRoom);
         }
-        
+
         if (leaveRoomButton != null)
         {
             leaveRoomButton.onClick.AddListener(LeaveRoom);
         }
-        
+
         // 修改：开始游戏/准备按钮事件
         if (startGameButton != null)
         {
             startGameButton.onClick.AddListener(OnStartGameButtonClicked);
         }
-        
+
         // 输入字段
         if (playerNameInput != null)
         {
             playerNameInput.onValueChanged.AddListener(OnPlayerNameChanged);
         }
-        
+
         if (maxPlayersSlider != null)
         {
             maxPlayersSlider.onValueChanged.AddListener(OnMaxPlayersChanged);
         }
     }
-    
+
     #region 网络操作
-    
+
     public void ConnectToServer()
     {
         if (!PhotonNetwork.IsConnected)
         {
             hasUserInitiatedConnection = true;
-            
+
             // 使用PhotonNetworkManager进行连接
             if (PhotonNetworkManager.Instance != null)
             {
@@ -152,13 +152,13 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             }
             else
             {
-            PhotonNetwork.ConnectUsingSettings();
+                PhotonNetwork.ConnectUsingSettings();
             }
-            
+
             UpdateConnectionStatus("正在连接...");
         }
     }
-    
+
     public void DisconnectFromServer()
     {
         if (PhotonNetwork.IsConnected)
@@ -167,26 +167,26 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             ShowConnectionPanel();
         }
     }
-    
+
     public void CreateRoom()
     {
         if (PhotonNetwork.IsConnectedAndReady)
         {
             string roomName = roomNameInput?.text ?? "TankBattle";
             int maxPlayers = Mathf.RoundToInt(maxPlayersSlider?.value ?? 4);
-            
+
             RoomOptions roomOptions = new RoomOptions
             {
                 MaxPlayers = maxPlayers,
                 IsVisible = true,
                 IsOpen = true
             };
-            
+
             PhotonNetwork.CreateRoom(roomName, roomOptions);
             UpdateRoomStatus("正在创建房间...");
         }
     }
-    
+
     public void JoinRoom()
     {
         // 详细的状态检查
@@ -212,11 +212,11 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             return;
         }
 
-            string roomName = roomNameInput?.text ?? "TankBattle";
-            PhotonNetwork.JoinRoom(roomName);
-            UpdateRoomStatus("正在加入房间...");
+        string roomName = roomNameInput?.text ?? "TankBattle";
+        PhotonNetwork.JoinRoom(roomName);
+        UpdateRoomStatus("正在加入房间...");
     }
-    
+
     public void JoinRandomRoom()
     {
         if (PhotonNetwork.IsConnectedAndReady)
@@ -225,7 +225,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             UpdateRoomStatus("正在加入随机房间...");
         }
     }
-    
+
     public void LeaveRoom()
     {
         if (PhotonNetwork.InRoom)
@@ -234,11 +234,11 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             ShowRoomPanel();
         }
     }
-    
+
     #endregion
-    
+
     #region 事件处理
-    
+
     // 实现IConnectionCallbacks
     public void OnConnected()
     {
@@ -251,7 +251,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         UpdateConnectionStatus("已连接到主服务器");
         ShowRoomPanel();
     }
-    
+
     public void OnDisconnected(DisconnectCause cause)
     {
         Debug.Log($"与Photon服务器断开连接: {cause}");
@@ -292,10 +292,10 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         ShowGamePanel();
         UpdatePlayerList();
         UpdateStartGameButton();
-        
+
         // 初始化准备状态
         InitializeReadyStates();
-        
+
         // 重置生成标记
         hasSpawnedPlayer = false;
     }
@@ -304,7 +304,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log("离开房间");
         ShowRoomPanel();
-        
+
         // 重置生成标记
         hasSpawnedPlayer = false;
         gameStarted = false; // 重置游戏开始标记
@@ -360,7 +360,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log($"玩家 {newPlayer.NickName} 加入了房间");
         OnPlayerJoined();
-        
+
         // 为新玩家初始化准备状态
         playerReadyStates[newPlayer.ActorNumber] = false;
         UpdateStartGameButton();
@@ -371,7 +371,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log($"玩家 {otherPlayer.NickName} 离开了房间");
         OnPlayerLeft();
-        
+
         // 移除离开玩家的准备状态
         if (playerReadyStates.ContainsKey(otherPlayer.ActorNumber))
         {
@@ -390,7 +390,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         Debug.Log($"主客户端切换为: {newMasterClient.NickName}");
         UpdateStartGameButton();
         UpdateGameStatus();
-        
+
         // 如果新主机是本地玩家，重置准备状态
         if (newMasterClient.ActorNumber == PhotonNetwork.LocalPlayer.ActorNumber)
         {
@@ -408,33 +408,33 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         // 房间属性更新时的处理
     }
-    
+
     private void OnPlayerJoined()
     {
         UpdatePlayerList();
         UpdatePlayerCount();
     }
-    
+
     private void OnPlayerLeft()
     {
         UpdatePlayerList();
         UpdatePlayerCount();
     }
-    
+
     private void OnPlayerNameChanged(string newName)
     {
         PhotonNetwork.NickName = newName;
     }
-    
+
     private void OnMaxPlayersChanged(float value)
     {
         UpdateMaxPlayersText();
     }
-    
+
     #endregion
-    
+
     #region UI更新
-    
+
     private void UpdateUI()
     {
         UpdateConnectionStatus();
@@ -444,7 +444,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         UpdateGameStatus();        // 新增
         UpdateStartGameButton();   // 新增
     }
-    
+
     private void UpdateConnectionStatus(string customStatus = null)
     {
         if (connectionStatusText != null)
@@ -460,7 +460,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             }
         }
     }
-    
+
     private void UpdateRoomStatus(string customStatus = null)
     {
         if (roomStatusText != null)
@@ -476,7 +476,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             }
         }
     }
-    
+
     private void UpdatePlayerCount()
     {
         if (playerCountText != null)
@@ -486,7 +486,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             playerCountText.text = $"玩家: {count}/{maxPlayers}";
         }
     }
-    
+
     private void UpdateNetworkStatus()
     {
         if (networkStatusText != null)
@@ -495,7 +495,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             networkStatusText.text = isHost ? "主机" : "客户端";
         }
     }
-    
+
     private void UpdateMaxPlayersText()
     {
         if (maxPlayersText != null && maxPlayersSlider != null)
@@ -504,7 +504,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             maxPlayersText.text = $"最大玩家数: {value}";
         }
     }
-    
+
     private void UpdatePlayerList()
     {
         // 清除现有列表
@@ -516,7 +516,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             }
         }
         playerListItems.Clear();
-        
+
         // 获取玩家列表
         if (PhotonNetwork.CurrentRoom != null && playerListContent != null)
         {
@@ -526,68 +526,68 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             }
         }
     }
-    
+
     private void CreatePlayerListItem(Photon.Realtime.Player player)
     {
         if (playerListItemPrefab != null && playerListContent != null)
         {
             GameObject item = Instantiate(playerListItemPrefab, playerListContent);
             Text nameText = item.GetComponentInChildren<Text>();
-            
+
             if (nameText != null)
             {
                 string playerName = string.IsNullOrEmpty(player.NickName) ? $"Player {player.ActorNumber}" : player.NickName;
                 nameText.text = playerName;
-                
+
                 // 如果是主机，添加标识
                 if (player.IsMasterClient)
                 {
                     nameText.text += " (主机)";
                 }
             }
-            
+
             playerListItems.Add(item);
         }
     }
-    
+
     #endregion
-    
+
     #region 面板显示
-    
+
     public void ShowConnectionPanel()
     {
         if (connectionPanel != null) connectionPanel.SetActive(true);
         if (roomPanel != null) roomPanel.SetActive(false);
         if (gameConnectPanel != null) gameConnectPanel.SetActive(false);
     }
-    
+
     public void ShowRoomPanel()
     {
         if (connectionPanel != null) connectionPanel.SetActive(false);
         if (roomPanel != null) roomPanel.SetActive(true);
         if (gameConnectPanel != null) gameConnectPanel.SetActive(false);
     }
-    
+
     public void ShowGamePanel()
     {
         Debug.Log("显示游戏面板");
-        
+
         if (connectionPanel != null) connectionPanel.SetActive(false);
         if (roomPanel != null) roomPanel.SetActive(false);
-        if (gameConnectPanel != null) 
+        if (gameConnectPanel != null)
         {
             gameConnectPanel.SetActive(true);
             Debug.Log("游戏面板已激活");
         }
-        
+
         // 更新开始游戏按钮状态
         UpdateStartGameButton();
     }
-    
+
     #endregion
-    
+
     private bool gameStarted = false; // 新增：游戏开始标记
-    
+
     private void Update()
     {
         // 定期更新UI状态
@@ -595,7 +595,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             UpdateUI();
         }
-        
+
         // 如果游戏已经开始，不再自动切换面板
         if (gameStarted)
         {
@@ -607,7 +607,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             }
             return;
         }
-        
+
         // 只有在用户主动连接后才自动切换面板
         if (hasUserInitiatedConnection)
         {
@@ -638,60 +638,55 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     }
 
     private bool hasUserInitiatedConnection = false;
-    private bool isReady = false; 
+    private bool isReady = false;
     private bool hasSpawnedPlayer = false;
 
     // 新增公共方法
     public void HideAllPanels()
     {
         // Debug.Log("隐藏所有网络UI面板");
-        
-        if (connectionPanel != null) 
+
+        if (connectionPanel != null)
         {
             connectionPanel.SetActive(false);
             //Debug.Log("隐藏连接面板");
         }
-        
-        if (roomPanel != null) 
+
+        if (roomPanel != null)
         {
             roomPanel.SetActive(false);
             //Debug.Log("隐藏房间面板");
         }
-        
-        if (gameConnectPanel != null) 
+
+        if (gameConnectPanel != null)
         {
             gameConnectPanel.SetActive(false);
             //Debug.Log("隐藏游戏连接面板");
         }
     }
 
-    // 修改ForceHideAllPanels方法，添加更多调试信息
     private void ForceHideAllPanels()
     {
         Debug.Log("强制隐藏所有网络UI面板");
-        
+
         // 直接设置所有面板为false
-        if (connectionPanel != null) 
+        if (connectionPanel != null)
         {
-            // Debug.Log($"连接面板当前状态: {connectionPanel.activeSelf}");
             connectionPanel.SetActive(false);
-            // Debug.Log($"连接面板设置后状态: {connectionPanel.activeSelf}");
         }
-        
-        if (roomPanel != null) 
+
+        if (roomPanel != null)
         {
             // Debug.Log($"房间面板当前状态: {roomPanel.activeSelf}");
             roomPanel.SetActive(false);
             // Debug.Log($"房间面板设置后状态: {roomPanel.activeSelf}");
         }
-        
-        if (gameConnectPanel != null) 
+
+        if (gameConnectPanel != null)
         {
-            // Debug.Log($"游戏连接面板当前状态: {gameConnectPanel.activeSelf}");
             gameConnectPanel.SetActive(false);
-            // Debug.Log($"游戏连接面板设置后状态: {gameConnectPanel.activeSelf}");
         }
-        
+
         // 确保所有面板都被隐藏
         StartCoroutine(EnsurePanelsHidden());
     }
@@ -700,41 +695,40 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     private IEnumerator EnsurePanelsHidden()
     {
         yield return new WaitForEndOfFrame();
-        
+
         // 再次检查并隐藏面板
         if (connectionPanel != null && connectionPanel.activeSelf)
         {
             connectionPanel.SetActive(false);
             Debug.Log("二次隐藏连接面板");
         }
-        
+
         if (roomPanel != null && roomPanel.activeSelf)
         {
             roomPanel.SetActive(false);
             Debug.Log("二次隐藏房间面板");
         }
-        
+
         if (gameConnectPanel != null && gameConnectPanel.activeSelf)
         {
             gameConnectPanel.SetActive(false);
             Debug.Log("二次隐藏游戏连接面板");
         }
-        
+
         // 等待另一帧再次检查
         yield return new WaitForEndOfFrame();
-        
+
         if (gameConnectPanel != null && gameConnectPanel.activeSelf)
         {
             Debug.LogWarning("GameConnectPanel仍然激活！尝试第三次隐藏");
             gameConnectPanel.SetActive(false);
-            
+
             // 检查是否有其他脚本在重新激活面板
             Debug.LogWarning($"GameConnectPanel GameObject: {gameConnectPanel.name}");
             Debug.LogWarning($"GameConnectPanel Parent: {gameConnectPanel.transform.parent?.name}");
         }
     }
 
-    // 新增：开始游戏方法
     public void StartGame()
     {
         // 只有主机可以开始游戏
@@ -743,14 +737,14 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             UpdateGameStatus("只有主机可以开始游戏");
             return;
         }
-        
+
         // 检查房间中是否有足够的玩家
         if (PhotonNetwork.CurrentRoom.PlayerCount < 1)
         {
             UpdateGameStatus("房间中没有玩家");
             return;
         }
-        
+
         // 检查所有玩家是否都准备好了
         if (!AreAllPlayersReady())
         {
@@ -759,7 +753,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             UpdateGameStatus($"等待所有玩家准备 ({readyCount}/{totalPlayers})");
             return;
         }
-        
+
         // 通过RPC通知所有玩家开始游戏
         photonView.RPC("OnGameStarted", RpcTarget.All);
     }
@@ -771,7 +765,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         Debug.Log("游戏开始！OnGameStarted RPC被调用");
         gameStarted = true; // 设置游戏开始标记
         UpdateGameStatus("游戏开始！");
-        
+
         // 立即强制隐藏GameConnectPanel
         if (gameConnectPanel != null)
         {
@@ -779,10 +773,10 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             gameConnectPanel.SetActive(false);
             Debug.Log($"OnGameStarted: 强制设置GameConnectPanel为false后状态: {gameConnectPanel.activeSelf}");
         }
-        
+
         // 强制隐藏所有网络UI面板
         ForceHideAllPanels();
-        
+
         // 通知GameManager开始游戏
         if (GameManager.Instance != null)
         {
@@ -792,7 +786,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             Debug.LogError("GameManager.Instance is null!");
         }
-        
+
         // 确保显示游戏UI
         if (UIManager.Instance != null)
         {
@@ -802,10 +796,10 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             Debug.LogError("UIManager.Instance is null!");
         }
-        
+
         // 延迟再次隐藏面板，确保UI切换完成
         StartCoroutine(DelayedHidePanels());
-        
+
         // 生成玩家（确保在UI切换后生成）
         StartCoroutine(SpawnPlayerAfterUI());
     }
@@ -815,14 +809,14 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         // 等待一帧确保UI切换完成
         yield return new WaitForEndOfFrame();
-        
+
         // 检查是否已经生成过玩家
         if (hasSpawnedPlayer)
         {
             Debug.Log("玩家已经生成过，跳过重复生成");
             yield break;
         }
-        
+
         // 所有玩家都生成自己的坦克
         if (PhotonNetworkManager.Instance != null)
         {
@@ -843,24 +837,24 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         for (int i = 0; i < 5; i++)
         {
             yield return new WaitForEndOfFrame();
-            
+
             if (gameConnectPanel != null && gameConnectPanel.activeSelf)
             {
-                Debug.Log($"第{i+1}次强制隐藏GameConnectPanel");
+                Debug.Log($"第{i + 1}次强制隐藏GameConnectPanel");
                 gameConnectPanel.SetActive(false);
             }
-            
+
             if (connectionPanel != null && connectionPanel.activeSelf)
             {
                 connectionPanel.SetActive(false);
             }
-            
+
             if (roomPanel != null && roomPanel.activeSelf)
             {
                 roomPanel.SetActive(false);
             }
         }
-        
+
         Debug.Log("延迟隐藏面板完成");
     }
 
@@ -882,7 +876,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
                 startGameButton.interactable = PhotonNetwork.InRoom;
                 startGameButton.gameObject.SetActive(true);
             }
-            
+
             UpdateButtonText();
         }
     }
@@ -904,7 +898,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
                     {
                         int readyCount = GetReadyPlayerCount();
                         int totalPlayers = PhotonNetwork.CurrentRoom.PlayerCount - 1; // 减去主机
-                        
+
                         if (totalPlayers == 0)
                         {
                             gameStatusText.text = "房间中只有您一人，可以开始游戏";
@@ -938,7 +932,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         }
     }
 
-    // 新增：按钮点击处理方法
+    // 按钮点击处理方法
     private void OnStartGameButtonClicked()
     {
         if (PhotonNetwork.IsMasterClient)
@@ -957,7 +951,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     private void ToggleReady()
     {
         isReady = !isReady;
-        
+
         // 添加空值检查
         if (photonView != null)
         {
@@ -970,7 +964,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             // 直接更新本地状态
             SetPlayerReady(PhotonNetwork.LocalPlayer.ActorNumber, isReady);
         }
-        
+
         UpdateButtonText();
     }
 
@@ -979,49 +973,47 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     public void SetPlayerReady(int playerActorNumber, bool ready)
     {
         Debug.Log($"SetPlayerReady RPC called: Player {playerActorNumber}, Ready: {ready}");
-        
+
         // 更新玩家准备状态字典
         playerReadyStates[playerActorNumber] = ready;
-        
+
         // 更新本地玩家的准备状态
         if (PhotonNetwork.LocalPlayer.ActorNumber == playerActorNumber)
         {
             isReady = ready;
         }
-        
+
         Debug.Log($"玩家 {playerActorNumber} 准备状态: {ready}");
         Debug.Log($"当前准备状态字典: {string.Join(", ", playerReadyStates.Select(kvp => $"{kvp.Key}:{kvp.Value}"))}");
-        
+
         // 更新UI
         UpdateButtonText();
         UpdateGameStatus();
         UpdateStartGameButton();
     }
 
-    // 新增：检查所有玩家是否都准备好
     private bool AreAllPlayersReady()
     {
         if (!PhotonNetwork.InRoom || PhotonNetwork.CurrentRoom == null)
             return false;
-        
+
         // 检查房间中所有玩家是否都准备好了
         foreach (var player in PhotonNetwork.CurrentRoom.Players.Values)
         {
             // 跳过主机（主机不需要准备）
             if (player.IsMasterClient)
                 continue;
-            
+
             // 检查玩家是否在准备状态字典中，且状态为true
             if (!playerReadyStates.ContainsKey(player.ActorNumber) || !playerReadyStates[player.ActorNumber])
             {
                 return false;
             }
         }
-        
+
         return true;
     }
 
-    // 新增：更新按钮文本
     private void UpdateButtonText()
     {
         if (buttonText != null)
@@ -1030,7 +1022,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             {
                 int readyCount = GetReadyPlayerCount();
                 int totalPlayers = PhotonNetwork.CurrentRoom.PlayerCount - 1; // 减去主机
-                
+
                 if (totalPlayers == 0)
                 {
                     buttonText.text = "开始游戏";
@@ -1063,13 +1055,13 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         playerReadyStates.Clear();
         isReady = false;
-        
+
         // 为房间中所有玩家初始化准备状态
         foreach (var player in PhotonNetwork.CurrentRoom.Players.Values)
         {
             playerReadyStates[player.ActorNumber] = false;
         }
-        
+
         UpdateButtonText();
         UpdateGameStatus();
     }
@@ -1087,4 +1079,4 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         }
         return count;
     }
-} 
+}

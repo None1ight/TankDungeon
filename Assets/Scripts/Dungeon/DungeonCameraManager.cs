@@ -28,7 +28,7 @@ public class DungeonCameraManager
             if (startCamera != null)
             {
                 ForceActivateCamera(startCamera);
-                Debug.Log($"起始房间摄像头已激活: 房间{startRoom.roomID}");
+                // Debug.Log($"起始房间摄像头已激活: 房间{startRoom.roomID}");
             }
         }
     }

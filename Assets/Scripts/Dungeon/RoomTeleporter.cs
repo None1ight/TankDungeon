@@ -2,6 +2,10 @@ using UnityEngine;
 using System.Collections;
 using Photon.Pun;
 
+/// <summary>
+/// 房间传送器
+/// 负责处理玩家传送和视角切换
+/// </summary>
 public class RoomTeleporter : MonoBehaviour
 {
     private DungeonGenerator.RoomConnection connection;
@@ -29,8 +33,6 @@ public class RoomTeleporter : MonoBehaviour
     /// </summary>
     private void FindDoorConfiguration()
     {
-        Debug.Log($"🔍 开始查找门配置组件 for 传送器: {gameObject.name}");
-        Debug.Log($"传送器层级路径: {GetHierarchyPath(transform)}");
         
         // 从当前传送点向上查找，找到房间根对象的RoomDoorConfiguration组件
         Transform current = transform;
@@ -38,13 +40,12 @@ public class RoomTeleporter : MonoBehaviour
         
         while (current != null && searchDepth < 10) // 防止无限循环
         {
-            Debug.Log($"  检查层级 {searchDepth}: {current.name}");
+            // Debug.Log($"  检查层级 {searchDepth}: {current.name}");
             
             doorConfiguration = current.GetComponent<RoomDoorConfiguration>();
             if (doorConfiguration != null)
             {
-                Debug.Log($"✅ 找到门配置组件在: {current.name} (层级 {searchDepth})");
-                Debug.Log($"门配置当前状态: {doorConfiguration.currentState}");
+                //Debug.Log($"门配置当前状态: {doorConfiguration.currentState}");
                 break;
             }
             
@@ -88,7 +89,6 @@ public class RoomTeleporter : MonoBehaviour
 
         PhotonView pv = other.GetComponent<PhotonView>();
 
-        // 增强调试：记录所有触发尝试
         Debug.Log($"传送触发器被触发: 玩家={other.name}, 是否为本地玩家={pv?.IsMine}, PhotonView存在={pv != null}");
 
         // 有本地玩家才能触发传送和视角切换！
@@ -112,7 +112,7 @@ public class RoomTeleporter : MonoBehaviour
                 return;
             }
             
-            Debug.Log($"✅ 本地玩家 {other.name} 成功触发传送门 {gameObject.name}");
+            Debug.Log($" 本地玩家 {other.name} 成功触发传送门 {gameObject.name}");
             StartCoroutine(TeleportPlayer(other.gameObject));
         }
         else
@@ -143,12 +143,13 @@ public class RoomTeleporter : MonoBehaviour
         // 检查门状态，只有开启状态才允许通过
         bool isBlocked = currentState != DoorState.Open;
         
-        // 详细的调试日志
-        Debug.Log($"🚪 门状态详细检查:");
+        /*// 详细的调试日志
+        Debug.Log($"    门状态详细检查:");
         Debug.Log($"   门配置组件: {doorConfiguration.name}");
         Debug.Log($"   当前状态: {currentState}");
         Debug.Log($"   是否阻挡: {isBlocked}");
         Debug.Log($"   传送器: {gameObject.name}");
+        */
         
         if (isBlocked)
         {
@@ -156,20 +157,13 @@ public class RoomTeleporter : MonoBehaviour
         }
         else
         {
-            Debug.Log($"✅ 门状态检查: {currentState} - 玩家可以通过");
+            Debug.Log($"    门状态检查: {currentState} - 玩家可以通过");
         }
         
         return isBlocked;
     }
-    
-    /// <summary>
-    /// 获取当前门状态（用于调试）
-    /// </summary>
-    /// <returns>门的当前状态</returns>
-    public DoorState GetDoorState()
-    {
-        return doorConfiguration?.currentState ?? DoorState.Open;
-    }
+
+    #region 调试用
     
     /// <summary>
     /// 强制刷新门配置组件引用
@@ -211,6 +205,7 @@ public class RoomTeleporter : MonoBehaviour
         Debug.Log($"传送冷却: canTeleport={canTeleport}, isTeleporting={isTeleporting}");
         Debug.Log("=== 调试完成 ===");
     }
+    #endregion  
     
     /// <summary>
     /// 传送玩家
@@ -253,7 +248,9 @@ public class RoomTeleporter : MonoBehaviour
         }
         
         // 淡出效果
-        UIManager.Instance?.FadeOut(0.3f);
+        if(DoorNetworkManager.Instance.isFadeActive)
+            UIManager.Instance?.FadeOut(0.3f);
+        
         yield return new WaitForSeconds(0.3f);
         
         // 传送玩家
@@ -271,7 +268,8 @@ public class RoomTeleporter : MonoBehaviour
         yield return new WaitForSeconds(dungeonGenerator.cameraTransitionTime);
         
         // 淡入效果
-        UIManager.Instance?.FadeIn(0.3f);
+        if(DoorNetworkManager.Instance.isFadeActive)
+            UIManager.Instance?.FadeIn(0.3f);
         yield return new WaitForSeconds(0.3f);
         
         // 重新启用玩家控制

@@ -53,7 +53,6 @@ public partial class UIManager :MonoBehaviour{
     public Slider masterVolumeSlider;
     public Slider musicVolumeSlider;
     public Slider sfxVolumeSlider;
-    public Toggle IsFullScreen;
     public Button settingBackButton;
 
     

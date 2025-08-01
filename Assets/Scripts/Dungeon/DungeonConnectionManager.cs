@@ -66,7 +66,7 @@ public class DungeonConnectionManager
             connectionData.Add(connection.connectionID, new ConnectionData(fromSpawnPoint, toSpawnPoint));
             
             // 创建传送触发器
-            CreateDoorTrigger(connection, fromSpawnPoint, true, dungeonGenerator);
+            CreateDoorTrigger(connection, fromSpawnPoint, true, dungeonGenerator);//isFromRoom  
             CreateDoorTrigger(connection, toSpawnPoint, false, dungeonGenerator);
         }
     }
@@ -101,19 +101,28 @@ public class DungeonConnectionManager
         if (doorConfig == null) return null;
         
         Transform spawnPoint = null;
+
+        // 传送点和触发传送点的位置相同
+        // 锁门后会被卡住
+        // 向内收拢
+        float offset = -1f;
         switch (direction)
         {
             case DungeonLayoutGenerator.DoorDirection.Up: 
                 spawnPoint = doorConfig.upDoorSpawn;
+                spawnPoint.position += Vector3.up * offset;
                 break;
             case DungeonLayoutGenerator.DoorDirection.Down: 
                 spawnPoint = doorConfig.downDoorSpawn;
+                spawnPoint.position += Vector3.down * offset;
                 break;
             case DungeonLayoutGenerator.DoorDirection.Left: 
                 spawnPoint = doorConfig.leftDoorSpawn;
+                spawnPoint.position += Vector3.left * offset;
                 break;
             case DungeonLayoutGenerator.DoorDirection.Right: 
                 spawnPoint = doorConfig.rightDoorSpawn;
+                spawnPoint.position += Vector3.right * offset;
                 break;
             default: 
                 spawnPoint = doorConfig.roomCenter;
@@ -163,9 +172,17 @@ public class DungeonConnectionManager
         Debug.Log($"创建默认传送点: {spawnName} 在房间 {room.roomID}");
         return spawnObj.transform;
     }
-    
-    private void CreateDoorTrigger(DungeonLayoutGenerator.RoomConnection connection, Transform spawnPoint, 
-                                  bool isFromRoom, DungeonGenerator dungeonGenerator)
+
+    /// <summary>
+    /// 创建门触发器
+    /// 用于在指定的传送点位置创建一个门触发器，该触发器与给定的连接相关联，并根据是否为起始房间设置相应的传送逻辑。
+    /// </summary>
+    /// <param name="connection">房间之间的连接信息</param>
+    /// <param name="spawnPoint">触发器将被创建的tramsform</param>
+    /// <param name="isFromRoom">指示此触发器是否位于连接的起始房间</param>
+    /// <param name="dungeonGenerator">地牢生成器实例，用于初始化传送逻辑</param>
+    private void CreateDoorTrigger(DungeonLayoutGenerator.RoomConnection connection, Transform spawnPoint,
+        bool isFromRoom, DungeonGenerator dungeonGenerator)
     {
         if (spawnPoint == null) return;
         
@@ -185,10 +202,11 @@ public class DungeonConnectionManager
         
         triggerObj.tag = "DoorTrigger";
     }
-    
-    // 创建向后兼容的连接数据
+
+    // 创建传送点
     private DungeonGenerator.RoomConnection CreateLegacyConnection(DungeonLayoutGenerator.RoomConnection connection, Transform spawnPoint, bool isFromRoom)
     {
+        // 创建一个DungeonGenerator.RoomConnection对象
         var legacyConnection = new DungeonGenerator.RoomConnection(
             connection.connectionID,
             connection.fromRoomID,
@@ -200,11 +218,14 @@ public class DungeonConnectionManager
         // 设置传送点
         if (isFromRoom)
         {
+            // 如果是从房间传送点，则设置fromSpawnPoint为传入的spawnPoint
+            // toSpawnPoint为connectionData中对应connectionID的toSpawnPoint
             legacyConnection.fromSpawnPoint = spawnPoint;
             legacyConnection.toSpawnPoint = connectionData[connection.connectionID].toSpawnPoint;
         }
         else
         {
+            // 如果是到房间传送点，则设置fromSpawnPoint为connectionData中对应connectionID的fromSpawnPoint，toSpawnPoint为传入的spawnPoint
             legacyConnection.fromSpawnPoint = connectionData[connection.connectionID].fromSpawnPoint;
             legacyConnection.toSpawnPoint = spawnPoint;
         }

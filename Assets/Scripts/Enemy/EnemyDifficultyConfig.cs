@@ -30,7 +30,8 @@ public class EnemyDifficultyConfig : ScriptableObject
     public bool enableRareDrops = false;
     
     [Header("敌人类型权重")]
-    public EnemyTypeWeights enemyTypeWeights = new EnemyTypeWeights();
+    [Tooltip("敌人类型生成权重。这些权重将直接用于敌人生成，不会被等级系统覆盖。权重为0的类型不会生成。")]
+    public EnemyTypeWeights enemyTypeWeights;
     
     [Header("特殊行为")]
     public bool enableAdvancedAI = false;
@@ -40,11 +41,25 @@ public class EnemyDifficultyConfig : ScriptableObject
     [System.Serializable]
     public class EnemyTypeWeights
     {
-        [Range(0f, 1f)] public float basicEnemyWeight = 0.4f;
-        [Range(0f, 1f)] public float fastEnemyWeight = 0.3f;
-        [Range(0f, 1f)] public float tankEnemyWeight = 0.2f;
-        [Range(0f, 1f)] public float rangedEnemyWeight = 0.1f;
-        [Range(0f, 1f)] public float bossEnemyWeight = 0.0f;
+        [Range(0f, 1f)] 
+        [Tooltip("基础敌人生成权重 - 近战，平衡属性")]
+        public float basicEnemyWeight = 0.4f;
+        
+        [Range(0f, 1f)] 
+        [Tooltip("快速敌人生成权重 - 移动快，血量少")]
+        public float fastEnemyWeight = 0.3f;
+        
+        [Range(0f, 1f)] 
+        [Tooltip("坦克敌人生成权重 - 血量高，攻击力强")]
+        public float tankEnemyWeight = 0.2f;
+        
+        [Range(0f, 1f)] 
+        [Tooltip("远程敌人生成权重 - 远程攻击")]
+        public float rangedEnemyWeight = 0.1f;
+        
+        [Range(0f, 1f)] 
+        [Tooltip("Boss敌人生成权重 - 特殊Boss敌人，通常设为0")]
+        public float bossEnemyWeight = 0.0f;
         
         /// <summary>
         /// 获取归一化的权重
@@ -88,6 +103,8 @@ public class EnemyDifficultyConfig : ScriptableObject
         experienceMultiplier = 1f + (level - 1) * 0.1f;
         dropRateMultiplier = 1f + (level - 1) * 0.05f;
         
+
+        
         // 高等级启用特殊功能
         if (level >= 5)
         {
@@ -104,26 +121,97 @@ public class EnemyDifficultyConfig : ScriptableObject
         {
             enableRetreatBehavior = true;
         }
+        
+        // 调试信息：显示当前使用的权重
+        #if UNITY_EDITOR
+        if (Debug.isDebugBuild)
+        {
+            DebugPrintWeights();
+        }
+        #endif
     }
+    
+    
     
     /// <summary>
     /// 获取敌人类型权重
     /// </summary>
     public NetworkEnemy.EnemyType GetRandomEnemyType()
     {
-        var weights = enemyTypeWeights.GetNormalizedWeights();
-        float randomValue = Random.Range(0f, 1f);
+        // 使用固定顺序的敌人类型数组确保一致的权重分布
+        NetworkEnemy.EnemyType[] enemyTypes = {
+            NetworkEnemy.EnemyType.Basic,
+            NetworkEnemy.EnemyType.Fast,
+            NetworkEnemy.EnemyType.Tank,
+            NetworkEnemy.EnemyType.Ranged,
+            NetworkEnemy.EnemyType.Boss
+        };
+        
+        float[] weights = {
+            enemyTypeWeights.basicEnemyWeight,
+            enemyTypeWeights.fastEnemyWeight,
+            enemyTypeWeights.tankEnemyWeight,
+            enemyTypeWeights.rangedEnemyWeight,
+            enemyTypeWeights.bossEnemyWeight
+        };
+        
+        // 计算总权重
+        float totalWeight = 0f;
+        for (int i = 0; i < weights.Length; i++)
+        {
+            totalWeight += weights[i];
+        }
+        
+        // 防止所有权重为0的情况
+        if (totalWeight <= 0f)
+        {
+            Debug.LogWarning("所有敌人类型权重为0，使用默认Basic类型");
+            return NetworkEnemy.EnemyType.Basic;
+        }
+        
+        // 生成随机值
+        float randomValue = Random.Range(0f, totalWeight);
         float currentWeight = 0f;
         
-        foreach (var kvp in weights)
+        // 使用累积权重方法选择敌人类型
+        for (int i = 0; i < enemyTypes.Length; i++)
         {
-            currentWeight += kvp.Value;
+            currentWeight += weights[i];
             if (randomValue <= currentWeight)
             {
-                return kvp.Key;
+                // 添加调试信息（仅在编辑器模式下）
+                #if UNITY_EDITOR
+                if (Debug.isDebugBuild)
+                {
+                    Debug.Log($"[敌人生成] 选择敌人类型: {enemyTypes[i]}, 权重: {weights[i]}/{totalWeight} ({(weights[i]/totalWeight*100):F1}%), 随机值: {randomValue:F3}");
+                }
+                #endif
+                
+                return enemyTypes[i];
             }
         }
         
+        // 理论上不应该到达这里，但作为保险
+        Debug.LogWarning("权重选择失败，使用默认Basic类型");
         return NetworkEnemy.EnemyType.Basic;
+    }
+    
+    /// <summary>
+    /// 调试方法：打印当前权重分布
+    /// </summary>
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    public void DebugPrintWeights()
+    {
+        float totalWeight = enemyTypeWeights.basicEnemyWeight + enemyTypeWeights.fastEnemyWeight + 
+                           enemyTypeWeights.tankEnemyWeight + enemyTypeWeights.rangedEnemyWeight + 
+                           enemyTypeWeights.bossEnemyWeight;
+        
+        Debug.Log("=== 敌人类型权重分布 (使用配置文件设置) ===");
+        Debug.Log($"Basic: {enemyTypeWeights.basicEnemyWeight} ({(enemyTypeWeights.basicEnemyWeight/totalWeight*100):F1}%)");
+        Debug.Log($"Fast: {enemyTypeWeights.fastEnemyWeight} ({(enemyTypeWeights.fastEnemyWeight/totalWeight*100):F1}%)");
+        Debug.Log($"Tank: {enemyTypeWeights.tankEnemyWeight} ({(enemyTypeWeights.tankEnemyWeight/totalWeight*100):F1}%)");
+        Debug.Log($"Ranged: {enemyTypeWeights.rangedEnemyWeight} ({(enemyTypeWeights.rangedEnemyWeight/totalWeight*100):F1}%)");
+        Debug.Log($"Boss: {enemyTypeWeights.bossEnemyWeight} ({(enemyTypeWeights.bossEnemyWeight/totalWeight*100):F1}%)");
+        Debug.Log($"总权重: {totalWeight}");
     }
 } 

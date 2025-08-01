@@ -10,8 +10,8 @@ public class Ability : ScriptableObject
     public string description;          // 能力描述
     public Sprite icon;                 // 能力图标
 
-    public AbilityType type;            // 能力类型 (枚举)
-    public float value;                 // 具体数值 (例如: 速度增加1.5, 射速减少0.1)
+    public AbilityType type;            // 能力类型
+    public float value;                 
 }
 
 // 定义所有可能的能力类型
@@ -22,5 +22,5 @@ public enum AbilityType
     RotationSpeed,  // 提升旋转速度
     FireRate,       // 提升射速 (减少开火间隔)
     BulletSpeed,    // 提升子弹速度
-    Damage          // 提升伤害 (如果您的子弹有伤害属性)
+    Damage          // 提升伤害 
 } 

@@ -100,7 +100,7 @@ public class DungeonRoom : MonoBehaviourPun
             DungeonManager.Instance.RegisterRoom(this);
         }
         
-        // 配置敌人系统2.0
+        // 配置敌人
         if (roomEnemyController != null)
         {
             // 同步房间ID和类型

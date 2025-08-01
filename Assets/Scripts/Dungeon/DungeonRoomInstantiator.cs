@@ -2,6 +2,10 @@ using UnityEngine;
 using System.Collections.Generic;
 using Photon.Pun;
 
+/// <summary>
+/// 地牢房间实例化器
+/// 负责根据地牢布局生成房间实例
+/// </summary>
 public class DungeonRoomInstantiator
 {
     private GameObject[] roomPrefabs;
@@ -74,7 +78,7 @@ public class DungeonRoomInstantiator
                 doorConfig.hasDownDoor = room.doorConfigData.hasDownDoor;
                 doorConfig.hasLeftDoor = room.doorConfigData.hasLeftDoor;
                 doorConfig.hasRightDoor = room.doorConfigData.hasRightDoor;
-                Debug.Log($"房间 {room.roomID} 应用门配置");
+                // Debug.Log($"房间 {room.roomID} 应用门配置");
             }
             
             doorConfig.UpdateDoorObjects();
