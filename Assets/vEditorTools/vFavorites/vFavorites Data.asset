@@ -12,5 +12,38 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 066cf82f8f80d408c856e48fc8f1127b, type: 3}
   m_Name: vFavorites Data
   m_EditorClassIdentifier: 
-  pages: []
+  pages:
+  - items:
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-e9e5d88ec9fca46099f0034fcb999000-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: e9e5d88ec9fca46099f0034fcb999000, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1015191681
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-f30e9c1f0acd94f95b14cad5ccac24bb-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: f30e9c1f0acd94f95b14cad5ccac24bb, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1018136449
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-043de6aba1cff4a3b8d6100117116503-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: 043de6aba1cff4a3b8d6100117116503, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1059636453
+    name: Page 1
+    _id: 1053808818
+  - items: []
+    name: Page 2
+    _id: 0
   rowScale: 1

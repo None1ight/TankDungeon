@@ -175,6 +175,7 @@ public class DungeonRoom : MonoBehaviourPun
         // 检测玩家进入房间
         if (other.CompareTag("Player"))
         {
+            
             PlayerEnterRoom(other.gameObject);
         }
     }

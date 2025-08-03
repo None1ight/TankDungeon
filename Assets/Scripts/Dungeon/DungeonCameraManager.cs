@@ -92,7 +92,7 @@ public class DungeonCameraManager
         
         // 确保摄像头使用正交投影（2D游戏）
         camera.m_Lens.Orthographic = true;
-        camera.m_Lens.OrthographicSize = 8f;
+        // camera.m_Lens.OrthographicSize = 8f;
     }
     
     private void ForceActivateCamera(CinemachineVirtualCamera camera)

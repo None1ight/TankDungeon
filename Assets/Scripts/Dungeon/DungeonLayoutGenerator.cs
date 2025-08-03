@@ -130,6 +130,7 @@ public class DungeonLayoutGenerator
         
         GenerateRoomPositions();
         DetermineRoomConnections();
+        SetSpecialRoomTypes(); // 移到连接建立之后
         AssignDoorConfigurations();
     }
     
@@ -149,8 +150,8 @@ public class DungeonLayoutGenerator
         // 生成其他房间
         GenerateConnectedRooms(occupiedPositions);
         
-        // 设置特殊房间类型
-        SetSpecialRoomTypes();
+        // 设置基本特殊房间类型（不包括Boss房间）
+        SetBasicSpecialRoomTypes();
     }
     
     private void GenerateConnectedRooms(HashSet<Vector2Int> occupiedPositions)
@@ -187,7 +188,7 @@ public class DungeonLayoutGenerator
             }
             
             Vector3 worldPos = GridToWorldPosition(newGridPos);
-            RoomType roomType = (i == roomCount - 1) ? RoomType.End : RoomType.Normal;
+            RoomType roomType = RoomType.Normal; // 所有房间初始都设置为Normal，特殊类型由后续方法设置
             
             DungeonRoom newRoom = new DungeonRoom(currentRoomID++, newGridPos, worldPos, roomType);
             rooms.Add(newRoom.roomID, newRoom);
@@ -195,15 +196,31 @@ public class DungeonLayoutGenerator
         }
     }
     
-    private void SetSpecialRoomTypes()
+    /// <summary>
+    /// 设置基本特殊房间类型（不包括需要距离计算的Boss房间）
+    /// </summary>
+    private void SetBasicSpecialRoomTypes()
     {
         if (rooms.Count < 3) return;
         
-        // 设置Boss房间（倒数第二个）
-        if (rooms.Count > 2)
-        // 设置特殊房间类型方法
+        // 设置终点房间（最后一个）
+        if (rooms.Count > 1)
         {
-            rooms[rooms.Count - 2].type = RoomType.Boss;
+            // 找到最后生成的房间设置为End类型
+            int maxID = -1;
+            DungeonRoom lastRoom = null;
+            foreach (var room in rooms.Values)
+            {
+                if (room.roomID > maxID && room.type == RoomType.Normal)
+                {
+                    maxID = room.roomID;
+                    lastRoom = room;
+                }
+            }
+            if (lastRoom != null)
+            {
+                lastRoom.type = RoomType.End;
+            }
         }
         
         // 随机设置宝藏房间
@@ -222,6 +239,178 @@ public class DungeonLayoutGenerator
             normalRooms[randomIndex].type = RoomType.Treasure;
             normalRooms.RemoveAt(randomIndex);
         }
+        
+        // 随机设置商店房间
+        int shopCount = rooms.Count >= 6 ? 1 : 0; // 房间数>=6时生成1个商店
+        if (shopCount > 0 && normalRooms.Count > 0)
+        {
+            // 重新获取普通房间列表（排除已设置为宝藏的房间）
+            normalRooms.Clear();
+            foreach (var room in rooms.Values)
+            {
+                if (room.type == RoomType.Normal)
+                    normalRooms.Add(room);
+            }
+            
+            for (int i = 0; i < shopCount && normalRooms.Count > 0; i++)
+            {
+                int randomIndex = Random.Range(0, normalRooms.Count);
+                normalRooms[randomIndex].type = RoomType.Shop;
+                normalRooms.RemoveAt(randomIndex);
+            }
+        }
+    }
+    
+    private void SetSpecialRoomTypes()
+    {
+        if (rooms.Count < 3) return;
+        
+        // 找到起始房间
+        DungeonRoom startRoom = null;
+        foreach (var room in rooms.Values)
+        {
+            if (room.type == RoomType.Start)
+            {
+                startRoom = room;
+                break;
+            }
+        }
+        
+        if (startRoom == null)
+        {
+            Debug.LogError("未找到起始房间，无法设置Boss房间");
+            return;
+        }
+        
+        // 设置Boss房间（选择距离起始房间最远的房间）
+        SetBossRoomFarthestFromStart(startRoom.roomID);
+    }
+    
+    /// <summary>
+    /// 设置Boss房间为距离起始房间最远的房间
+    /// 使用BFS算法计算从起始房间到所有其他房间的最短路径距离
+    /// </summary>
+    private void SetBossRoomFarthestFromStart(int startRoomID)
+    {
+        // 计算从起始房间到所有其他房间的最短路径距离
+        Dictionary<int, int> distances = CalculateShortestDistances(startRoomID);
+        
+        // 找到距离最远的房间作为Boss房间
+        DungeonRoom farthestRoom = null;
+        int maxDistance = -1;
+        
+        foreach (var room in rooms.Values)
+        {
+            // 只在普通房间中选择Boss房间，避免与其他特殊房间冲突
+            if (room.type != RoomType.Normal) 
+                continue;
+                
+            if (distances.ContainsKey(room.roomID))
+            {
+                int distance = distances[room.roomID];
+                if (distance > maxDistance)
+                {
+                    maxDistance = distance;
+                    farthestRoom = room;
+                }
+            }
+        }
+        
+        if (farthestRoom != null)
+        {
+            farthestRoom.type = RoomType.Boss;
+            
+            // 验证Boss房间的可达性（静默验证，只在失败时输出错误）
+            if (!ValidateBossRoomReachability(startRoomID, farthestRoom.roomID))
+            {
+                Debug.LogError($"Boss房间可达性验证失败！这不应该发生。");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("未能找到合适的Boss房间位置，使用备用方案");
+            // 备用方案：如果没找到合适的房间，使用原来的逻辑
+            if (rooms.Count > 2)
+            {
+                rooms[rooms.Count - 2].type = RoomType.Boss;
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 验证Boss房间是否可从起始房间到达
+    /// </summary>
+    /// <param name="startRoomID">起始房间ID</param>
+    /// <param name="bossRoomID">Boss房间ID</param>
+    /// <returns>如果可达返回true，否则返回false</returns>
+    private bool ValidateBossRoomReachability(int startRoomID, int bossRoomID)
+    {
+        Dictionary<int, int> distances = CalculateShortestDistances(startRoomID);
+        return distances.ContainsKey(bossRoomID) && distances[bossRoomID] != int.MaxValue;
+    }
+    
+    /// <summary>
+    /// 使用BFS算法计算从指定房间到所有其他房间的最短路径距离
+    /// </summary>
+    /// <param name="startRoomID">起始房间ID</param>
+    /// <returns>房间ID到距离的映射字典</returns>
+    private Dictionary<int, int> CalculateShortestDistances(int startRoomID)
+    {
+        Dictionary<int, int> distances = new Dictionary<int, int>();
+        Dictionary<int, bool> visited = new Dictionary<int, bool>();
+        Queue<int> queue = new Queue<int>();
+        
+        // 初始化
+        foreach (var room in rooms.Values)
+        {
+            distances[room.roomID] = int.MaxValue;
+            visited[room.roomID] = false;
+        }
+        
+        // 起始房间距离为0
+        distances[startRoomID] = 0;
+        visited[startRoomID] = true;
+        queue.Enqueue(startRoomID);
+        
+        // BFS遍历
+        while (queue.Count > 0)
+        {
+            int currentRoomID = queue.Dequeue();
+            DungeonRoom currentRoom = rooms[currentRoomID];
+            
+            // 遍历当前房间的所有连接
+            foreach (int connectionID in currentRoom.connectionIDs)
+            {
+                if (!connections.ContainsKey(connectionID)) continue;
+                
+                RoomConnection connection = connections[connectionID];
+                int neighborRoomID;
+                
+                // 确定邻居房间ID
+                if (connection.fromRoomID == currentRoomID)
+                {
+                    neighborRoomID = connection.toRoomID;
+                }
+                else if (connection.toRoomID == currentRoomID)
+                {
+                    neighborRoomID = connection.fromRoomID;
+                }
+                else
+                {
+                    continue; // 不应该发生，但防御性编程
+                }
+                
+                // 如果邻居房间未访问过
+                if (!visited[neighborRoomID])
+                {
+                    visited[neighborRoomID] = true;
+                    distances[neighborRoomID] = distances[currentRoomID] + 1;
+                    queue.Enqueue(neighborRoomID);
+                }
+            }
+        }
+        
+        return distances;
     }
     
     private void DetermineRoomConnections()

@@ -240,6 +240,56 @@ public class DungeonGenerator : MonoBehaviour
     [ContextMenu("测试玩家传送到下一个房间")]
     public void TestPlayerTeleportation() => debugger?.TestPlayerTeleportation();
     
+    [ContextMenu("验证Boss房间位置和距离")]
+    public void ValidateBossRoomPlacement() => debugger?.ValidateBossRoomPlacement();
+    
+    [ContextMenu("验证所有特殊房间类型")]
+    public void ValidateAllRoomTypes()
+    {
+        if (rooms == null || rooms.Count == 0)
+        {
+            Debug.LogWarning("没有可用的房间数据");
+            return;
+        }
+        
+        Debug.Log("=== 所有房间类型验证 ===");
+        
+        int startCount = 0, normalCount = 0, bossCount = 0, endCount = 0, treasureCount = 0, shopCount = 0;
+        
+        foreach (var room in rooms.Values)
+        {
+            Debug.Log($"房间 {room.roomID}: 类型 {room.type}, 网格位置 {room.gridPosition}");
+            
+            switch (room.type)
+            {
+                case DungeonLayoutGenerator.RoomType.Start: startCount++; break;
+                case DungeonLayoutGenerator.RoomType.Normal: normalCount++; break;
+                case DungeonLayoutGenerator.RoomType.Boss: bossCount++; break;
+                case DungeonLayoutGenerator.RoomType.End: endCount++; break;
+                case DungeonLayoutGenerator.RoomType.Treasure: treasureCount++; break;
+                case DungeonLayoutGenerator.RoomType.Shop: shopCount++; break;
+            }
+        }
+        
+        Debug.Log($"=== 房间类型统计 ===");
+        Debug.Log($"起始房间: {startCount} 个");
+        Debug.Log($"普通房间: {normalCount} 个");
+        Debug.Log($"Boss房间: {bossCount} 个");
+        Debug.Log($"终点房间: {endCount} 个");
+        Debug.Log($"宝藏房间: {treasureCount} 个");
+        Debug.Log($"商店房间: {shopCount} 个");
+        Debug.Log($"总房间数: {rooms.Count} 个");
+        
+        // 验证房间类型的合理性
+        if (startCount != 1) Debug.LogWarning($"起始房间数量异常: {startCount} (应该为1)");
+        if (bossCount != 1) Debug.LogWarning($"Boss房间数量异常: {bossCount} (应该为1)");
+        if (endCount != 1) Debug.LogWarning($"终点房间数量异常: {endCount} (应该为1)");
+        if (shopCount == 0) Debug.LogWarning("没有商店房间，可能影响游戏体验");
+        
+        Debug.Log("=== 验证完成 ===");
+    }
+    
+    
     [ContextMenu("激活起始房间摄像头")]
     public void ActivateStartRoomCamera()
     {

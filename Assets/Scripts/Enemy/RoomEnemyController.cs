@@ -54,6 +54,13 @@ public class RoomEnemyController : MonoBehaviourPun
         if (difficultyConfig == null)
         {
             difficultyConfig = Resources.Load<EnemyDifficultyConfig>("DefaultEnemyDifficulty");
+            
+            // 如果Resources中也没有，则创建一个运行时默认配置
+            if (difficultyConfig == null)
+            {
+                Debug.LogWarning($"房间 {roomID} 未找到Resources中的难度配置，创建运行时默认配置");
+                difficultyConfig = EnemyDifficultyConfig.CreateDefaultConfig();
+            }
         }
     }
     
@@ -94,6 +101,7 @@ public class RoomEnemyController : MonoBehaviourPun
         if (enemyPrefabs == null || enemyPrefabs.Length == 0)
         {
             Debug.LogWarning($"房间 {roomID} 没有配置敌人预制体");
+            return;
         }
         
         if (spawnPoints == null || spawnPoints.Length == 0)
@@ -106,6 +114,81 @@ public class RoomEnemyController : MonoBehaviourPun
         {
             maxEnemies = 3;
             Debug.LogWarning($"房间 {roomID} 最大敌人数量无效，设置为默认值: {maxEnemies}");
+        }
+        
+        // 验证敌人预制体配置
+        ValidateEnemyPrefabs();
+        
+        // 验证难度配置
+        ValidateDifficultyConfig();
+    }
+    
+    /// <summary>
+    /// 验证敌人预制体配置
+    /// </summary>
+    private void ValidateEnemyPrefabs()
+    {
+        Debug.Log($"=== 房间 {roomID} 敌人预制体验证 ===");
+        
+        Dictionary<NetworkEnemy.EnemyType, int> enemyTypeCounts = new Dictionary<NetworkEnemy.EnemyType, int>();
+        
+        foreach (GameObject prefab in enemyPrefabs)
+        {
+            if (prefab == null)
+            {
+                Debug.LogWarning($"房间 {roomID} 存在空的敌人预制体引用");
+                continue;
+            }
+            
+            NetworkEnemy enemy = prefab.GetComponent<NetworkEnemy>();
+            if (enemy == null)
+            {
+                Debug.LogWarning($"房间 {roomID} 预制体 {prefab.name} 缺少NetworkEnemy组件");
+                continue;
+            }
+            
+            // 统计敌人类型
+            if (!enemyTypeCounts.ContainsKey(enemy.enemyType))
+            {
+                enemyTypeCounts[enemy.enemyType] = 0;
+            }
+            enemyTypeCounts[enemy.enemyType]++;
+            
+            Debug.Log($"✅ 预制体: {prefab.name} -> 类型: {enemy.enemyType}");
+        }
+        
+        Debug.Log($"敌人类型统计:");
+        foreach (var kvp in enemyTypeCounts)
+        {
+            Debug.Log($"  - {kvp.Key}: {kvp.Value} 个预制体");
+        }
+    }
+    
+    /// <summary>
+    /// 验证难度配置
+    /// </summary>
+    private void ValidateDifficultyConfig()
+    {
+        if (difficultyConfig == null)
+        {
+            Debug.LogWarning($"房间 {roomID} 缺少难度配置");
+            return;
+        }
+        
+        Debug.Log($"=== 房间 {roomID} 难度配置验证 ===");
+        Debug.Log($"基础权重:");
+        Debug.Log($"  - Basic: {difficultyConfig.enemyTypeWeights.basicEnemyWeight}");
+        Debug.Log($"  - Fast: {difficultyConfig.enemyTypeWeights.fastEnemyWeight}");
+        Debug.Log($"  - Tank: {difficultyConfig.enemyTypeWeights.tankEnemyWeight}");
+        Debug.Log($"  - Ranged: {difficultyConfig.enemyTypeWeights.rangedEnemyWeight}");
+        Debug.Log($"  - Boss: {difficultyConfig.enemyTypeWeights.bossEnemyWeight}");
+        
+        // 测试权重选择10次
+        Debug.Log($"权重选择测试 (10次):");
+        for (int i = 0; i < 10; i++)
+        {
+            NetworkEnemy.EnemyType selectedType = difficultyConfig.GetRandomEnemyType();
+            Debug.Log($"  测试 {i+1}: {selectedType}");
         }
     }
     
@@ -381,6 +464,33 @@ public class RoomEnemyController : MonoBehaviourPun
     /// </summary>
     private GameObject SelectEnemyPrefabWithConfig(EnemySpawnConfig config)
     {
+        // 如果配置要求使用权重选择，则使用EnemyDifficultyConfig的权重系统
+        if (config.useWeightedSelection)
+        {
+            if (difficultyConfig != null)
+            {
+                NetworkEnemy.EnemyType targetType = difficultyConfig.GetRandomEnemyType();
+                
+                // 查找对应类型的预制体
+                foreach (GameObject prefab in enemyPrefabs)
+                {
+                    NetworkEnemy enemy = prefab.GetComponent<NetworkEnemy>();
+                    if (enemy != null && enemy.enemyType == targetType)
+                    {
+                        Debug.Log($"房间 {roomID} 根据权重配置选择敌人类型: {targetType}");
+                        return prefab;
+                    }
+                }
+                
+                Debug.LogWarning($"房间 {roomID} 未找到权重选择的敌人类型 {targetType} 的预制体，回退到随机选择");
+            }
+            else
+            {
+                Debug.LogWarning($"房间 {roomID} 缺少难度配置，无法使用权重选择");
+            }
+        }
+        
+        // 如果有指定的敌人类型偏好，使用偏好选择
         if (config.preferredEnemyTypes != null && config.preferredEnemyTypes.Length > 0)
         {
             // 优先选择配置中指定的敌人类型
@@ -394,12 +504,14 @@ public class RoomEnemyController : MonoBehaviourPun
                 NetworkEnemy enemy = prefab.GetComponent<NetworkEnemy>();
                 if (enemy != null && enemy.enemyType == targetType)
                 {
+                    Debug.Log($"房间 {roomID} 根据偏好配置选择敌人类型: {targetType}");
                     return prefab;
                 }
             }
         }
         
         // 如果没找到指定类型，回退到默认选择
+        Debug.Log($"房间 {roomID} 回退到默认随机选择");
         return SelectEnemyPrefab();
     }
     
@@ -662,7 +774,8 @@ public class RoomEnemyController : MonoBehaviourPun
                     maxEnemies = this.maxEnemies,
                     spawnInterval = 2f,
                     allowEliteEnemies = false,
-                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Basic, NetworkEnemy.EnemyType.Fast }
+                    preferredEnemyTypes = null, // 移除限制，使用权重配置
+                    useWeightedSelection = true
                 };
                 
             case RoomType.Elite:
@@ -671,7 +784,8 @@ public class RoomEnemyController : MonoBehaviourPun
                     maxEnemies = Mathf.Max(2, this.maxEnemies - 2), // 精英房间敌人数量稍少但更强
                     spawnInterval = 3f,
                     allowEliteEnemies = true,
-                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Tank, NetworkEnemy.EnemyType.Ranged, NetworkEnemy.EnemyType.Fast }
+                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Tank, NetworkEnemy.EnemyType.Ranged, NetworkEnemy.EnemyType.Fast },
+                    useWeightedSelection = false // 精英房间使用指定类型
                 };
                 
             default:
@@ -680,7 +794,8 @@ public class RoomEnemyController : MonoBehaviourPun
                     maxEnemies = this.maxEnemies,
                     spawnInterval = 2f,
                     allowEliteEnemies = false,
-                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Basic }
+                    preferredEnemyTypes = null, // 移除限制，使用权重配置
+                    useWeightedSelection = true
                 };
         }
     }
@@ -694,6 +809,7 @@ public class RoomEnemyController : MonoBehaviourPun
         public float spawnInterval;
         public bool allowEliteEnemies;
         public NetworkEnemy.EnemyType[] preferredEnemyTypes;
+        public bool useWeightedSelection = false; // 是否使用权重配置
     }
     
     /// <summary>

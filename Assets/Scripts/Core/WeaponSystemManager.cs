@@ -30,7 +30,7 @@ public class WeaponSystemManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            //DontDestroyOnLoad(gameObject);
             Debug.Log("WeaponSystemManager 初始化");
         }
         else

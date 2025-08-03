@@ -97,6 +97,8 @@ public class DungeonRoomInstantiator
             dungeonRoom.isStartRoom = (room.type == DungeonLayoutGenerator.RoomType.Start);
             dungeonRoom.isEndRoom = (room.type == DungeonLayoutGenerator.RoomType.End);
             dungeonRoom.isBossRoom = (room.type == DungeonLayoutGenerator.RoomType.Boss);
+            dungeonRoom.isShopRoom = (room.type == DungeonLayoutGenerator.RoomType.Shop);
+            dungeonRoom.isTreasureRoom = (room.type == DungeonLayoutGenerator.RoomType.Treasure);   
             
             // 配置PhotonView（如果存在）
             SetupRoomPhotonView(room.roomInstance);

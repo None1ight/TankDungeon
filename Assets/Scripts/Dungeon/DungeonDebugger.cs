@@ -313,5 +313,123 @@ public class DungeonDebugger
             default: return Color.white;
         }
     }
+
+    public void ValidateBossRoomPlacement()
+    {
+        if (rooms == null || rooms.Count == 0)
+        {
+            Debug.LogWarning("没有可用的房间数据");
+            return;
+        }
+        
+        // 找到起始房间和Boss房间
+        DungeonLayoutGenerator.DungeonRoom startRoom = null;
+        DungeonLayoutGenerator.DungeonRoom bossRoom = null;
+        
+        foreach (var room in rooms.Values)
+        {
+            if (room.type == DungeonLayoutGenerator.RoomType.Start)
+                startRoom = room;
+            else if (room.type == DungeonLayoutGenerator.RoomType.Boss)
+                bossRoom = room;
+        }
+        
+        if (startRoom == null)
+        {
+            Debug.LogError("未找到起始房间");
+            return;
+        }
+        
+        if (bossRoom == null)
+        {
+            Debug.LogError("未找到Boss房间");
+            return;
+        }
+        
+        Debug.Log($"=== Boss房间位置验证 ===");
+        Debug.Log($"起始房间: ID {startRoom.roomID}, 网格位置 {startRoom.gridPosition}, 世界位置 {startRoom.worldPosition}");
+        Debug.Log($"Boss房间: ID {bossRoom.roomID}, 网格位置 {bossRoom.gridPosition}, 世界位置 {bossRoom.worldPosition}");
+        
+        // 计算直线距离
+        float directDistance = Vector2Int.Distance(startRoom.gridPosition, bossRoom.gridPosition);
+        Debug.Log($"起始房间到Boss房间的直线距离: {directDistance:F2} 网格单位");
+        
+        // 使用布局生成器计算最短路径距离
+        var distances = CalculateRoomDistances(startRoom.roomID);
+        if (distances.ContainsKey(bossRoom.roomID))
+        {
+            Debug.Log($"起始房间到Boss房间的最短路径距离: {distances[bossRoom.roomID]} 步");
+        }
+        
+        // 列出所有房间的距离信息
+        Debug.Log($"=== 所有房间距离信息 ===");
+        foreach (var room in rooms.Values)
+        {
+            if (distances.ContainsKey(room.roomID))
+            {
+                Debug.Log($"房间 {room.roomID} ({room.type}): 距离 {distances[room.roomID]} 步, 网格位置 {room.gridPosition}");
+            }
+        }
+    }
+    
+    // 辅助方法：计算房间距离（重用布局生成器的逻辑）
+    private Dictionary<int, int> CalculateRoomDistances(int startRoomID)
+    {
+        Dictionary<int, int> distances = new Dictionary<int, int>();
+        Dictionary<int, bool> visited = new Dictionary<int, bool>();
+        Queue<int> queue = new Queue<int>();
+        
+        // 初始化
+        foreach (var room in rooms.Values)
+        {
+            distances[room.roomID] = int.MaxValue;
+            visited[room.roomID] = false;
+        }
+        
+        // 起始房间距离为0
+        distances[startRoomID] = 0;
+        visited[startRoomID] = true;
+        queue.Enqueue(startRoomID);
+        
+        // BFS遍历
+        while (queue.Count > 0)
+        {
+            int currentRoomID = queue.Dequeue();
+            var currentRoom = rooms[currentRoomID];
+            
+            // 遍历当前房间的所有连接
+            foreach (int connectionID in currentRoom.connectionIDs)
+            {
+                if (!connections.ContainsKey(connectionID)) continue;
+                
+                var connection = connections[connectionID];
+                int neighborRoomID;
+                
+                // 确定邻居房间ID
+                if (connection.fromRoomID == currentRoomID)
+                {
+                    neighborRoomID = connection.toRoomID;
+                }
+                else if (connection.toRoomID == currentRoomID)
+                {
+                    neighborRoomID = connection.fromRoomID;
+                }
+                else
+                {
+                    continue;
+                }
+                
+                // 如果邻居房间未访问过
+                if (!visited[neighborRoomID])
+                {
+                    visited[neighborRoomID] = true;
+                    distances[neighborRoomID] = distances[currentRoomID] + 1;
+                    queue.Enqueue(neighborRoomID);
+                }
+            }
+        }
+        
+        return distances;
+    }
 } 
 #endif

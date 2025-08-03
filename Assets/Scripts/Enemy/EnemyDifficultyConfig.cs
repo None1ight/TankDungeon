@@ -38,6 +38,53 @@ public class EnemyDifficultyConfig : ScriptableObject
     public bool enableGroupBehavior = false;
     public bool enableRetreatBehavior = false;
     
+    /// <summary>
+    /// 创建默认的敌人难度配置
+    /// </summary>
+    public static EnemyDifficultyConfig CreateDefaultConfig()
+    {
+        EnemyDifficultyConfig config = CreateInstance<EnemyDifficultyConfig>();
+        
+        // 设置默认全局难度
+        config.currentLevel = 1;
+        config.spawnRateMultiplier = 1f;
+        
+        // 设置默认属性倍率
+        config.healthMultiplier = 1f;
+        config.damageMultiplier = 1f;
+        config.speedMultiplier = 1f;
+        config.attackRangeMultiplier = 1f;
+        config.detectionRangeMultiplier = 1f;
+        
+        // 设置默认生成设置
+        config.maxEnemiesMultiplier = 1;
+        config.eliteChanceMultiplier = 1f;
+        
+        // 设置默认掉落设置
+        config.experienceMultiplier = 1f;
+        config.dropRateMultiplier = 1f;
+        config.enableRareDrops = false;
+        
+        // 设置默认敌人类型权重 - 确保所有类型都有生成机会
+        config.enemyTypeWeights = new EnemyTypeWeights
+        {
+            basicEnemyWeight = 0.3f,   // 30% - 减少Basic权重
+            fastEnemyWeight = 0.25f,   // 25% - 减少Fast权重
+            tankEnemyWeight = 0.25f,   // 25% - 增加Tank权重
+            rangedEnemyWeight = 0.2f,  // 20% - 增加Ranged权重
+            bossEnemyWeight = 0.0f     // 0% - Boss通常单独处理
+        };
+        
+        // 设置默认特殊行为
+        config.enableAdvancedAI = false;
+        config.enableGroupBehavior = false;
+        config.enableRetreatBehavior = false;
+        
+        Debug.Log("创建了默认敌人难度配置，权重分布更均衡");
+        
+        return config;
+    }
+    
     [System.Serializable]
     public class EnemyTypeWeights
     {

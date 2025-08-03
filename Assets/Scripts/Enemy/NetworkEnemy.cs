@@ -148,6 +148,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         {
             ApplyEliteProperties();
         }
+        
     }
 
     protected virtual void Update()
