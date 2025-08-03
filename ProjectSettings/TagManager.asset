@@ -12,6 +12,8 @@ TagManager:
   - DoorTrigger
   - Obstacle
   - Wall
+  - Bullet
+  - DeathPlayer
   layers:
   - Default
   - TransparentFX

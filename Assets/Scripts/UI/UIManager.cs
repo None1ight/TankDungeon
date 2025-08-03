@@ -108,6 +108,10 @@ public partial class UIManager : MonoBehaviour
             weaponShopUIManager.InitializeUI();
         }
         
+        // 初始化复活系统UI
+        InitializeReviveUI();
+        InitializeBeingRevivedUI();
+        
         // 验证UI配置
         ValidateUIConfiguration();
     }
@@ -890,6 +894,379 @@ public partial class UIManager : MonoBehaviour
             notificationPanel.SetActive(false);
         }
     }
+    
+    #endregion
+    
+    #region 复活系统UI管理
+    
+    /// <summary>
+    /// 初始化复活系统UI
+    /// </summary>
+    private void InitializeReviveUI()
+    {
+        // 验证UI组件完整性 
+        ValidateReviveUIComponents();
+        
+        // 设置复活按钮事件
+        if (reviveButton != null)
+        {
+            reviveButton.onClick.AddListener(OnReviveButtonClicked);
+        }
+        
+        // 【关键】强制初始化救援UI为隐藏状态
+        if (reviveUIPanel != null)
+        {
+            reviveUIPanel.SetActive(false);
+        }
+        HideReviveUI();
+        
+        Debug.Log("✅ 救援UI已初始化并隐藏");
+    }
+    
+    /// <summary>
+    /// 验证复活UI组件的完整性
+    /// </summary>
+    private void ValidateReviveUIComponents()
+    {
+        bool isValid = true;
+        
+        if (reviveUIPanel == null)
+        {
+            Debug.LogError("UIManager: reviveUIPanel 未分配！");
+            isValid = false;
+        }
+        
+        if (reviveButton == null)
+        {
+            Debug.LogError("UIManager: reviveButton 未分配！");
+            isValid = false;
+        }
+        
+        if (reviveProgressBar == null)
+        {
+            Debug.LogError("UIManager: reviveProgressBar 未分配！");
+            isValid = false;
+        }
+        
+        if (reviveProgressText == null)
+        {
+            Debug.LogWarning("UIManager: reviveProgressText 未分配，可能影响用户体验");
+        }
+        
+        
+        if (isValid)
+        {
+            Debug.Log("UIManager: 复活UI组件验证通过");
+        }
+        else
+        {
+            Debug.LogError("UIManager: 复活UI组件验证失败，请检查Inspector中的字段分配");
+        }
+    }
+    
+    /// <summary>
+    /// 显示救援UI（救援者使用）
+    /// </summary>
+    /// <param name="targetPlayerName">目标玩家名称</param>
+    public void ShowReviveUI(string targetPlayerName)
+    {
+        // 【关键】确保被救援UI隐藏
+        HideBeingRevivedUI();
+        
+        // 激活救援UI主面板
+        SetReviveUIActive(true);
+        
+        // 显示救援按钮，隐藏进度条
+        SetReviveButtonVisible(true);
+        SetReviveProgressVisible(false);
+        
+
+    }
+    
+    /// <summary>
+    /// 隐藏救援UI（救援者UI）
+    /// </summary>
+    public void HideReviveUI()
+    {
+        // 隐藏整个救援UI面板
+        SetReviveUIActive(false);
+        
+        // 重置所有UI组件状态
+        SetReviveButtonVisible(false);
+        SetReviveProgressVisible(false);
+        ResetReviveTexts();
+        
+
+    }
+    
+    /// <summary>
+    /// 显示复活进度
+    /// </summary>
+    public void ShowReviveProgress()
+    {
+        // 隐藏按钮，显示进度条
+        SetReviveButtonVisible(false);
+        SetReviveProgressVisible(true);
+        
+        // 重置进度值
+        SetReviveProgressValue(0f);
+        
+        // 更新提示文本
+        SetReviveProgressText("0%");
+        
+        Debug.Log("[UIManager] 显示复活进度");
+    }
+    
+    /// <summary>
+    /// 更新复活进度
+    /// </summary>
+    /// <param name="progress">进度值 (0-1)</param>
+    public void UpdateReviveProgress(float progress)
+    {
+        // 限制进度值范围
+        progress = Mathf.Clamp01(progress);
+        
+        // 更新进度条
+        SetReviveProgressValue(progress);
+        
+        // 更新进度文本
+        int percentage = Mathf.RoundToInt(progress * 100f);
+        SetReviveProgressText($"{percentage}%");
+    }
+    
+    /// <summary>
+    /// 复活完成处理
+    /// </summary>
+    public void OnReviveCompleted()
+    {
+        HideReviveUI();
+        ShowNotification("队友复活成功！");
+        Debug.Log("[UIManager] 复活完成，UI已隐藏");
+    }
+    
+    /// <summary>
+    /// 复活取消处理
+    /// </summary>
+    public void OnReviveCancelled()
+    {
+        HideReviveUI();
+        ShowNotification("复活已取消");
+        Debug.Log("[UIManager] 复活取消，UI已隐藏");
+    }
+    
+    /// <summary>
+    /// 复活按钮点击事件
+    /// </summary>
+    private void OnReviveButtonClicked()
+    {
+        Debug.Log("[UIManager] 复活按钮被点击");
+        
+        // 通知复活系统开始复活
+        var localPlayer = GameManager.Instance?.GetLocalPlayer();
+        if (localPlayer != null)
+        {
+            var reviveSystem = localPlayer.GetComponent<ReviveSystem>();
+            if (reviveSystem != null)
+            {
+                reviveSystem.OnReviveButtonPressed();
+            }
+            else
+            {
+                Debug.LogError("[UIManager] 本地玩家没有ReviveSystem组件");
+            }
+        }
+        else
+        {
+            Debug.LogError("[UIManager] 找不到本地玩家");
+        }
+    }
+    
+    #region 复活UI字段操作方法 - 统一管理所有UI组件
+    
+    /// <summary>
+    /// 设置复活UI面板激活状态
+    /// </summary>
+    private void SetReviveUIActive(bool active)
+    {
+        if (reviveUIPanel != null)
+        {
+            reviveUIPanel.SetActive(active);
+        }
+    }
+    
+    /// <summary>
+    /// 设置复活按钮可见性
+    /// </summary>
+    private void SetReviveButtonVisible(bool visible)
+    {
+        if (reviveButton != null)
+        {
+            reviveButton.gameObject.SetActive(visible);
+            if (visible)
+            {
+                reviveButton.interactable = true;
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 设置复活进度条可见性
+    /// </summary>
+    private void SetReviveProgressVisible(bool visible)
+    {
+        if (reviveProgressBar != null)
+        {
+            reviveProgressBar.gameObject.SetActive(visible);
+        }
+        
+        if (reviveProgressText != null)
+        {
+            reviveProgressText.gameObject.SetActive(visible);
+        }
+    }
+    
+    /// <summary>
+    /// 设置复活进度值
+    /// </summary>
+    private void SetReviveProgressValue(float value)
+    {
+        if (reviveProgressBar != null)
+        {
+            reviveProgressBar.value = value;
+        }
+    }
+    
+    
+    /// <summary>
+    /// 设置复活进度文本
+    /// </summary>
+    private void SetReviveProgressText(string text)
+    {
+        if (reviveProgressText != null)
+        {
+            reviveProgressText.text = text;
+        }
+    }
+    
+
+    
+    /// <summary>
+    /// 重置所有复活文本
+    /// </summary>
+    private void ResetReviveTexts()
+    {
+        SetReviveProgressText("");
+
+    }
+    
+    #endregion
+    
+    #region 被救援状态UI管理
+    
+    /// <summary>
+    /// 显示被救援状态UI（被救援者使用）
+    /// </summary>
+    public void ShowBeingRevivedUI(string reviverName)
+    {
+        // 【关键】确保救援UI隐藏
+        HideReviveUI();
+        
+        if (beingRevivedPanel != null)
+        {
+            SetBeingRevivedUIActive(true);
+            SetBeingRevivedText($"正在被 {reviverName} 救援...");
+            SetBeingRevivedProgressValue(0f);
+        }
+        
+
+    }
+    
+    /// <summary>
+    /// 隐藏被救援状态UI（被救援者UI）
+    /// </summary>
+    public void HideBeingRevivedUI()
+    {
+        if (beingRevivedPanel != null)
+        {
+            SetBeingRevivedUIActive(false);
+        }
+        
+
+    }
+    
+    /// <summary>
+    /// 更新被救援进度
+    /// </summary>
+    public void UpdateBeingRevivedProgress(float progress)
+    {
+        SetBeingRevivedProgressValue(progress);
+        
+        int percentage = Mathf.RoundToInt(progress * 100);
+        SetBeingRevivedText($"正在被救援中～（{percentage}%）");
+    }
+    
+    /// <summary>
+    /// 被救援完成
+    /// </summary>
+    public void OnBeingRevivedCompleted()
+    {
+        HideBeingRevivedUI();
+        ShowNotification("你已被队友救援！");
+    }
+    
+    /// <summary>
+    /// 被救援取消
+    /// </summary>
+    public void OnBeingRevivedCancelled()
+    {
+        HideBeingRevivedUI();
+        ShowNotification("救援已中断");
+    }
+    
+    // 被救援UI组件控制助手方法
+    private void SetBeingRevivedUIActive(bool active)
+    {
+        if (beingRevivedPanel != null)
+        {
+            beingRevivedPanel.SetActive(active);
+        }
+    }
+    
+    private void SetBeingRevivedText(string text)
+    {
+        if (beingRevivedProcessText != null)
+        {
+            beingRevivedProcessText.text = text;
+        }
+    }
+    
+    /// <summary>
+    /// 设置被救援进度值
+    /// </summary>
+    private void SetBeingRevivedProgressValue(float value)
+    {
+        if (beingRevivedProgressBar != null)
+        {
+            beingRevivedProgressBar.value = value;
+        }
+    }
+    
+    /// <summary>
+    /// 初始化被救援UI
+    /// </summary>
+    private void InitializeBeingRevivedUI()
+    {
+        // 【关键】强制初始化被救援UI为隐藏状态
+        if (beingRevivedPanel != null)
+        {
+            beingRevivedPanel.SetActive(false);
+        }
+        HideBeingRevivedUI();
+        
+        Debug.Log("✅ 被救援UI已初始化并隐藏");
+    }
+    
+    #endregion
     
     #endregion
     

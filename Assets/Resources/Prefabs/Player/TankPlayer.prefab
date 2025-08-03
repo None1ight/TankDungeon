@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 1354047085730404269}
   - component: {fileID: 7655197564905818954}
   - component: {fileID: 7431675897218955231}
+  - component: {fileID: 7909137868081762591}
   m_Layer: 10
   m_Name: TankPlayer
   m_TagString: Player
@@ -220,6 +221,24 @@ MonoBehaviour:
   energyRegenDelay: 1
   isInvulnerable: 0
   invulnerabilityTime: 0.5
+--- !u!114 &7909137868081762591
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 22330886017092050}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17749bf7cb1664689b15898ffd7739ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  reviveRange: 3
+  reviveTime: 2
+  playerLayer:
+    serializedVersion: 2
+    m_Bits: 1024
+  useUIManager: 1
 --- !u!1 &41813130288332193
 GameObject:
   m_ObjectHideFlags: 0

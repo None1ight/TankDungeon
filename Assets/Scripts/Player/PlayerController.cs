@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 
-public class PlayerController : MonoBehaviourPun
+public class PlayerController : MonoBehaviourPun, IPunObservable
 {
+    // 【新增】单人模式下的玩家ID计数器
+    private static int singlePlayerIDCounter = 1;
+    
     [Header("坦克设置")]
     public float moveSpeed = 5f;
     public float rotationSpeed = 180f;
@@ -20,6 +23,7 @@ public class PlayerController : MonoBehaviourPun
     public int playerID = 0;
     public bool HasReachedEnd { get; private set; } = false;
     public bool isAlive = true;
+    private bool isReviving = false;        // 是否正在复活队友
     
     [Header("坦克组件")]
     public Transform tankBody;
@@ -128,6 +132,22 @@ public class PlayerController : MonoBehaviourPun
     }
 
     /// <summary>
+    /// 获取下一个单人模式玩家ID
+    /// </summary>
+    private static int GetNextSinglePlayerID()
+    {
+        return singlePlayerIDCounter++;
+    }
+    
+    /// <summary>
+    /// 重置单人模式ID计数器（用于重新开始游戏）
+    /// </summary>
+    public static void ResetSinglePlayerIDCounter()
+    {
+        singlePlayerIDCounter = 1;
+    }
+
+    /// <summary>
     /// 初始化
     /// </summary>
     private void Awake()
@@ -142,26 +162,37 @@ public class PlayerController : MonoBehaviourPun
             playerCamera = FindObjectOfType<Camera>();
         }
         
-        // 玩家注册
+        // 玩家ID分配和注册
         if (GameManager.Instance != null)
         {
             if (isMultiplayerGame() && photonView != null && PhotonNetwork.IsConnected)
             {
+                // 【修复】联网模式下，所有玩家都应该有playerID
                 if (photonView.IsMine)
                 {
+                    // 本地玩家：使用自己的ActorNumber
                     playerID = PhotonNetwork.LocalPlayer.ActorNumber;
+            
+                    GameManager.Instance.RegisterPlayer(this);
+                }
+                else
+                {
+                    // 【关键修复】远程玩家：使用PhotonView拥有者的ActorNumber
+                    playerID = photonView.Owner.ActorNumber;
+
                     GameManager.Instance.RegisterPlayer(this);
                 }
             }
             else
             {
-                // 单人模式
-                playerID = 1;
+                // 【修复】单人模式：使用静态计数器确保唯一ID
+                playerID = GetNextSinglePlayerID();
+
                 GameManager.Instance.RegisterPlayer(this);
             }
         }
         
-        Debug.Log($"PlayerController Awake - PlayerID: {playerID}, IsMultiplayer: {isMultiplayerGame()}");
+        Debug.Log($"PlayerController初始化完成 - PlayerID: {playerID}");
     }
     
     /// <summary>
@@ -362,11 +393,11 @@ public class PlayerController : MonoBehaviourPun
         }
         
         // 修复：添加更详细的调试信息
-        bool canControl = hasNetworkControl && isAlive && gameStatePlaying;
+        bool canControl = hasNetworkControl && isAlive && gameStatePlaying && !isReviving;
         
         if (debugInput && !canControl)
         {
-            Debug.Log($"玩家控制被禁用 - 网络控制: {hasNetworkControl}, 存活: {isAlive}, 游戏状态: {gameStatePlaying}");
+            Debug.Log($"玩家控制被禁用 - 网络控制: {hasNetworkControl}, 存活: {isAlive}, 游戏状态: {gameStatePlaying}, 复活状态: {isReviving}");
         }
         
         return canControl;
@@ -858,6 +889,30 @@ public class PlayerController : MonoBehaviourPun
         }
         
         Debug.Log($"玩家 {playerID} 控制状态设置为: {enabled}");
+    }
+    
+    /// <summary>
+    /// 设置复活状态（复活他人时限制移动）
+    /// </summary>
+    public void SetReviving(bool reviving)
+    {
+        isReviving = reviving;
+        
+        if (reviving)
+        {
+            // 复活过程中停止移动
+            moveInput = Vector2.zero;
+            if (rb != null)
+            {
+                rb.velocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+            }
+            Debug.Log($"玩家 {playerID} 开始复活队友，移动被限制");
+        }
+        else
+        {
+            Debug.Log($"玩家 {playerID} 结束复活，移动限制解除");
+        }
     }
     
     /// <summary>

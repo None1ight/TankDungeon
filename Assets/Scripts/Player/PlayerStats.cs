@@ -43,6 +43,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     private float lastEnergyUseTime = -999f;   // 上次使用能量的时间
     private bool isDead = false;               // 是否已死亡
     
+    // 公共属性用于外部访问
+    public bool IsDead => isDead;
+    
     // 组件引用
     private PlayerController playerController;
     
@@ -362,6 +365,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         if (photonView.IsMine)
         {
             photonView.RPC("SyncDeath", RpcTarget.Others);
+            
+            // 延迟强制同步死亡视觉状态
+            StartCoroutine(DelayedDeathVisualSync());
         }
     }
     
@@ -377,6 +383,10 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // === 第一阶段：立即设置死亡状态 ===
         isDead = true;
         currentHealth = 0;
+        
+        // 修改玩家标签为DeathPlayer，防止敌人继续追踪
+        gameObject.tag = "DeathPlayer";
+        Debug.Log($"玩家 {playerController?.playerID} 标签已修改为 DeathPlayer，敌人将停止追踪");
         
         // 更新UI显示死亡状态
         UpdateUI();
@@ -515,11 +525,11 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     {
         Debug.Log("等待重生或游戏结束");
         
-        // 禁用碰撞器，但保持对象激活以便处理重生
+        // 设置碰撞器为trigger，避免物理碰撞但保持检测能力
         Collider2D[] colliders = GetComponentsInChildren<Collider2D>();
         foreach (var col in colliders)
         {
-            col.enabled = false;
+            col.isTrigger = true; // 设置为trigger而不是禁用
         }
         
         // 等待游戏管理器的指示或一定时间后允许重生
@@ -566,12 +576,21 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         
         // 重置状态
         isDead = false;
-        currentHealth = maxHealth;
+        currentHealth = Mathf.RoundToInt(maxHealth * 0.7f); // 复活时恢复70%血量
         currentEnergy = maxEnergy;
         
         if (hasShield)
         {
             currentShield = maxShield;
+        }
+        
+        // 恢复玩家标签为Player，使敌人能够重新追踪
+        gameObject.tag = "Player";
+        
+        // 恢复PlayerController状态
+        if (playerController != null)
+        {
+            playerController.SetControlEnabled(true);
         }
         
         // === 第二阶段：恢复视觉效果 ===
@@ -581,11 +600,11 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         PlayRespawnEffect();
         
         // === 第四阶段：重新启用组件 ===
-        // 重新启用碰撞器
+        // 恢复碰撞器正常状态
         Collider2D[] colliders = GetComponentsInChildren<Collider2D>();
         foreach (var col in colliders)
         {
-            col.enabled = true;
+            col.isTrigger = false; // 恢复正常碰撞
         }
         
         // 重新启用玩家控制
@@ -600,7 +619,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // === 第六阶段：短暂无敌保护 ===
         yield return StartCoroutine(RespawnInvulnerability());
         
-        Debug.Log($"玩家 {playerController?.playerID} 重生完成");
+        Debug.Log($"玩家 {playerController?.playerID} 重生完成 - 血量恢复至 {currentHealth}/{maxHealth} (70%)");
     }
     
     /// <summary>
@@ -743,6 +762,101 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         isInvulnerable = false;
     }
     
+    #region 网络同步视觉效果
+    
+    /// <summary>
+    /// 网络同步的死亡视觉效果
+    /// </summary>
+    private IEnumerator NetworkDeathEffects()
+    {
+        Debug.Log($"[网络同步] 开始玩家 {playerController?.playerID} 死亡视觉效果");
+        
+        // 等待死亡音效开始播放
+        yield return new WaitForSeconds(0.1f);
+        
+        // 播放死亡动画
+        yield return StartCoroutine(PlayDeathAnimation());
+        
+        // 执行淡出效果
+        yield return StartCoroutine(FadeOutPlayer());
+        
+        // 设置碰撞器为trigger，避免物理碰撞但保持检测能力
+        Collider2D[] colliders = GetComponentsInChildren<Collider2D>();
+        foreach (var col in colliders)
+        {
+            col.isTrigger = true; // 设置为trigger而不是禁用
+        }
+        
+        Debug.Log($"[网络同步] 玩家 {playerController?.playerID} 死亡视觉效果完成");
+    }
+    
+    /// <summary>
+    /// 延迟强制同步死亡视觉状态
+    /// </summary>
+    private IEnumerator DelayedDeathVisualSync()
+    {
+        // 等待死亡视觉效果完成
+        yield return new WaitForSeconds(2.5f);
+        
+        if (isDead && PhotonNetwork.IsConnected && photonView.IsMine)
+        {
+            // 强制同步为死亡状态，半透明
+            photonView.RPC("ForceVisualStateSync", RpcTarget.All, false, 0.3f);
+            Debug.Log($"[死亡同步] 强制同步玩家 {playerController?.playerID} 死亡视觉状态");
+        }
+    }
+    
+    /// <summary>
+    /// 网络同步的重生视觉效果
+    /// </summary>
+    private IEnumerator NetworkRespawnEffects()
+    {
+        Debug.Log($"[网络同步] 开始玩家 {playerController?.playerID} 重生视觉效果");
+        
+        // 先确保基本状态正确
+        SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
+        if (renderers.Length > 0)
+        {
+            foreach (var renderer in renderers)
+            {
+                Color color = renderer.color;
+                color.a = 0.3f; // 设置为死亡时的透明度，准备淡入
+                renderer.color = color;
+            }
+        }
+        
+        // 恢复碰撞器正常状态
+        Collider2D[] colliders = GetComponentsInChildren<Collider2D>();
+        foreach (var col in colliders)
+        {
+            col.isTrigger = false; // 恢复正常碰撞
+        }
+        
+        // 恢复视觉效果
+        yield return StartCoroutine(FadeInPlayer());
+        
+        // 重生无敌保护
+        yield return StartCoroutine(RespawnInvulnerability());
+        
+        // 最终确保完全不透明
+        if (renderers.Length > 0)
+        {
+            foreach (var renderer in renderers)
+            {
+                Color color = renderer.color;
+                color.a = 1f;
+                renderer.color = color;
+            }
+        }
+        
+        // 确保UI正确显示70%血量
+        UpdateUI();
+        
+        Debug.Log($"[网络同步] 玩家 {playerController?.playerID} 重生视觉效果完成 - 血量: {currentHealth}/{maxHealth} (70%)");
+    }
+    
+    #endregion
+    
     #region 特效与音效
     
     /// <summary>
@@ -804,7 +918,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void PlayRespawnEffect()
     {
-        // 可以在这里添加重生特效
+        // TODO:添加重生特效
     }
     
     #endregion
@@ -884,6 +998,10 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         isDead = true;
         currentHealth = 0;
         
+        // 修改玩家标签为DeathPlayer，防止敌人继续追踪
+        gameObject.tag = "DeathPlayer";
+        Debug.Log($"[网络同步] 玩家 {playerController?.playerID} 标签已修改为 DeathPlayer");
+        
         // 通知玩家控制器
         if (playerController != null)
         {
@@ -892,6 +1010,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         
         // 播放死亡特效和音效
         PlayDeathEffect();
+        
+        // 开始网络同步的死亡视觉效果
+        StartCoroutine(NetworkDeathEffects());
     }
     
     /// <summary>
@@ -902,12 +1023,22 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     {
         // 重置状态
         isDead = false;
-        currentHealth = maxHealth;
+        currentHealth = Mathf.RoundToInt(maxHealth * 0.7f); // 复活时恢复70%血量
         currentEnergy = maxEnergy;
         
         if (hasShield)
         {
             currentShield = maxShield;
+        }
+        
+        // 恢复玩家标签为Player，使敌人能够重新追踪
+        gameObject.tag = "Player";
+        Debug.Log($"[网络同步] 玩家 {playerController?.playerID} 标签已恢复为 Player");
+        
+        // 恢复PlayerController状态  
+        if (playerController != null)
+        {
+            playerController.SetControlEnabled(true);
         }
         
         // 设置位置
@@ -916,8 +1047,60 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 重新激活玩家
         gameObject.SetActive(true);
         
+        // 开始网络同步的重生视觉效果
+        StartCoroutine(NetworkRespawnEffects());
+        
         // 播放重生特效
         PlayRespawnEffect();
+        
+        // 确保控制器状态正确
+        if (playerController != null)
+        {
+            playerController.SetControlEnabled(true);
+        }
+        
+        // 强制更新UI显示血量
+        UpdateUI();
+        
+        Debug.Log($"[网络同步] 重生完成 - 血量恢复至 {currentHealth}/{maxHealth} (70%)");
+    }
+    
+    /// <summary>
+    /// 强制同步视觉状态 - 用于修复视觉不一致问题
+    /// </summary>
+    [PunRPC]
+    private void ForceVisualStateSync(bool isAlive, float alpha)
+    {
+        Debug.Log($"[强制同步] 玩家 {playerController?.playerID} 视觉状态 - 存活: {isAlive}, 透明度: {alpha}");
+        
+        SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
+        if (renderers.Length > 0)
+        {
+            foreach (var renderer in renderers)
+            {
+                Color color = renderer.color;
+                color.a = alpha;
+                renderer.color = color;
+            }
+        }
+        
+        // 同步碰撞器状态
+        Collider2D[] colliders = GetComponentsInChildren<Collider2D>();
+        foreach (var col in colliders)
+        {
+            col.isTrigger = !isAlive; // 死亡时为trigger，复活时恢复正常
+        }
+        
+        // 同步控制器状态和标签
+        if (playerController != null && isAlive)
+        {
+            playerController.SetControlEnabled(true);
+            gameObject.tag = "Player"; // 确保标签正确
+        }
+        else if (playerController != null && !isAlive)
+        {
+            gameObject.tag = "DeathPlayer"; // 确保死亡标签正确
+        }
     }
     
     #endregion

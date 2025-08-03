@@ -169,6 +169,13 @@ public class GameManager : MonoBehaviourPun
     {
         isMultiplayer = multiplayer;
         
+        // 【修复】重置单人模式PlayerID计数器
+        if (!multiplayer)
+        {
+            PlayerController.ResetSinglePlayerIDCounter();
+
+        }
+        
         Debug.Log($"开始新游戏 - 是否多人模式: {multiplayer}, PhotonView存在: {photonView != null}");
         
         // 设置游戏状态为加载中

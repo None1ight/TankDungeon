@@ -98,6 +98,14 @@ MonoBehaviour:
   - StartEnemySpawning
   - StopEnemySpawning
   - StartRoomSpawning
+  - CompleteReviveRPC
+  - NotifyReviveEnded
+  - NotifyReviveStarted
+  - ForceVisualStateSync
+  - CompleteBeingRevivedUIRPC
+  - HideBeingRevivedUIRPC
+  - ShowBeingRevivedUIRPC
+  - UpdateBeingRevivedProgressRPC
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

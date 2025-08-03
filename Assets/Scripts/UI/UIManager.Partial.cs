@@ -80,6 +80,17 @@ public partial class UIManager :MonoBehaviour{
     public Text notificationText;              // 通知文本
     public float notificationDuration = 3f;    // 通知持续时间
     
+    [Header("复活系统UI")]
+    public GameObject reviveUIPanel;           // 复活UI面板（救援者使用）
+    public Button reviveButton;                // 复活按钮
+    public Slider reviveProgressBar;           // 复活进度条
+    public Text reviveProgressText;            // 复活进度文本
+    
+    [Header("被救援状态UI")]
+    public GameObject beingRevivedPanel;       // 被救援状态面板（死亡者使用）
+    public Text beingRevivedProcessText;              // 被救援提示文本
+    public Slider beingRevivedProgressBar;     // 被救援进度条
+    
     [Header("UI配置")]
     public UIPrefabConfig uiPrefabConfig;      // UI预制体配置
     
