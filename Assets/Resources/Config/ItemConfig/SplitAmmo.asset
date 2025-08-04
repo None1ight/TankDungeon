@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe0312af946334f56bad8b7d661c4018, type: 3}
+  m_Name: SplitAmmo
+  m_EditorClassIdentifier: 
+  itemID: split_ammo
+  itemName: "\u5206\u88C2\u5F39"
+  description: "\u547D\u4E2D\u654C\u4EBA\u540E\u5206\u88C2\u62102\u4E2A45\u5EA6\u89D2\u5B50\u5F39\uFF0C\u4F24\u5BB3\u4E3A\u539F\u4F24\u5BB3\u768450%\u3002\u5347\u7EA7\u540E\u5206\u88C2\u89D2\u5EA6\u6269\u5927\u81F390\u5EA6\u3002"
+  itemIcon: {fileID: 0}
+  itemType: 5
+  rarity: 2
+  effects:
+  - effectType: 25
+    value: 2
+    description: "\u5206\u88C2\u5B50\u5F39\u6570\u91CF"
+  - effectType: 26
+    value: 45
+    description: "\u5206\u88C2\u89D2\u5EA6"
+  - effectType: 27
+    value: 0.5
+    description: "\u5206\u88C2\u4F24\u5BB3\u6BD4\u4F8B"
+  canStack: 1
+  maxStacks: 2
+  canDrop: 1
+  cost: 450
+  dropWeight: 20
+  pickupSound: {fileID: 0}
+  effectPrefab: {fileID: 0}

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe0312af946334f56bad8b7d661c4018, type: 3}
+  m_Name: QuantumShifter
+  m_EditorClassIdentifier: 
+  itemID: quantum_shifter
+  itemName: "\u91CF\u5B50\u6298\u8DC3\u5668"
+  description: "\u5927\u5E45\u51B2\u51FB\u540E\u751F\u62105\u79D2\u6B8B\u5F71\uFF0C\u5177\u6709200%\u4EC7\u6068\u503C\u3002\u5347\u7EA7\u540E\u6B8B\u5F71\u6301\u7EED\u65F6\u95F4+2\u79D2\u3002"
+  itemIcon: {fileID: 0}
+  itemType: 0
+  rarity: 4
+  effects:
+  - effectType: 35
+    value: 5
+    description: "\u6B8B\u5F71\u6301\u7EED\u65F6\u95F4"
+  - effectType: 36
+    value: 2
+    description: "\u4EC7\u6068\u503C\u500D\u6570"
+  canStack: 1
+  maxStacks: 2
+  canDrop: 1
+  cost: 1200
+  dropWeight: 5
+  pickupSound: {fileID: 0}
+  effectPrefab: {fileID: 0}

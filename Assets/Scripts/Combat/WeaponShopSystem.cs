@@ -12,6 +12,30 @@ public class WeaponShopSystem : MonoBehaviour
     public int maxShopItems = 6; // 商店最大物品数量
     public float upgradeDropChance = 0.7f; // 升级配件掉落概率相对于武器
     
+    [Header("商店物品生成概率")]
+    [Tooltip("武器在商店中出现的权重")]
+    [Range(0f, 10f)]
+    public float weaponSpawnWeight = 3f;
+    
+    [Tooltip("武器升级在商店中出现的权重")]
+    [Range(0f, 10f)]
+    public float upgradeSpawnWeight = 4f;
+    
+    [Tooltip("道具在商店中出现的权重")]
+    [Range(0f, 10f)]
+    public float itemSpawnWeight = 3f;
+    
+    [Header("道具系统设置")]
+    [Tooltip("道具数据库引用")]
+    public ItemDatabase itemDatabase;
+    
+    [Tooltip("商店中道具的价格倍数")]
+    [Range(0.5f, 2f)]
+    public float itemPriceMultiplier = 1.2f;
+    
+    [Tooltip("按稀有度调整价格")]
+    public bool adjustPriceByRarity = true;
+    
     [Header("当前商店物品")]
     public List<ShopItem> currentShopItems = new List<ShopItem>();
     
@@ -43,6 +67,11 @@ public class WeaponShopSystem : MonoBehaviour
                     return $"{weapon.weaponName} - {upgrade?.upgradeName ?? "未知升级"}";
                 }
             }
+            else if (itemType == ShopItemType.Item)
+            {
+                var itemData = ItemManager.Instance?.itemDatabase?.GetItemConfig(itemID);
+                return itemData?.itemName ?? "未知道具";
+            }
             return "未知物品";
         }
         
@@ -66,6 +95,14 @@ public class WeaponShopSystem : MonoBehaviour
                     {
                         return upgrade.description + $" (等级 {upgrade.upgradeLevel + 1})";
                     }
+                }
+            }
+            else if (itemType == ShopItemType.Item)
+            {
+                var itemData = ItemManager.Instance?.itemDatabase?.GetItemConfig(itemID);
+                if (itemData != null)
+                {
+                    return itemData.description;
                 }
             }
             return "暂无描述";
@@ -127,22 +164,54 @@ public class WeaponShopSystem : MonoBehaviour
     {
         List<ShopItem> items = new List<ShopItem>();
         
-        // 添加未拥有的武器
+        // 生成武器物品（按权重）
+        GenerateWeaponItems(items);
+        
+        // 生成升级物品（按权重）
+        GenerateUpgradeItems(items);
+        
+        // 生成道具物品（按权重）
+        GenerateItemItems(items);
+        
+        // 按权重随机排序
+        items = ShuffleItemsByWeight(items);
+        
+        return items;
+    }
+    
+    /// <summary>
+    /// 生成武器商店物品
+    /// </summary>
+    private void GenerateWeaponItems(List<ShopItem> items)
+    {
+        if (WeaponUpgradeSystem.Instance == null) return;
+        
         foreach (var weapon in WeaponUpgradeSystem.Instance.allWeapons)
         {
             if (!WeaponUpgradeSystem.Instance.IsWeaponOwned(weapon.weaponID) && 
                 weapon.source == WeaponSource.Shop)
             {
-                items.Add(new ShopItem
+                // 按权重添加多次以提高出现概率
+                for (int i = 0; i < Mathf.RoundToInt(weaponSpawnWeight); i++)
                 {
-                    itemType = ShopItemType.Weapon,
-                    weaponID = weapon.weaponID,
-                    price = weapon.cost
-                });
+                    items.Add(new ShopItem
+                    {
+                        itemType = ShopItemType.Weapon,
+                        weaponID = weapon.weaponID,
+                        price = weapon.cost
+                    });
+                }
             }
         }
+    }
+    
+    /// <summary>
+    /// 生成升级商店物品
+    /// </summary>
+    private void GenerateUpgradeItems(List<ShopItem> items)
+    {
+        if (WeaponUpgradeSystem.Instance == null) return;
         
-        // 添加已拥有武器的升级配件
         foreach (var weapon in WeaponUpgradeSystem.Instance.GetOwnedWeapons())
         {
             foreach (var upgrade in weapon.availableUpgrades)
@@ -150,15 +219,123 @@ public class WeaponShopSystem : MonoBehaviour
                 if (upgrade.upgradeLevel < upgrade.maxLevel && 
                     upgrade.source == UpgradeSource.Shop)
                 {
-                    items.Add(new ShopItem
+                    // 按权重添加多次
+                    for (int i = 0; i < Mathf.RoundToInt(upgradeSpawnWeight); i++)
                     {
-                        itemType = ShopItemType.Upgrade,
-                        weaponID = weapon.weaponID,
-                        upgradeName = upgrade.upgradeName,
-                        price = upgrade.cost
-                    });
+                        items.Add(new ShopItem
+                        {
+                            itemType = ShopItemType.Upgrade,
+                            weaponID = weapon.weaponID,
+                            upgradeName = upgrade.upgradeName,
+                            price = upgrade.cost
+                        });
+                    }
                 }
             }
+        }
+    }
+    
+    /// <summary>
+    /// 生成道具商店物品
+    /// </summary>
+    private void GenerateItemItems(List<ShopItem> items)
+    {
+        if (itemDatabase == null || ItemManager.Instance == null) return;
+        
+        var availableItems = itemDatabase.GetShopItems();
+        foreach (var itemConfig in availableItems)
+        {
+            // 检查是否已经拥有且不可堆叠
+            if (!itemConfig.canStack && ItemManager.Instance.HasItem(itemConfig.itemID))
+                continue;
+                
+            // 如果可以堆叠，检查是否达到最大层数
+            if (itemConfig.canStack)
+            {
+                var ownedItem = ItemManager.Instance.GetItem(itemConfig.itemID);
+                if (ownedItem != null && ownedItem.currentStacks >= itemConfig.maxStacks)
+                    continue;
+            }
+            
+            // 计算价格（基于稀有度调整）
+            int itemPrice = CalculateItemPrice(itemConfig);
+            
+            // 按权重和稀有度添加
+            float rarityWeight = GetRarityWeight(itemConfig.rarity);
+            int spawnCount = Mathf.RoundToInt(itemSpawnWeight * rarityWeight);
+            
+            for (int i = 0; i < spawnCount; i++)
+            {
+                items.Add(new ShopItem
+                {
+                    itemType = ShopItemType.Item,
+                    itemID = itemConfig.itemID,
+                    price = itemPrice
+                });
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 计算道具价格
+    /// </summary>
+    private int CalculateItemPrice(ItemConfigAsset itemConfig)
+    {
+        float basePrice = itemConfig.cost * itemPriceMultiplier;
+        
+        if (adjustPriceByRarity)
+        {
+            float rarityMultiplier = GetRarityPriceMultiplier(itemConfig.rarity);
+            basePrice *= rarityMultiplier;
+        }
+        
+        return Mathf.RoundToInt(basePrice);
+    }
+    
+    /// <summary>
+    /// 获取稀有度权重（影响出现概率）
+    /// </summary>
+    private float GetRarityWeight(ItemRarity rarity)
+    {
+        switch (rarity)
+        {
+            case ItemRarity.Common: return 1.5f;
+            case ItemRarity.Uncommon: return 1.0f;
+            case ItemRarity.Rare: return 0.6f;
+            case ItemRarity.Epic: return 0.3f;
+            case ItemRarity.Legendary: return 0.1f;
+            default: return 1.0f;
+        }
+    }
+    
+    /// <summary>
+    /// 获取稀有度价格倍数
+    /// </summary>
+    private float GetRarityPriceMultiplier(ItemRarity rarity)
+    {
+        switch (rarity)
+        {
+            case ItemRarity.Common: return 0.8f;
+            case ItemRarity.Uncommon: return 1.0f;
+            case ItemRarity.Rare: return 1.5f;
+            case ItemRarity.Epic: return 2.0f;
+            case ItemRarity.Legendary: return 3.0f;
+            default: return 1.0f;
+        }
+    }
+    
+    /// <summary>
+    /// 按权重随机打乱物品列表
+    /// </summary>
+    private List<ShopItem> ShuffleItemsByWeight(List<ShopItem> items)
+    {
+        // 使用 Fisher-Yates 洗牌算法
+        for (int i = items.Count - 1; i > 0; i--)
+        {
+            int randomIndex = Random.Range(0, i + 1);
+            ShopItem temp = items[i];
+            items[i] = items[randomIndex];
+            items[randomIndex] = temp;
         }
         
         return items;
@@ -193,18 +370,87 @@ public class WeaponShopSystem : MonoBehaviour
         item.isPurchased = true;
         
         // 处理购买逻辑
+        bool purchaseSuccess = false;
+        
         if (item.itemType == ShopItemType.Weapon)
         {
             WeaponUpgradeSystem.Instance.UnlockWeapon(item.weaponID);
             Debug.Log($"购买武器: {item.GetDisplayName()}");
+            purchaseSuccess = true;
         }
         else if (item.itemType == ShopItemType.Upgrade)
         {
             WeaponUpgradeSystem.Instance.PurchaseUpgrade(item.weaponID, item.upgradeName);
             Debug.Log($"购买升级: {item.GetDisplayName()}");
+            purchaseSuccess = true;
+        }
+        else if (item.itemType == ShopItemType.Item)
+        {
+            purchaseSuccess = PurchaseItemLogic(item);
         }
         
-        return true;
+        if (!purchaseSuccess)
+        {
+            // 退还金币
+            WeaponUpgradeSystem.Instance.playerCoins += item.price;
+            item.isPurchased = false;
+            Debug.LogWarning("购买失败，已退还金币");
+        }
+        
+        return purchaseSuccess;
+    }
+    
+    /// <summary>
+    /// 处理道具购买逻辑
+    /// </summary>
+    private bool PurchaseItemLogic(ShopItem shopItem)
+    {
+        if (ItemManager.Instance == null)
+        {
+            Debug.LogError("ItemManager实例不存在");
+            return false;
+        }
+        
+        // 从数据库获取道具配置
+        var itemConfig = itemDatabase?.GetItemConfig(shopItem.itemID);
+        if (itemConfig == null)
+        {
+            Debug.LogError($"找不到道具配置: {shopItem.itemID}");
+            return false;
+        }
+        
+        // 检查是否可以购买
+        if (!itemConfig.canStack && ItemManager.Instance.HasItem(shopItem.itemID))
+        {
+            Debug.LogWarning($"道具 {itemConfig.itemName} 不可堆叠且已拥有");
+            return false;
+        }
+        
+        if (itemConfig.canStack)
+        {
+            var existingItem = ItemManager.Instance.GetItem(shopItem.itemID);
+            if (existingItem != null && existingItem.currentStacks >= itemConfig.maxStacks)
+            {
+                Debug.LogWarning($"道具 {itemConfig.itemName} 已达到最大堆叠数量");
+                return false;
+            }
+        }
+        
+        // 添加道具到玩家库存
+        bool addResult = ItemManager.Instance.AddItem(shopItem.itemID);
+        
+        if (addResult)
+        {
+            Debug.Log($"购买道具成功: {itemConfig.itemName}");
+            
+            // 播放购买音效（如果需要）
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySound("ItemPurchase");
+            }
+        }
+        
+        return addResult;
     }
     
     /// <summary>
@@ -270,6 +516,23 @@ public class WeaponShopSystem : MonoBehaviour
             }
         }
         
+        // 添加道具掉落
+        if (itemDatabase != null)
+        {
+            var droppableItems = itemDatabase.GetDroppableItems();
+            foreach (var itemConfig in droppableItems)
+            {
+                // 道具掉落权重基于稀有度
+                float rarityWeight = GetRarityWeight(itemConfig.rarity);
+                float dropWeight = itemConfig.dropWeight * rarityWeight * 50; // 调整道具掉落基数
+                
+                for (int i = 0; i < Mathf.RoundToInt(dropWeight); i++)
+                {
+                    possibleDrops.Add(itemConfig);
+                }
+            }
+        }
+        
         // 执行掉落
         if (possibleDrops.Count > 0)
         {
@@ -278,6 +541,10 @@ public class WeaponShopSystem : MonoBehaviour
             if (randomDrop is WeaponData weapon)
             {
                 CreateWeaponDrop(weapon, dropPosition);
+            }
+            else if (randomDrop is ItemConfigAsset itemConfig)
+            {
+                CreateItemDrop(itemConfig, dropPosition);
             }
             else
             {
@@ -335,6 +602,31 @@ public class WeaponShopSystem : MonoBehaviour
         // TODO: 创建实际的掉落物体
         // GameObject dropItem = Instantiate(upgradeDropPrefab, position, Quaternion.identity);
         // dropItem.GetComponent<UpgradeDrop>().Setup(weapon, upgrade);
+    }
+    
+    /// <summary>
+    /// 创建道具掉落物
+    /// </summary>
+    private void CreateItemDrop(ItemConfigAsset itemConfig, Vector3 position)
+    {
+        // 这里应该创建一个可拾取的物品GameObject
+        // 为了简化，我们直接给玩家
+        if (ItemManager.Instance != null)
+        {
+            bool success = ItemManager.Instance.AddItem(itemConfig.itemID);
+            if (success)
+            {
+                // 给予一些金币作为奖励
+                int coinReward = Mathf.RoundToInt(itemConfig.cost * 0.1f);
+                WeaponUpgradeSystem.Instance.AddCoins(coinReward);
+                
+                Debug.Log($"掉落道具: {itemConfig.itemName} (+{coinReward} 金币)");
+            }
+        }
+        
+        // TODO: 创建实际的掉落物体
+        // GameObject dropItem = Instantiate(itemDropPrefab, position, Quaternion.identity);
+        // dropItem.GetComponent<ItemDrop>().Setup(itemConfig);
     }
     
     /// <summary>

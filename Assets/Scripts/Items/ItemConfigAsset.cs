@@ -123,7 +123,10 @@ public enum ItemType
     Passive,        // 被动道具
     Active,         // 主动道具
     Consumable,     // 消耗品
-    Upgrade         // 升级材料
+    Upgrade,        // 升级材料
+    Summon,         // 召唤物 (新增)
+    AmmoModify,     // 弹药改造 (新增)
+    Trap            // 陷阱 (新增)
 }
 
 /// <summary>
@@ -181,5 +184,40 @@ public enum ItemEffectType
     // 经济属性
     CoinMultiplier,     // 金币倍数
     DropRateBonus,      // 掉落率加成
-    ShopDiscount        // 商店折扣
+    ShopDiscount,       // 商店折扣
+    
+    // 基础道具效果 (新增)
+    InstantCoin,        // 立即获得金币
+    InstantHealth,      // 立即恢复生命
+    DamageReduction,    // 伤害减免
+    RotationSpeed,      // 旋转速度
+    
+    // 召唤物相关 (新增)
+    DroneCount,         // 浮游炮数量
+    DroneAttackRate,    // 浮游炮攻击频率
+    DroneSlowEffect,    // 浮游炮减速效果
+    
+    // 弹药改造相关 (新增)
+    PierceCount,        // 穿透次数
+    PierceDamageDecay,  // 穿透伤害衰减
+    SplitCount,         // 分裂数量
+    SplitAngle,         // 分裂角度
+    SplitDamage,        // 分裂伤害比例
+    SlowEffect,         // 减速效果
+    FreezeChance,       // 冻结概率
+    FreezeDuration,     // 冻结持续时间
+    
+    // 被动效果相关 (新增)
+    ChargeupDamage,     // 预热伤害加成
+    ChargeupDuration,   // 预热持续时间
+    FireRingDamage,     // 火环伤害
+    FireRingThreshold,  // 火环触发阈值
+    AfterimageTime,     // 残影持续时间
+    HatredMultiplier,   // 仇恨值倍数
+    CritPerDrone,       // 每个浮游炮的暴击率加成
+    
+    // 陷阱相关 (新增)
+    TrapSpawnChance,    // 陷阱生成概率
+    TrapStunDuration,   // 陷阱眩晕时间
+    TrapDamage          // 陷阱伤害
 } 

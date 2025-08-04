@@ -50,6 +50,33 @@ MonoBehaviour:
       isFolder: 1
       isAsset: 0
       _id: 1057539503
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-c3857cd6845014cd598ee428535e2f99-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: c3857cd6845014cd598ee428535e2f99, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1058287081
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-02b8bb0f361a147efb8842e9c2e5f848-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: 02b8bb0f361a147efb8842e9c2e5f848, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1058354365
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-9a1f5c8db56a54f61a4076fd4f53af42-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: 9a1f5c8db56a54f61a4076fd4f53af42, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1046951874
     name: Page 1
     _id: 1053808818
   - items: []

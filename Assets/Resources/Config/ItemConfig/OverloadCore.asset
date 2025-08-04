@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe0312af946334f56bad8b7d661c4018, type: 3}
+  m_Name: OverloadCore
+  m_EditorClassIdentifier: 
+  itemID: overload_core
+  itemName: "\u8D85\u8F7D\u6838\u5FC3"
+  description: "\u9884\u70ED/\u84C4\u529B\u671F\u95F4\u6BCF0.5\u79D2\u589E\u52A03%\u4F24\u5BB3\uFF0C\u4E0A\u965030%\u3002\u5347\u7EA7\u540E\u4E0A\u9650\u63D0\u5347\u81F340%\u3002"
+  itemIcon: {fileID: 0}
+  itemType: 0
+  rarity: 3
+  effects:
+  - effectType: 31
+    value: 0.03
+    description: "\u6BCF0.5\u79D2\u4F24\u5BB3\u52A0\u6210"
+  - effectType: 32
+    value: 0.5
+    description: "\u9884\u70ED\u95F4\u9694\u65F6\u95F4"
+  - effectType: 3
+    value: 0.3
+    description: "\u4F24\u5BB3\u52A0\u6210\u4E0A\u9650"
+  canStack: 1
+  maxStacks: 2
+  canDrop: 1
+  cost: 750
+  dropWeight: 12
+  pickupSound: {fileID: 0}
+  effectPrefab: {fileID: 0}

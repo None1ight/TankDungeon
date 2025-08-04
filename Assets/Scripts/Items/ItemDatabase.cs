@@ -108,6 +108,17 @@ public class ItemDatabase : ScriptableObject
     }
 
     /// <summary>
+    /// 获取可在商店购买的道具列表
+    /// </summary>
+    public List<ItemConfigAsset> GetShopItems()
+    {
+        // 返回所有可以在商店出现的道具（排除起始道具和纯掉落道具）
+        return allItems.FindAll(item => item != null && 
+                                       item.cost > 0 && 
+                                       !startingItems.Contains(item.itemID));
+    }
+
+    /// <summary>
     /// 转换为运行时道具数据列表
     /// </summary>
     public List<ItemData> ToItemDataList()

@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe0312af946334f56bad8b7d661c4018, type: 3}
+  m_Name: FuelBarrel
+  m_EditorClassIdentifier: 
+  itemID: fuel_barrel
+  itemName: "\u71C3\u6599\u6876"
+  description: "\u9AD8\u8F9B\u70F7\u71C3\u6599\uFF0C\u63D0\u9AD820%\u79FB\u52A8\u901F\u5EA6\u3002"
+  itemIcon: {fileID: 0}
+  itemType: 0
+  rarity: 0
+  effects:
+  - effectType: 2
+    value: 0.2
+    description: "\u589E\u52A0\u79FB\u52A8\u901F\u5EA6"
+  canStack: 1
+  maxStacks: 3
+  canDrop: 1
+  cost: 100
+  dropWeight: 30
+  pickupSound: {fileID: 0}
+  effectPrefab: {fileID: 0}

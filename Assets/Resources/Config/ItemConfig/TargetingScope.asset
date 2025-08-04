@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe0312af946334f56bad8b7d661c4018, type: 3}
+  m_Name: TargetingScope
+  m_EditorClassIdentifier: 
+  itemID: targeting_scope
+  itemName: "\u7784\u51C6\u955C"
+  description: "\u7CBE\u5BC6\u7784\u51C6\u8BBE\u5907\uFF0C\u63D0\u9AD810%\u66B4\u51FB\u7387\u3002"
+  itemIcon: {fileID: 0}
+  itemType: 0
+  rarity: 1
+  effects:
+  - effectType: 8
+    value: 0.1
+    description: "\u589E\u52A0\u66B4\u51FB\u7387"
+  canStack: 1
+  maxStacks: 5
+  canDrop: 1
+  cost: 150
+  dropWeight: 22
+  pickupSound: {fileID: 0}
+  effectPrefab: {fileID: 0}

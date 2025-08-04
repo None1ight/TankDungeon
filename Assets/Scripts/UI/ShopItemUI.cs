@@ -1,249 +1,317 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 /// <summary>
-/// 单个商店物品UI组件容器
+/// 商店物品UI组件 - 处理单个商店物品的显示和交互
 /// </summary>
-public class ShopItemUI : MonoBehaviour
+public class ShopItemUI : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
 {
-    [Header("商品UI组件")]
-    [Tooltip("商品名称文本")]
-    public Text itemNameText;
-    
-    [Tooltip("商品价格文本")]  
-    public Text itemPriceText;
-    
-    [Tooltip("商品描述文本")]
-    public Text itemDescText;
-    
-    [Tooltip("商品图标")]
+    [Header("UI组件")]
+    [Tooltip("物品图标")]
     public Image itemIcon;
+    
+    [Tooltip("物品名称")]
+    public Text itemName;
+    
+    [Tooltip("物品描述")]
+    public Text itemDescription;
+    
+    [Tooltip("价格文本")]
+    public Text priceText;
     
     [Tooltip("购买按钮")]
     public Button purchaseButton;
     
-    [Tooltip("购买按钮文本")]
-    public Text buttonText;
+    [Tooltip("已购买文本")]
+    public Text purchaseText;
     
-    [Tooltip("购买后显示的遮罩图像")]
-    public Image maskImage;
+    [Tooltip("稀有度背景")]
+    public Image rarityBackground;
+    
+    [Tooltip("物品类型图标")]
+    public Text typeItemText;
 
+    [Header("视觉效果")]
+    [Tooltip("正常状态颜色")]
+    public Color normalColor = Color.white;
     
+    [Tooltip("悬停状态颜色")]
+    public Color hoverColor = Color.yellow;
     
-    // 私有字段
-    private WeaponShopSystem.ShopItem currentItem;
-    private System.Action<int> onPurchaseCallback;
+    [Tooltip("已购买颜色")]
+    public Color purchasedColor = Color.gray;
+    
+    // 私有变量
+    private WeaponShopSystem.ShopItem currentShopItem;
     private int itemIndex;
-    
+    private System.Action<int> onPurchaseCallback;
+    private bool isSetup = false;
+
     /// <summary>
-    /// 初始化商品UI
+    /// 设置商店物品数据
     /// </summary>
-    /// <param name="item">商店物品数据</param>
-    /// <param name="index">物品索引</param>
-    /// <param name="purchaseCallback">购买回调</param>
-    public void SetupItem(WeaponShopSystem.ShopItem item, int index, System.Action<int> purchaseCallback)
+    public void SetupItem(WeaponShopSystem.ShopItem shopItem, int index, System.Action<int> purchaseCallback)
     {
-        currentItem = item;
+        currentShopItem = shopItem;
         itemIndex = index;
         onPurchaseCallback = purchaseCallback;
-        
-        // 设置购买按钮事件
-        if (purchaseButton != null)
-        {
-            purchaseButton.onClick.RemoveAllListeners();
-            purchaseButton.onClick.AddListener(() => onPurchaseCallback?.Invoke(itemIndex));
-        }
-        
-        UpdateUI();
+        isSetup = true;
+
+        UpdateDisplay();
+        SetupButton();
     }
-    
+
     /// <summary>
-    /// 更新UI显示
-    /// </summary>
-    public void UpdateUI()
-    {
-        if (currentItem == null) 
-        {
-            SetVisible(false);
-            return;
-        }
-        
-        SetVisible(true);
-        
-        // 更新商品名称
-        if (itemNameText != null)
-        {
-            itemNameText.text = currentItem.GetDisplayName();
-        }
-        
-        // 更新商品价格
-        if (itemPriceText != null)
-        {
-            bool canAfford = WeaponUpgradeSystem.Instance?.playerCoins >= currentItem.price;
-            itemPriceText.text = $"{currentItem.price} 金币";
-            itemPriceText.color = canAfford ? Color.white : Color.red;
-        }
-        
-        // 更新商品描述
-        if (itemDescText != null)
-        {
-            itemDescText.text = currentItem.GetDescription();
-        }
-        
-        // 更新商品图标
-        UpdateItemIcon();
-        
-        // 更新购买按钮
-        UpdatePurchaseButton();
-    }
-    
-    /// <summary>
-    /// 更新商品图标
-    /// </summary>
-    private void UpdateItemIcon()
-    {
-        if (itemIcon == null || currentItem == null) return;
-        
-        Sprite icon = GetItemIcon();
-        if (icon != null)
-        {
-            itemIcon.sprite = icon;
-            
-            // 如果商品已购买，添加视觉效果
-            if (currentItem.isPurchased)
-            {
-                itemIcon.color = new Color(0.5f, 0.5f, 0.5f, 0.7f);
-            }
-            else
-            {
-                itemIcon.color = Color.white;
-            }
-        }
-        else
-        {
-            itemIcon.sprite = null;
-        }
-    }
-    
-    /// <summary>
-    /// 更新购买按钮和遮罩状态
-    /// </summary>
-    private void UpdatePurchaseButton()
-    {
-        if (purchaseButton == null || currentItem == null) return;
-        
-        bool canAfford = WeaponUpgradeSystem.Instance?.playerCoins >= currentItem.price;
-        bool isPurchased = currentItem.isPurchased;
-        
-        purchaseButton.interactable = canAfford && !isPurchased;
-        
-        // 更新按钮文本
-        if (buttonText != null)
-        {
-            buttonText.text = isPurchased ? "已购买" : "购买";
-        }
-        
-        // 更新遮罩显示状态
-        if (maskImage != null)
-        {
-            maskImage.gameObject.SetActive(isPurchased);
-        }
-    }
-    
-    /// <summary>
-    /// 获取物品图标
-    /// </summary>
-    /// <returns></returns>
-    private Sprite GetItemIcon()
-    {
-        if (currentItem == null) return null;
-        
-        switch (currentItem.itemType)
-        {
-            case WeaponShopSystem.ShopItemType.Weapon:
-                if (WeaponUpgradeSystem.Instance != null && !string.IsNullOrEmpty(currentItem.weaponID))
-                {
-                    var weaponData = WeaponUpgradeSystem.Instance.GetWeaponData(currentItem.weaponID);
-                    return weaponData?.weaponIcon;
-                }
-                break;
-                
-            case WeaponShopSystem.ShopItemType.Upgrade:
-                // 可以在这里添加升级图标逻辑
-                return null;
-                
-            default:
-                return null;
-        }
-        
-        return null;
-    }
-    
-    /// <summary>
-    /// 设置UI可见性
-    /// </summary>
-    /// <param name="visible"></param>
-    public void SetVisible(bool visible)
-    {
-        gameObject.SetActive(visible);
-    }
-    
-    /// <summary>
-    /// 清空商品数据
+    /// 清空物品显示
     /// </summary>
     public void ClearItem()
     {
-        currentItem = null;
+        isSetup = false;
+        currentShopItem = null;
         
-        // 隐藏遮罩
-        if (maskImage != null)
-        {
-            maskImage.gameObject.SetActive(false);
-        }
-        
-        SetVisible(false);
+        // 隐藏所有UI元素
+        gameObject.SetActive(false);
     }
-    
+
     /// <summary>
-    /// 验证UI组件配置完整性
+    /// 更新显示
     /// </summary>
-    public bool ValidateComponentsDebug()
+    private void UpdateDisplay()
     {
-        bool isValid = true;
+        if (!isSetup) return;
+
+        gameObject.SetActive(true);
+
+        // 设置基本信息
+        if (itemName != null)
+            itemName.text = currentShopItem.GetDisplayName();
+            
+        if (itemDescription != null)
+            itemDescription.text = currentShopItem.GetDescription();
+            
+        if (priceText != null)
+            priceText.text = currentShopItem.isPurchased ? "已购买" : $"{currentShopItem.price} 金币";
+
+        // 设置图标
+        UpdateIcon();
         
-        if (itemNameText == null)
-        {
-            Debug.LogWarning($"商品UI[{name}]: itemNameText 未配置", this);
-            isValid = false;
-        }
+        // 设置类型图标
+        UpdateTypeText();
         
-        if (itemPriceText == null)
-        {
-            Debug.LogWarning($"商品UI[{name}]: itemPriceText 未配置", this);
-            isValid = false;
-        }
+        // 设置稀有度背景
+        UpdateRarityBackground();
         
-        if (purchaseButton == null)
-        {
-            Debug.LogWarning($"商品UI[{name}]: purchaseButton 未配置", this);
-            isValid = false;
-        }
-        
-        // maskImage是可选的，但建议配置
-        if (maskImage == null)
-        {
-            Debug.LogWarning($"商品UI[{name}]: maskImage 未配置，建议添加购买遮罩效果", this);
-        }
-        
-        return isValid;
+        // 设置购买状态
+        UpdatePurchaseStatus();
     }
-    
+
     /// <summary>
-    /// 获取当前商品信息（调试用）
+    /// 更新图标
     /// </summary>
-    public string GetCurrentItemInfo()
+    private void UpdateIcon()
     {
-        if (currentItem == null) return "无商品";
-        return $"{currentItem.GetDisplayName()} - {currentItem.price}金币";
+        if (itemIcon == null) return;
+
+        Sprite iconSprite = null;
+
+        switch (currentShopItem.itemType)
+        {
+            case WeaponShopSystem.ShopItemType.Weapon:
+                var weapon = WeaponUpgradeSystem.Instance?.GetWeaponData(currentShopItem.weaponID);
+                iconSprite = weapon?.weaponIcon;
+                break;
+                
+            case WeaponShopSystem.ShopItemType.Upgrade:
+                // 使用武器图标或升级图标
+                var weaponForUpgrade = WeaponUpgradeSystem.Instance?.GetWeaponData(currentShopItem.weaponID);
+                iconSprite = weaponForUpgrade?.weaponIcon;
+                break;
+                
+            case WeaponShopSystem.ShopItemType.Item:
+                var itemConfig = ItemManager.Instance?.itemDatabase?.GetItemConfig(currentShopItem.itemID);
+                iconSprite = itemConfig?.itemIcon;
+                break;
+        }
+
+        itemIcon.sprite = iconSprite;
+        itemIcon.gameObject.SetActive(iconSprite != null);
     }
+
+    /// <summary>
+    /// 更新类型文本
+    /// </summary>
+    private void UpdateTypeText()
+    {
+        if (typeItemText == null) return;
+        
+        switch (currentShopItem.itemType)
+        {
+            case WeaponShopSystem.ShopItemType.Weapon:
+                typeItemText.text = "———武器———";
+                break;
+            case WeaponShopSystem.ShopItemType.Upgrade:
+                typeItemText.text = "———武器升级———";
+                break;
+            case WeaponShopSystem.ShopItemType.Item:
+                typeItemText.text = "———道具———";
+                break;
+        }
+
+    }
+
+    /// <summary>
+    /// 更新稀有度背景
+    /// </summary>
+    private void UpdateRarityBackground()
+    {
+        if (rarityBackground == null) return;
+
+        Color bgColor = normalColor;
+
+        if (currentShopItem.itemType == WeaponShopSystem.ShopItemType.Item)
+        {
+            var itemConfig = ItemManager.Instance?.itemDatabase?.GetItemConfig(currentShopItem.itemID);
+            if (itemConfig != null)
+            {
+                bgColor = GetRarityColor(itemConfig.rarity);
+            }
+        }
+        else if (currentShopItem.itemType == WeaponShopSystem.ShopItemType.Upgrade)
+        {
+            bgColor = Color.blue; // 升级用蓝色
+        }
+        else if (currentShopItem.itemType == WeaponShopSystem.ShopItemType.Weapon)
+        {
+            bgColor = Color.green; // 武器用绿色
+        }
+
+        rarityBackground.color = bgColor;
+    }
+
+    /// <summary>
+    /// 获取稀有度颜色
+    /// </summary>
+    private Color GetRarityColor(ItemRarity rarity)
+    {
+        switch (rarity)
+        {
+            case ItemRarity.Common: return new Color(0.8f, 0.8f, 0.8f, 0.3f);      // 灰色
+            case ItemRarity.Uncommon: return new Color(0.0f, 1.0f, 0.0f, 0.3f);    // 绿色
+            case ItemRarity.Rare: return new Color(0.0f, 0.5f, 1.0f, 0.3f);        // 蓝色
+            case ItemRarity.Epic: return new Color(0.8f, 0.0f, 1.0f, 0.3f);        // 紫色
+            case ItemRarity.Legendary: return new Color(1.0f, 0.7f, 0.0f, 0.3f);   // 橙色
+            default: return normalColor;
+        }
+    }
+
+    /// <summary>
+    /// 更新购买状态
+    /// </summary>
+    private void UpdatePurchaseStatus()
+    {
+        bool isPurchased = currentShopItem.isPurchased;
+        
+        if (purchaseText!= null)
+            purchaseText.text = isPurchased ? "已购买" : "购买";           
+        if (purchaseButton != null)
+            purchaseButton.interactable = !isPurchased && CanAfford();
+
+        // 更新整体颜色
+        Color targetColor = isPurchased ? purchasedColor : normalColor;
+        if (rarityBackground != null && !isPurchased)
+        {
+            // 保持稀有度颜色，只调整透明度
+            var currentColor = rarityBackground.color;
+            rarityBackground.color = new Color(currentColor.r, currentColor.g, currentColor.b, isPurchased ? 0.1f : 0.3f);
+        }
+    }
+
+    /// <summary>
+    /// 检查是否有足够金币购买
+    /// </summary>
+    private bool CanAfford()
+    {
+        return WeaponUpgradeSystem.Instance != null && 
+               WeaponUpgradeSystem.Instance.playerCoins >= currentShopItem.price;
+    }
+
+    /// <summary>
+    /// 设置购买按钮
+    /// </summary>
+    private void SetupButton()
+    {
+        if (purchaseButton != null)
+        {
+            purchaseButton.onClick.RemoveAllListeners();
+            purchaseButton.onClick.AddListener(OnPurchaseClicked);
+        }
+    }
+
+    /// <summary>
+    /// 购买按钮点击
+    /// </summary>
+    private void OnPurchaseClicked()
+    {
+        if (isSetup && !currentShopItem.isPurchased && CanAfford())
+        {
+            onPurchaseCallback?.Invoke(itemIndex);
+        }
+    }
+
+    #region 鼠标事件
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Left)
+        {
+            OnPurchaseClicked();
+        }
+    }
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (!isSetup || currentShopItem.isPurchased) return;
+
+        // 悬停效果
+        if (rarityBackground != null)
+        {
+            var currentColor = rarityBackground.color;
+            rarityBackground.color = new Color(hoverColor.r, hoverColor.g, hoverColor.b, currentColor.a);
+        }
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (!isSetup) return;
+
+        // 恢复正常颜色
+        UpdateRarityBackground();
+    }
+    #endregion
+
+    #region 公共接口
+    /// <summary>
+    /// 获取当前物品索引
+    /// </summary>
+    public int GetItemIndex()
+    {
+        return itemIndex;
+    }
+
+    /// <summary>
+    /// 获取当前商店物品
+    /// </summary>
+    public WeaponShopSystem.ShopItem GetShopItem()
+    {
+        return currentShopItem;
+    }
+
+    /// <summary>
+    /// 检查是否已设置
+    /// </summary>
+    public bool IsSetup()
+    {
+        return isSetup;
+    }
+    #endregion
 } 
