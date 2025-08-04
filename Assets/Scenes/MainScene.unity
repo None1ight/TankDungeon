@@ -248,7 +248,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 12
+  m_RootOrder: 11
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &403013626
 GameObject:
@@ -315,10 +315,6 @@ MonoBehaviour:
   showControlsButton: {fileID: 0}
   hideControlsButton: {fileID: 477249569}
   upgradePanel: {fileID: 6081596638427486688}
-  abilityContainer: {fileID: 6081596638427486686}
-  abilityOptionPrefab: {fileID: 8384120936002868642, guid: 1a8d592e4341144529e8c17874c63d5b,
-    type: 3}
-  confirmAbilityButton: {fileID: 6081596638427486687}
   gameOverPanel: {fileID: 1125568557}
   victoryPanel: {fileID: 0}
   finalScoreText: {fileID: 0}
@@ -615,7 +611,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 10
+  m_RootOrder: 9
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &477249569 stripped
 MonoBehaviour:
@@ -970,7 +966,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 14
+  m_RootOrder: 13
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &594806216 stripped
 MonoBehaviour:
@@ -1030,8 +1026,9 @@ GameObject:
   m_Component:
   - component: {fileID: 728407154}
   - component: {fileID: 728407153}
+  - component: {fileID: 728407155}
   m_Layer: 0
-  m_Name: WeaponUpgradeSystem
+  m_Name: WeaponSystem
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1069,8 +1066,28 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 9
+  m_RootOrder: 8
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &728407155
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 728407152}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 557e18df473ab406b80c58d1500f5f24, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  weaponSwitchPanel: {fileID: 0}
+  weaponContainer: {fileID: 0}
+  weaponCellPrefab: {fileID: 0}
+  confirmButton: {fileID: 0}
+  cancelButton: {fileID: 0}
+  currentWeaponText: {fileID: 0}
+  selectedWeaponText: {fileID: 0}
+  weaponSwitchKey: 9
 --- !u!1 &763720489
 GameObject:
   m_ObjectHideFlags: 0
@@ -1100,7 +1117,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 15
+  m_RootOrder: 14
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &773100985
 PrefabInstance:
@@ -1436,7 +1453,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 11
+  m_RootOrder: 10
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!224 &1076075518 stripped
 RectTransform:
@@ -1901,51 +1918,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!1 &1804504497
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1804504498}
-  - component: {fileID: 1804504499}
-  m_Layer: 0
-  m_Name: AbilityManager
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1804504498
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1804504497}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_RootOrder: 8
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1804504499
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1804504497}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8c2a24d62dd934c04a10d1da3913ce54, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  allAbilities: []
 --- !u!1 &1807316793 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5409446523715723624, guid: 87a652cd5a1634216b0d5d09355f3ef6,
@@ -2247,7 +2219,7 @@ RectTransform:
   - {fileID: 1178187572}
   - {fileID: 448511511}
   m_Father: {fileID: 0}
-  m_RootOrder: 13
+  m_RootOrder: 12
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
@@ -2957,24 +2929,6 @@ RectTransform:
     type: 3}
   m_PrefabInstance: {fileID: 6081596638427486684}
   m_PrefabAsset: {fileID: 0}
---- !u!224 &6081596638427486686 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 7535450844704878051, guid: 2bb4034f1295f42a29beb5d784565c6c,
-    type: 3}
-  m_PrefabInstance: {fileID: 6081596638427486684}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &6081596638427486687 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 908527159435873769, guid: 2bb4034f1295f42a29beb5d784565c6c,
-    type: 3}
-  m_PrefabInstance: {fileID: 6081596638427486684}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1 &6081596638427486688 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5274775805464296723, guid: 2bb4034f1295f42a29beb5d784565c6c,

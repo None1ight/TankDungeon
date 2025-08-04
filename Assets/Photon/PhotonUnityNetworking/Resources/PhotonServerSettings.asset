@@ -106,6 +106,12 @@ MonoBehaviour:
   - HideBeingRevivedUIRPC
   - ShowBeingRevivedUIRPC
   - UpdateBeingRevivedProgressRPC
+  - ApplyRewardSelection
+  - ShowRewardSelection
+  - SyncItemAdd
+  - SyncItemRemove
+  - SyncItemStack
+  - SyncWeaponSwitch
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

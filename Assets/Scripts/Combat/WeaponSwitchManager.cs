@@ -6,7 +6,6 @@ using System;
 
 /// <summary>
 /// 武器更换管理器 
-/// 处理非战斗状态下的武器切换
 /// </summary>
 public class WeaponSwitchManager : MonoBehaviourPun
 {
@@ -37,7 +36,7 @@ public class WeaponSwitchManager : MonoBehaviourPun
 
     [Header("武器切换热键")]
     [Tooltip("打开武器切换面板的快捷键")]
-    public KeyCode weaponSwitchKey = KeyCode.Tab;
+    public KeyCode weaponSwitchKey = KeyCode.B;
 
     // 事件
     public static event Action<string> OnWeaponSwitched;
@@ -73,7 +72,7 @@ public class WeaponSwitchManager : MonoBehaviourPun
             weaponSwitchPanel.SetActive(false);
         }
         
-        // 监听游戏状态变化
+        // 监听游戏状态变化（简化版本：只在游戏结束时关闭面板）
         if (GameManager.Instance != null)
         {
             GameManager.OnGameStateChanged += OnGameStateChanged;
@@ -230,16 +229,12 @@ public class WeaponSwitchManager : MonoBehaviourPun
     }
 
     /// <summary>
-    /// 检查是否可以更换武器（现在随时可以切换）
+    /// 检查是否可以更换武器（随时可以切换）
     /// </summary>
     public bool CanSwitchWeapons()
     {
-        // 只要游戏在运行状态就可以切换武器
-        if (GameManager.Instance == null) return false;
-        
-        var currentState = GameManager.Instance.currentGameState;
-        return currentState == GameManager.GameState.Playing || 
-               currentState == GameManager.GameState.Upgrading;
+        // 随时都可以切换武器
+        return true;
     }
     #endregion
 
@@ -470,11 +465,11 @@ public class WeaponSwitchManager : MonoBehaviourPun
 
     #region 游戏状态处理
     /// <summary>
-    /// 游戏状态改变时
+    /// 游戏状态改变时 - 简化版本：只在游戏结束时关闭面板
     /// </summary>
     private void OnGameStateChanged(GameManager.GameState newState)
     {
-        // 在特定状态下关闭面板（如游戏结束、主菜单等）
+        // 只在游戏结束相关状态时关闭面板，保证用户体验
         if ((newState == GameManager.GameState.GameOver || 
              newState == GameManager.GameState.MainMenu ||
              newState == GameManager.GameState.Victory) && isPanelOpen)
