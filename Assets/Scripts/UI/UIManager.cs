@@ -62,12 +62,7 @@ public partial class UIManager : MonoBehaviour
         if (hideControlsButton != null)
             hideControlsButton.onClick.AddListener(HideControls);
         
-        // 在Start或Awake中初始化确认按钮
-        if (confirmAbilityButton != null)
-        {
-            confirmAbilityButton.onClick.AddListener(OnConfirmAbilityClicked);
-            confirmAbilityButton.interactable = false; // 初始不可点击
-        }
+        // 已删除 - confirmAbilityButton初始化（能力系统相关）
         
         // 设置滑块事件
         if (masterVolumeSlider != null)
@@ -201,70 +196,16 @@ public partial class UIManager : MonoBehaviour
             upgradePanel.SetActive(true);
             Time.timeScale = 0f; // 暂停游戏
 
-            // 从能力管理器获取3个随机能力
-            var abilities = AbilityManager.Instance.GetRandomAbilities(3);
-            DisplayAbilities(abilities);
+            // TODO: 实现武器升级系统显示
+            Debug.Log("升级面板显示 - 能力系统已删除，请实现武器升级逻辑");
         }
     }
 
-    private void DisplayAbilities(List<Ability> abilities)
-    {
-        // 清理旧的选项
-        foreach (Transform child in abilityContainer)
-        {
-            Destroy(child.gameObject);
-        }
-        currentAbilityOptions.Clear();
-        selectedAbilityOption = null;
-        if (confirmAbilityButton != null) confirmAbilityButton.interactable = false;
+    // 已删除 - DisplayAbilities方法（能力系统相关）
 
-        // 创建新的能力选项
-        foreach (var ability in abilities)
-        {
-            GameObject optionGO = Instantiate(abilityOptionPrefab, abilityContainer);
-            AbilityOptionUI optionUI = optionGO.GetComponent<AbilityOptionUI>();
-            if (optionUI != null)
-            {
-                optionUI.Setup(ability, OnAbilityOptionSelected);
-                currentAbilityOptions.Add(optionUI);
-            }
-        }
-    }
+    // 已删除 - OnAbilityOptionSelected方法（能力系统相关）
 
-    private void OnAbilityOptionSelected(AbilityOptionUI selectedOption)
-    {
-        selectedAbilityOption = selectedOption;
-
-        // 更新所有选项的视觉状态
-        foreach (var option in currentAbilityOptions)
-        {
-            option.SetSelected(option == selectedOption);
-        }
-        
-        // 激活确认按钮
-        if (confirmAbilityButton != null) confirmAbilityButton.interactable = true;
-    }
-
-    private void OnConfirmAbilityClicked()
-    {
-        if (selectedAbilityOption != null)
-        {
-            Ability selectedAbility = selectedAbilityOption.GetAbility();
-            
-            // 通过网络同步应用能力到本地玩家
-            PlayerController localPlayer = GameManager.Instance?.GetLocalPlayer();
-            if (localPlayer != null && localPlayer.isAlive)
-            {
-                // 使用RPC同步能力应用
-                localPlayer.photonView.RPC("ApplyAbility", RpcTarget.All, 
-                    selectedAbility.abilityName, 
-                    (int)selectedAbility.type, 
-                    selectedAbility.value);
-            }
-
-            HideUpgradePanel();
-        }
-    }
+    // 已删除 - OnConfirmAbilityClicked方法（能力系统相关）
 
     public void HideUpgradePanel()
     {

@@ -34,12 +34,7 @@ public partial class UIManager :MonoBehaviour{
     
     [Header("升级UI")]
     public GameObject upgradePanel;
-    public Transform abilityContainer; // 替换旧的 upgradeContainer
-    public GameObject abilityOptionPrefab; // 替换旧的 upgradeOptionPrefab
-    public Button confirmAbilityButton; // 新增的确认按钮
-
-    private List<AbilityOptionUI> currentAbilityOptions = new List<AbilityOptionUI>();
-    private AbilityOptionUI selectedAbilityOption;
+    // 能力系统已删除 - 如需要可改为武器升级UI
 
     [Header("游戏结束UI")]
     public GameObject gameOverPanel;

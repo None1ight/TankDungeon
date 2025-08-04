@@ -23,6 +23,7 @@ public class WeaponShopSystem : MonoBehaviour
         public ShopItemType itemType;
         public string weaponID;      // 如果是武器
         public string upgradeName;   // 如果是升级配件
+        public string itemID;        // 如果是道具
         public int price;
         public bool isPurchased = false;
         
@@ -74,7 +75,8 @@ public class WeaponShopSystem : MonoBehaviour
     public enum ShopItemType
     {
         Weapon,
-        Upgrade
+        Upgrade,
+        Item // 新增道具类型
     }
     
     private void Awake()

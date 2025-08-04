@@ -220,24 +220,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         OnGameStateChanged?.Invoke(gameState);
     }
 
-    [PunRPC]
-    public void SyncPlayerAbility(int playerActorNumber, string abilityName, int abilityType, float value)
-    {
-        // 找到对应的玩家并应用能力
-        PlayerController[] players = FindObjectsOfType<PlayerController>();
-        foreach (var player in players)
-        {
-            if (player.photonView.Owner.ActorNumber == playerActorNumber)
-            {
-                PlayerStats stats = player.GetComponent<PlayerStats>();
-                if (stats != null)
-                {
-                    stats.ApplyAbilityStats(abilityName, abilityType, value);
-                }
-                break;
-            }
-        }
-    }
 
     public void SendGameState(GameManager.GameState state)
     {
@@ -247,13 +229,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         }
     }
 
-    public void SendPlayerAbility(int playerActorNumber, string abilityName, AbilityType abilityType, float value)
-    {
-        if (PhotonNetwork.InRoom)
-        {
-            photonView.RPC("SyncPlayerAbility", RpcTarget.All, playerActorNumber, abilityName, (int)abilityType, value);
-        }
-    }
     #endregion
 
     #region Photon回调接口实现

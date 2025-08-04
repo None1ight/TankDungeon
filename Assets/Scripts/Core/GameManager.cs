@@ -39,7 +39,8 @@ public class GameManager : MonoBehaviourPun
     public static event Action<int> OnLevelChanged;
     public static event Action OnGameOver;
     public static event Action OnVictory;
-    public static event Action OnUpgradeTime;
+    // 已修改 - 原OnUpgradeTime事件改为武器升级事件
+    public static event Action OnWeaponUpgradeTime;
     
     public enum GameState
     {
@@ -154,7 +155,7 @@ public class GameManager : MonoBehaviourPun
                 break;
             case GameState.Upgrading:
                 Time.timeScale = 0f;
-                OnUpgradeTime?.Invoke();
+                OnWeaponUpgradeTime?.Invoke(); // 改为武器升级事件
                 break;
         }
 

@@ -939,55 +939,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         UpdateUI();
     }
 
-    /// <summary>
-    /// 应用能力状态（兼容旧代码）
-    /// </summary>
-    [PunRPC]
-    public void ApplyAbilityStats(string abilityName, int abilityType, float value)
-    {
-        // 将AbilityType与对应的属性值更改关联
-        switch (abilityType)
-        {
-            case 0: // Health
-                // 增加最大生命值并恢复相应比例
-                float oldMaxHealth = maxHealth;
-                maxHealth += value;
-                float percentHealth = currentHealth / oldMaxHealth;
-                currentHealth = maxHealth * percentHealth;
-                break;
-                
-            case 1: // MoveSpeed
-                // 通知PlayerController更新移动速度
-                PlayerController pc = GetComponent<PlayerController>();
-                if (pc != null)
-                {
-                    // 如果PlayerController有设置移动速度的方法，可以调用
-                }
-                break;
-                
-            case 2: // RotationSpeed
-                // 旋转速度可能在PlayerController中
-                break;
-                
-            case 3: // FireRate
-                // 射击速度可能在WeaponSystem中
-                break;
-                
-            case 4: // BulletSpeed
-                // 子弹速度可能在WeaponSystem中
-                break;
-                
-            case 5: // Damage
-                // 伤害值可能在WeaponSystem中
-                break;
-        }
-        
-        // 同步到其他客户端
-        if (photonView.IsMine)
-        {
-            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
-        }
-    }
+    // 已删除 - ApplyAbilityStats方法（能力系统相关）
     
     /// <summary>
     /// 同步死亡
