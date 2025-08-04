@@ -1,6 +1,7 @@
-using UnityEngine;
+                using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+
 
 /// <summary>
 /// 商店系统UI管理器
@@ -10,16 +11,18 @@ public class WeaponShopUIManager : MonoBehaviour
     [Header("商店UI面板")]
     public GameObject shopUIPanel;             // 商店UI面板
     public Text shopStatusText;                // 商店状态文本
-    public Button[] shopItemButtons;           // 商店物品按钮
-    public Text[] shopItemTexts;               // 商店物品文本
     public Text playerCoinsText;               // 玩家金币文本
     public Button refreshShopButton;           // 刷新商店按钮
+    public Button closePanelButton;           // 关闭面板按钮
+    
+    [Header("商店物品UI容器")]
+    [Tooltip("每个商品的UI容器组件，直接拖拽包含所有UI元素的GameObject")]
+    public ShopItemUI[] shopItemUIContainers;  // 商品UI容器数组
     
     [Header("商店状态")]
     private bool isShopDisplayed = false;      // 商店显示状态
     
-    [Header("UI配置引用")]
-    public UIPrefabConfig uiPrefabConfig;      // UI预制体配置
+
     
     private void Start()
     {
@@ -34,23 +37,34 @@ public class WeaponShopUIManager : MonoBehaviour
         // 设置刷新商店按钮事件
         if (refreshShopButton != null)
         {
+    
+            refreshShopButton.onClick.RemoveAllListeners();
             refreshShopButton.onClick.AddListener(() => 
             {
                 WeaponShopSystem.Instance?.RefreshShopWithCost();
                 UpdateShopDisplay();
             });
         }
-        
-        // 设置商店物品按钮
-        for (int i = 0; i < shopItemButtons.Length; i++)
+
+        if (closePanelButton != null)
         {
-            int index = i; 
-            if (shopItemButtons[i] != null)
+            // 先清除已有的监听器，避免重复添加
+            closePanelButton.onClick.RemoveAllListeners();
+            closePanelButton.onClick.AddListener(()=>{
+                HideShop();
+            });
+        }
+        
+        // 初始化商品UI容器
+        if (shopItemUIContainers != null)
+        {
+            for (int i = 0; i < shopItemUIContainers.Length; i++)
             {
-                shopItemButtons[i].onClick.AddListener(() => 
+                if (shopItemUIContainers[i] != null)
                 {
-                    PurchaseShopItem(index);
-                });
+                    // 清空初始状态
+                    shopItemUIContainers[i].ClearItem();
+                }
             }
         }
     }
@@ -75,98 +89,38 @@ public class WeaponShopUIManager : MonoBehaviour
             shopStatusText.text = WeaponShopSystem.Instance.GetShopStatusText();
         }
         
-        // 如果有UI配置，使用动态创建的商店物品
-        if (uiPrefabConfig != null && uiPrefabConfig.shopItemPrefab != null)
-        {
-            UpdateShopDisplayWithPrefabs();
-        }
-        else
-        {
-            // 使用传统的按钮数组方式
-            UpdateShopDisplayTraditional();
-        }
+        // 使用传统的按钮数组方式
+        UpdateShopDisplayTraditional();
     }
     
-    /// <summary>
-    /// 使用预制体动态创建商店显示
-    /// </summary>
-    private void UpdateShopDisplayWithPrefabs()
-    {
-        var shopItems = WeaponShopSystem.Instance.currentShopItems;
-        
-        // 清理现有的商店物品UI
-        if (shopUIPanel != null)
-        {
-            var existingItems = shopUIPanel.GetComponentsInChildren<Button>();
-            foreach (var item in existingItems)
-            {
-                if (item.name.Contains("ShopItem"))
-                {
-                    Destroy(item.gameObject);
-                }
-            }
-        }
-        
-        // 创建新的商店物品UI
-        Transform parent = shopUIPanel?.transform ?? transform;
-        for (int i = 0; i < shopItems.Count; i++)
-        {
-            var shopItem = shopItems[i];
-            GameObject itemUI = CreateShopItemUI(parent, shopItem);
-            
-            if (itemUI != null)
-            {
-                itemUI.name = $"ShopItem_{i}";
-                
-                // 设置购买逻辑
-                var button = itemUI.GetComponent<Button>();
-                if (button != null)
-                {
-                    int itemIndex = i; // 捕获索引
-                    button.onClick.RemoveAllListeners();
-                    button.onClick.AddListener(() => PurchaseShopItem(itemIndex));
-                    
-                    // 设置按钮可交互性
-                    button.interactable = !shopItem.isPurchased && 
-                        (WeaponUpgradeSystem.Instance?.playerCoins ?? 0) >= shopItem.price;
-                }
-            }
-        }
-    }
+
     
     /// <summary>
-    /// 传统方式更新商店显示
+    /// 使用容器方式更新商店显示
     /// </summary>
     private void UpdateShopDisplayTraditional()
     {
         var shopItems = WeaponShopSystem.Instance.currentShopItems;
-        for (int i = 0; i < shopItemButtons.Length; i++)
+        
+        if (shopItemUIContainers == null || shopItemUIContainers.Length == 0)
         {
-            if (shopItemButtons[i] != null)
+            Debug.LogWarning("商店物品UI容器未配置");
+            return;
+        }
+        
+        for (int i = 0; i < shopItemUIContainers.Length; i++)
+        {
+            if (shopItemUIContainers[i] != null)
             {
-                bool hasItem = i < shopItems.Count;
-                shopItemButtons[i].gameObject.SetActive(hasItem);
-                
-                if (hasItem)
+                if (i < shopItems.Count)
                 {
-                    var item = shopItems[i];
-                    bool canAfford = WeaponUpgradeSystem.Instance?.playerCoins >= item.price;
-                    bool isPurchased = item.isPurchased;
-                    
-                    shopItemButtons[i].interactable = canAfford && !isPurchased;
-                    
-                    // 更新按钮文本
-                    if (i < shopItemTexts.Length && shopItemTexts[i] != null)
-                    {
-                        shopItemTexts[i].text = $"{item.GetDisplayName()}\n价格: {item.price}\n{item.GetDescription()}";
-                    }
-                    
-                    // 更新文本
-                    var buttonText = shopItemButtons[i].GetComponentInChildren<Text>();
-                    if (buttonText != null)
-                    {
-                        buttonText.text = isPurchased ? "已购买" : $"购买 ({item.price})";
-                    }
+                    // 设置商品数据并更新UI
+                    shopItemUIContainers[i].SetupItem(shopItems[i], i, PurchaseShopItem);
+                }
+                else
+                {
+                    // 清空没有商品的槽位
+                    shopItemUIContainers[i].ClearItem();
                 }
             }
         }
@@ -274,36 +228,7 @@ public class WeaponShopUIManager : MonoBehaviour
         }
     }
     
-    /// <summary>
-    /// 动态创建商店物品UI
-    /// </summary>
-    public GameObject CreateShopItemUI(Transform parent, WeaponShopSystem.ShopItem shopItem)
-    {
-        if (uiPrefabConfig?.shopItemPrefab == null)
-        {
-            Debug.LogError("商店物品预制体未配置");
-            return null;
-        }
-        
-        GameObject itemUI = Instantiate(uiPrefabConfig.shopItemPrefab, parent);
-        
-        // 配置商店物品UI
-        var itemText = itemUI.GetComponentInChildren<Text>();
-        if (itemText != null)
-        {
-            itemText.text = $"{shopItem.GetDisplayName()}\n价格: {shopItem.price}\n{shopItem.GetDescription()}";
-        }
-        
-        var itemButton = itemUI.GetComponent<Button>();
-        if (itemButton != null)
-        {
-            itemButton.onClick.AddListener(() => {
-                Debug.Log($"点击购买: {shopItem.GetDisplayName()}");
-            });
-        }
-        
-        return itemUI;
-    }
+
     
     /// <summary>
     /// 获取商店提示文本
@@ -311,6 +236,42 @@ public class WeaponShopUIManager : MonoBehaviour
     public string GetShopHint()
     {
         return "商店操作:\nTab键打开/关闭商店\n点击物品购买\n点击刷新按钮刷新商店";
+    }
+    
+
+    
+    /// <summary>
+    /// 验证UI组件配置完整性
+    /// </summary>
+    public bool ValidateUIComponents()
+    {
+        bool isValid = true;
+        
+        if (shopUIPanel == null)
+        {
+            Debug.LogWarning("商店UI面板未配置");
+            isValid = false;
+        }
+        
+        if (shopItemUIContainers == null || shopItemUIContainers.Length == 0)
+        {
+            Debug.LogWarning("商店物品UI容器数组未配置");
+            isValid = false;
+        }
+        else
+        {
+            // 检查每个容器的配置
+            for (int i = 0; i < shopItemUIContainers.Length; i++)
+            {
+                if (shopItemUIContainers[i] == null)
+                {
+                    Debug.LogWarning($"商店物品UI容器[{i}]未配置");
+                    isValid = false;
+                }
+            }
+        }
+        
+        return isValid;
     }
     
     /// <summary>

@@ -91,8 +91,22 @@ public partial class UIManager :MonoBehaviour{
     public Text beingRevivedProcessText;              // 被救援提示文本
     public Slider beingRevivedProgressBar;     // 被救援进度条
     
-    [Header("UI配置")]
-    public UIPrefabConfig uiPrefabConfig;      // UI预制体配置
+    [Header("UI预制体配置 - 武器UI")]
+    public GameObject weaponSlotPrefab;        // 武器槽预制体
+    public GameObject weaponIconPrefab;        // 武器图标预制体
+    public GameObject weaponInfoPrefab;        // 武器信息预制体
+    public GameObject reloadProgressPrefab;    // 装弹进度预制体
+    
+    [Header("UI预制体配置 - 升级UI")]
+    public GameObject upgradeOptionPrefab_Dynamic;     // 升级选项预制体（动态创建用）
+    public GameObject upgradeProgressPrefab;   // 升级进度预制体
+    public GameObject upgradeStatPrefab;       // 升级属性预制体
+    
+    [Header("UI预制体配置 - 通知UI")]
+    public GameObject notificationPrefab;      // 通知预制体
+    public GameObject weaponUnlockPrefab;      // 武器解锁通知预制体
+    public GameObject upgradeNotifyPrefab;     // 升级通知预制体
+    public GameObject damageNumberPrefab;      // 伤害数字预制体
     
     [Header("房间传送效果")]
     private GameObject fadePanel;

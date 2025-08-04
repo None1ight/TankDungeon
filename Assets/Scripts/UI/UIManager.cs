@@ -857,7 +857,7 @@ public partial class UIManager : MonoBehaviour
         string message = $"升级获得: {weaponName} - {upgradeName} 等级 {level}";
         
         // 优先使用预制体通知
-        if (uiPrefabConfig != null && uiPrefabConfig.upgradeNotifyPrefab != null)
+        if (upgradeNotifyPrefab != null)
         {
             ShowNotificationWithPrefab(message, NotificationType.Upgrade);
         }
@@ -875,7 +875,7 @@ public partial class UIManager : MonoBehaviour
         string message = $"新武器解锁: {weaponName}";
         
         // 优先使用预制体通知
-        if (uiPrefabConfig != null && uiPrefabConfig.weaponUnlockPrefab != null)
+        if (weaponUnlockPrefab != null)
         {
             ShowNotificationWithPrefab(message, NotificationType.WeaponUnlock);
         }
@@ -1290,22 +1290,44 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     private void ValidateUIConfiguration()
     {
-        if (uiPrefabConfig != null)
+        bool isValid = ValidatePrefabConfig();
+        if (isValid)
         {
-            bool isValid = uiPrefabConfig.ValidateConfig();
-            if (isValid)
-            {
-                Debug.Log("UI配置验证通过");
-            }
-            else
-            {
-                Debug.LogWarning("UI配置存在问题，请检查UIPrefabConfig");
-            }
+            Debug.Log("UI配置验证通过");
         }
         else
         {
-            Debug.LogWarning("UIPrefabConfig未分配");
+            Debug.LogWarning("UI配置存在问题，请检查UIManager中的预制体字段");
         }
+    }
+    
+    /// <summary>
+    /// 验证预制体配置完整性
+    /// </summary>
+    private bool ValidatePrefabConfig()
+    {
+        bool isValid = true;
+        
+        // 检查关键预制体是否已分配
+        if (weaponSlotPrefab == null)
+        {
+            Debug.LogWarning("武器槽预制体未分配");
+            isValid = false;
+        }
+        
+        if (upgradeOptionPrefab_Dynamic == null)
+        {
+            Debug.LogWarning("升级选项预制体未分配");
+            isValid = false;
+        }
+        
+        if (notificationPrefab == null)
+        {
+            Debug.LogWarning("通知预制体未分配");
+            isValid = false;
+        }
+        
+        return isValid;
     }
     
 
@@ -1315,13 +1337,13 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     public GameObject CreateWeaponSlotUI(Transform parent, string weaponID, int slotIndex)
     {
-        if (uiPrefabConfig?.weaponSlotPrefab == null)
+        if (weaponSlotPrefab == null)
         {
             Debug.LogError("武器槽预制体未配置");
             return null;
         }
         
-        GameObject slotUI = Instantiate(uiPrefabConfig.weaponSlotPrefab, parent);
+        GameObject slotUI = Instantiate(weaponSlotPrefab, parent);
         
         // 配置武器槽UI
         var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
@@ -1376,17 +1398,15 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     private GameObject GetNotificationPrefab(NotificationType type)
     {
-        if (uiPrefabConfig == null) return null;
-        
         switch (type)
         {
             case NotificationType.WeaponUnlock:
-                return uiPrefabConfig.weaponUnlockPrefab;
+                return weaponUnlockPrefab;
             case NotificationType.Upgrade:
-                return uiPrefabConfig.upgradeNotifyPrefab;
+                return upgradeNotifyPrefab;
             case NotificationType.Info:
             default:
-                return uiPrefabConfig.notificationPrefab;
+                return notificationPrefab;
         }
     }
     
@@ -1395,13 +1415,13 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     public GameObject CreateUpgradeOptionUI(Transform parent, WeaponUpgrade upgrade)
     {
-        if (uiPrefabConfig?.upgradeOptionPrefab == null)
+        if (upgradeOptionPrefab_Dynamic == null)
         {
             Debug.LogError("升级选项预制体未配置");
             return null;
         }
         
-        GameObject optionUI = Instantiate(uiPrefabConfig.upgradeOptionPrefab, parent);
+        GameObject optionUI = Instantiate(upgradeOptionPrefab_Dynamic, parent);
         
         // 配置升级选项UI
         var texts = optionUI.GetComponentsInChildren<Text>();
@@ -1428,13 +1448,13 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     public GameObject CreateDamageNumberUI(Vector3 worldPosition, float damage, bool isCritical = false)
     {
-        if (uiPrefabConfig?.damageNumberPrefab == null)
+        if (damageNumberPrefab == null)
         {
             Debug.LogError("伤害数字预制体未配置");
             return null;
         }
         
-        GameObject damageUI = Instantiate(uiPrefabConfig.damageNumberPrefab);
+        GameObject damageUI = Instantiate(damageNumberPrefab);
         
         
         damageUI.transform.position = worldPosition;

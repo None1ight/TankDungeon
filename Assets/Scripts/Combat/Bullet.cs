@@ -248,26 +248,31 @@ public class Bullet : MonoBehaviourPun
     {
         Debug.Log($"[敌人伤害] 开始处理敌人 {enemy.name} 的伤害，伤害值: {damage}");
         
-        // 造成伤害
-            if (photonView != null && PhotonNetwork.IsConnected)
+        // 造成伤害 - 修复多倍伤害bug（简化策略：只有主机处理伤害）
+        if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom)
+        {
+            // 网络模式：只有主机处理伤害计算，避免多倍伤害
+            if (PhotonNetwork.IsMasterClient)
             {
-                Debug.Log($"[敌人伤害] 网络模式 - 通过RPC造成伤害");
-                enemy.photonView.RPC("TakeDamageRPC", RpcTarget.All, damage, ownerID);
+                Debug.Log($"[敌人伤害] 主机模式 - 处理伤害");
+                enemy.TakeDamage(damage, ownerID);
             }
             else
             {
-                Debug.Log($"[敌人伤害] 单机模式 - 直接造成伤害");
-                enemy.TakeDamage(damage, ownerID);
+                Debug.Log($"[敌人伤害] 客户端模式 - 跳过伤害处理，只显示视觉效果");
             }
-            
-            // 显示伤害数字（如果UI管理器可用）
-            if (UIManager.Instance != null)
-            {
-                bool isCritical = Random.Range(0f, 1f) < 0.1f; // 10%暴击率示例
-                UIManager.Instance.CreateDamageNumberUI(transform.position, damage, isCritical);
-            }
-            
-        // 检查穿透
+        }
+        else
+        {
+            Debug.Log($"[敌人伤害] 单机模式 - 直接造成伤害");
+            enemy.TakeDamage(damage, ownerID);
+        }
+        
+        // 所有客户端都显示本地视觉效果
+        ShowLocalHitEffects(enemy.transform.position);
+        
+        // 修复穿透bug：所有客户端的子弹都按相同逻辑处理销毁
+        // 不再只有拥有者处理，确保行为一致
         if (canPenetrate && currentPenetrations < maxPenetrations)
         {
             currentPenetrations++;
@@ -276,10 +281,31 @@ public class Bullet : MonoBehaviourPun
         else
         {
             Debug.Log($"[子弹销毁] 无法穿透或已达穿透上限，销毁子弹");
-            // 无法穿透或已达穿透上限，销毁子弹
             DestroyBullet();
         }
+    }
+    
+    /// <summary>
+    /// 显示本地命中特效（不涉及伤害计算）
+    /// </summary>
+    private void ShowLocalHitEffects(Vector3 hitPosition)
+    {
+        // 显示伤害数字（如果UI管理器可用）
+        if (UIManager.Instance != null)
+        {
+            bool isCritical = Random.Range(0f, 1f) < 0.1f; // 10%暴击率示例
+            UIManager.Instance.CreateDamageNumberUI(hitPosition, damage, isCritical);
         }
+        
+        // 播放命中音效
+        AudioManager.Instance?.PlaySound("BulletHitEnemy");
+        
+        // 播放命中特效
+        if (hitEffect != null)
+        {
+            Instantiate(hitEffect, hitPosition, Quaternion.identity);
+        }
+    }
 
     /// <summary>
     /// 处理子弹与玩家碰撞的逻辑
@@ -287,11 +313,35 @@ public class Bullet : MonoBehaviourPun
     /// <param name="player">与子弹发生碰撞的玩家控制器实例</param>
     private void HandlePlayerCollision(PlayerController player)
     {
-            player.TakeDamage(damage);
-            
-            if (destroyOnHit)
+        Debug.Log($"[玩家伤害] 开始处理玩家 {player.name} 的伤害，伤害值: {damage}");
+        
+        // 造成伤害 - 修复多倍伤害bug（简化策略：只有主机处理伤害）
+        if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom)
+        {
+            // 网络模式：只有主机处理伤害计算，避免多倍伤害
+            if (PhotonNetwork.IsMasterClient)
             {
-                DestroyBullet();
+                Debug.Log($"[玩家伤害] 主机模式 - 处理伤害");
+                player.TakeDamage(damage);
+            }
+            else
+            {
+                Debug.Log($"[玩家伤害] 客户端模式 - 跳过伤害处理，只显示视觉效果");
+            }
+        }
+        else
+        {
+            Debug.Log($"[玩家伤害] 单机模式 - 直接造成伤害");
+            player.TakeDamage(damage);
+        }
+        
+        // 所有客户端都显示本地视觉效果
+        ShowLocalHitEffects(player.transform.position);
+        
+        // 修复销毁bug：所有客户端的子弹都按相同逻辑处理销毁
+        if (destroyOnHit)
+        {
+            DestroyBullet();
         }
     }
     

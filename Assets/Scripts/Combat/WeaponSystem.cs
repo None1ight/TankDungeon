@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Photon.Pun;
 
 public class WeaponSystem : MonoBehaviour
 {
@@ -327,8 +328,10 @@ public class WeaponSystem : MonoBehaviour
                 return;
             }
         
-        // 创建子弹
+        // 创建子弹 - 修改策略：所有客户端创建本地子弹，但只有主机处理伤害
+        // 这样避免了子弹网络同步的复杂性，同时解决了多倍伤害问题
         GameObject bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
+        Debug.Log($"[本地子弹] 创建本地子弹用于视觉效果: {weapon.bulletPrefab.name}");
         
         if (bullet.TryGetComponent<Bullet>(out Bullet bulletScript))
         {
