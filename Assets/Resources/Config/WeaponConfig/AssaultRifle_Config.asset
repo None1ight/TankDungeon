@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a6823335bed04dbba4ab3a09d283b6e, type: 3}
+  m_Name: AssaultRifle_Config
+  m_EditorClassIdentifier: 
+  weaponName: "\u666E\u901A\u70AE\u5854"
+  weaponID: assault_rifle
+  weaponIcon: {fileID: 21300000, guid: af2850891b58ac94b87de3f00e29550b, type: 3}
+  upgradeIcons:
+  - {fileID: 21300000, guid: af2850891b58ac94b87de3f00e29550b, type: 3}
+  - {fileID: 21300000, guid: 6c7f6a72b741d184e8b57781094523e9, type: 3}
+  - {fileID: 21300000, guid: 5a803faade3804d4389051db6180d70f, type: 3}
+  turretPrefab: {fileID: 0}
+  weaponType: 1
+  bulletPrefab: {fileID: 3036572740431088269, guid: 4221dc95bd97f47699e7c885823db1db,
+    type: 3}
+  bulletSpeed: 20
+  bulletDamage: 20
+  fireRate: 0.5
+  maxAmmo: 10
+  reloadTime: 2
+  moveSpeedMultiplier: 0.9
+  aimingSpeedMultiplier: 0.6
+  canBounce: 0
+  maxBounces: 0
+  canPenetrate: 0
+  maxPenetrations: 0
+  bulletLifetime: 8
+  destroyOnWallHit: 1
+  muzzleFlash: {fileID: 0}
+  shootSound: {fileID: 0}
+  reloadSound: {fileID: 0}
+  source: 0
+  cost: 500
+  dropRate: 0.15
+  availableUpgrades:
+  - {fileID: 11400000, guid: 215e9063706fd485f837edfd616cb678, type: 2}
+  - {fileID: 11400000, guid: 4c01da94c9a4d42808c81db598836675, type: 2}

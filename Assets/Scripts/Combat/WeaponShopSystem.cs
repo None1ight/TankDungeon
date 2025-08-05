@@ -25,10 +25,14 @@ public class WeaponShopSystem : MonoBehaviour
     [Range(0f, 10f)]
     public float itemSpawnWeight = 3f;
     
-    [Header("道具系统设置")]
+    [Header("数据库引用")]
+    [Tooltip("武器数据库引用")]
+    public WeaponDatabase weaponDatabase;
+    
     [Tooltip("道具数据库引用")]
     public ItemDatabase itemDatabase;
     
+    [Header("道具系统设置")]
     [Tooltip("商店中道具的价格倍数")]
     [Range(0.5f, 2f)]
     public float itemPriceMultiplier = 1.2f;
@@ -142,7 +146,11 @@ public class WeaponShopSystem : MonoBehaviour
     {
         currentShopItems.Clear();
         
-        if (WeaponUpgradeSystem.Instance == null) return;
+        if (WeaponUpgradeSystem.Instance == null || weaponDatabase == null) 
+        {
+            Debug.LogWarning("武器升级系统或武器数据库未初始化，无法刷新商店");
+            return;
+        }
         
         List<ShopItem> availableItems = GenerateAvailableItems();
         
@@ -184,12 +192,13 @@ public class WeaponShopSystem : MonoBehaviour
     /// </summary>
     private void GenerateWeaponItems(List<ShopItem> items)
     {
-        if (WeaponUpgradeSystem.Instance == null) return;
+        if (weaponDatabase == null || WeaponUpgradeSystem.Instance == null) return;
         
-        foreach (var weapon in WeaponUpgradeSystem.Instance.allWeapons)
+        foreach (var weaponConfig in weaponDatabase.allWeapons)
         {
-            if (!WeaponUpgradeSystem.Instance.IsWeaponOwned(weapon.weaponID) && 
-                weapon.source == WeaponSource.Shop)
+            if (weaponConfig != null && 
+                !WeaponUpgradeSystem.Instance.IsWeaponOwned(weaponConfig.weaponID) && 
+                weaponConfig.source == WeaponSource.Shop)
             {
                 // 按权重添加多次以提高出现概率
                 for (int i = 0; i < Mathf.RoundToInt(weaponSpawnWeight); i++)
@@ -197,8 +206,8 @@ public class WeaponShopSystem : MonoBehaviour
                     items.Add(new ShopItem
                     {
                         itemType = ShopItemType.Weapon,
-                        weaponID = weapon.weaponID,
-                        price = weapon.cost
+                        weaponID = weaponConfig.weaponID,
+                        price = weaponConfig.cost
                     });
                 }
             }
@@ -485,15 +494,19 @@ public class WeaponShopSystem : MonoBehaviour
         List<object> possibleDrops = new List<object>();
         
         // 添加未拥有的武器（较低概率）
-        foreach (var weapon in WeaponUpgradeSystem.Instance.allWeapons)
+        if (weaponDatabase != null)
         {
-            if (!WeaponUpgradeSystem.Instance.IsWeaponOwned(weapon.weaponID) && 
-                weapon.source == WeaponSource.EnemyDrop)
+            foreach (var weaponConfig in weaponDatabase.allWeapons)
             {
-                // 武器掉落权重较低
-                for (int i = 0; i < Mathf.RoundToInt(weapon.dropRate * 100); i++)
+                if (weaponConfig != null && 
+                    !WeaponUpgradeSystem.Instance.IsWeaponOwned(weaponConfig.weaponID) && 
+                    weaponConfig.source == WeaponSource.EnemyDrop)
                 {
-                    possibleDrops.Add(weapon);
+                    // 武器掉落权重较低
+                    for (int i = 0; i < Mathf.RoundToInt(weaponConfig.dropRate * 100); i++)
+                    {
+                        possibleDrops.Add(weaponConfig.ToWeaponData());
+                    }
                 }
             }
         }
@@ -598,6 +611,9 @@ public class WeaponShopSystem : MonoBehaviour
         WeaponUpgradeSystem.Instance.AddCoins(coinReward);
         
         Debug.Log($"掉落升级: {weapon.weaponName} - {upgrade.upgradeName} (等级 {upgrade.upgradeLevel}) (+{coinReward} 金币)");
+        
+        // 触发武器升级事件
+        WeaponUpgradeSystem.TriggerWeaponUpgradeEvent(weapon.weaponID);
         
         // TODO: 创建实际的掉落物体
         // GameObject dropItem = Instantiate(upgradeDropPrefab, position, Quaternion.identity);

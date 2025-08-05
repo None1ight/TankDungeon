@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using Photon.Pun;
 using System;
 
@@ -8,17 +9,23 @@ using System;
 /// </summary>
 public class RoomVictoryRewardSystem : MonoBehaviourPun
 {
-    public static RoomVictoryRewardSystem Instance { get; private set; }
+    public static RoomVictoryRewardSystem LocalInstance { get; private set; }
 
     [Header("奖励配置")]
     [Tooltip("每次显示的奖励选项数量")]
     public int rewardOptionsCount = 3;
     
     [Tooltip("武器奖励权重")]
-    public float weaponRewardWeight = 0.6f;
+    [Range(0,1)]
+    public float weaponRewardWeight = 0.4f;
+    
+    [Tooltip("武器升级奖励权重")]
+    [Range(0,1)]
+    public float weaponUpgradeWeight = 0.3f;
     
     [Tooltip("道具奖励权重")]
-    public float itemRewardWeight = 0.4f;
+    [Range(0,1)]
+    public float itemRewardWeight = 0.3f;
 
     [Header("奖励池配置")]
     [Tooltip("武器数据库")]
@@ -31,11 +38,21 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     [Tooltip("三选一面板")]
     public GameObject rewardChoicePanel;
     
-    [Tooltip("奖励选择UI容器")]
-    public Transform rewardContainer;
+    [Tooltip("固定的3个奖励Cell")]
+    public RewardCellUI[] fixedRewardCells = new RewardCellUI[3];
     
-    [Tooltip("奖励单元格预制体")]
-    public GameObject rewardCellPrefab;
+    [Tooltip("确认选择按钮")]
+    public Button confirmSelectionButton;
+    
+    [Header("武器升级配置")]
+    [Tooltip("每次升级的伤害加成")]
+    public float damageUpgradeAmount = 5f;
+    
+    [Tooltip("每次升级的射速加成(减少间隔)")]
+    public float fireRateUpgradeAmount = 0.05f;
+    
+    [Tooltip("每次升级的弹药加成")]
+    public int ammoUpgradeAmount = 3;
 
     // 事件
     public static event Action<RewardOption> OnRewardSelected;
@@ -43,7 +60,12 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
 
     // 当前奖励选项
     private List<RewardOption> currentRewardOptions = new List<RewardOption>();
-    private bool isSelectionActive = false;
+    public bool isSelectionActive = false;
+    
+    // UI状态追踪
+    private List<RewardCellUI> rewardCells = new List<RewardCellUI>();
+    private RewardCellUI currentSelectedCell = null;
+    private float lastSelectionTime = 0f;
 
     #region 奖励选项数据结构
     [System.Serializable]
@@ -54,7 +76,8 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         public string displayName;
         public string description;
         public Sprite icon;
-        public bool isUpgrade; // 是否为升级（针对已有武器）
+        public bool isUpgrade;
+        public ItemRarity rarity = ItemRarity.Common;
         
         public enum RewardType
         {
@@ -67,15 +90,7 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
 
     private void Awake()
     {
-        if (Instance == null)
-        {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
+        LocalInstance = this;
     }
 
     private void Start()
@@ -88,15 +103,33 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
 
     private void InitializeSystem()
     {
+        // 确保PhotonView组件存在
+        if (photonView == null)
+        {
+            PhotonView pv = GetComponent<PhotonView>();
+            if (pv == null)
+            {
+                pv = gameObject.AddComponent<PhotonView>();
+            }
+        }
+        
         // 确保数据库存在
         if (weaponDatabase == null)
         {
             weaponDatabase = Resources.Load<WeaponDatabase>("WeaponDatabase");
+            if (weaponDatabase == null)
+            {
+                Debug.LogWarning("WeaponDatabase not found in Resources");
+            }
         }
         
         if (itemDatabase == null)
         {
             itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
+            if (itemDatabase == null)
+            {
+                Debug.LogWarning("ItemDatabase not found in Resources");
+            }
         }
 
         // 初始隐藏面板
@@ -109,24 +142,73 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     #region 房间胜利处理
     private void OnRoomCleared(int roomId)
     {
-        // 只有主客户端触发奖励选择
-        if (PhotonNetwork.IsMasterClient)
+        StartCoroutine(DelayedShowRewardSelection());
+    }
+    
+    private System.Collections.IEnumerator DelayedShowRewardSelection()
+    {
+        yield return null;
+        isSelectionActive = false;
+        ShowRewardSelection();
+        
+        // 主机额外发送RPC确保所有客户端显示
+        if (PhotonNetwork.IsConnected && PhotonNetwork.IsMasterClient)
+        {
+            yield return new WaitForSeconds(0.5f);
+            if (photonView != null)
+            {
+                photonView.RPC("EnsureRewardSelectionRPC", RpcTarget.Others);
+            }
+        }
+    }
+    
+    [PunRPC]
+    private void EnsureRewardSelectionRPC()
+    {
+        if (!isSelectionActive)
         {
             ShowRewardSelection();
         }
     }
+    #endregion
 
-    [PunRPC]
+    #region 奖励显示
     public void ShowRewardSelection()
     {
         if (isSelectionActive) return;
 
-        isSelectionActive = true;
-        GenerateRewardOptions();
-        DisplayRewardUI();
+        // 验证必要的组件
+        if (rewardChoicePanel == null)
+        {
+            Debug.LogError("Reward panel not configured");
+            return;
+        }
         
-        // 暂停游戏
-        Time.timeScale = 0f;
+        if (fixedRewardCells == null || fixedRewardCells.Length == 0)
+        {
+            Debug.LogError("Fixed reward cells not configured");
+            return;
+        }
+
+        isSelectionActive = true;
+        
+        try
+        {
+            GenerateRewardOptions();
+            DisplayRewardUI();
+            
+            // 通知其他玩家
+            if (PhotonNetwork.IsConnected && photonView != null)
+            {
+                string playerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
+                photonView.RPC("NotifyRewardSelectionStarted", RpcTarget.Others, playerName);
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"Failed to show reward selection: {e.Message}");
+            isSelectionActive = false;
+        }
     }
     #endregion
 
@@ -134,23 +216,77 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     private void GenerateRewardOptions()
     {
         currentRewardOptions.Clear();
+        HashSet<string> usedItemIds = new HashSet<string>();
+        int maxAttempts = rewardOptionsCount * 3;
+        int attempts = 0;
         
-        for (int i = 0; i < rewardOptionsCount; i++)
+        SetPlayerSpecificRandomSeed();
+        
+        while (currentRewardOptions.Count < rewardOptionsCount && attempts < maxAttempts)
         {
+            attempts++;
             RewardOption option = GenerateRandomReward();
-            currentRewardOptions.Add(option);
+            
+            if (option != null && !usedItemIds.Contains(option.itemId))
+            {
+                currentRewardOptions.Add(option);
+                usedItemIds.Add(option.itemId);
+            }
         }
         
-        Debug.Log($"生成了 {currentRewardOptions.Count} 个奖励选项");
+        // 如果生成的奖励不足，用不重复的道具填充
+        attempts = 0;
+        while (currentRewardOptions.Count < rewardOptionsCount && attempts < maxAttempts)
+        {
+            attempts++;
+            var fallbackOption = GenerateItemReward();
+            
+            if (fallbackOption != null && !usedItemIds.Contains(fallbackOption.itemId))
+            {
+                currentRewardOptions.Add(fallbackOption);
+                usedItemIds.Add(fallbackOption.itemId);
+            }
+        }
+    }
+    
+    private void SetPlayerSpecificRandomSeed()
+    {
+        int playerSpecificSeed = System.DateTime.Now.Millisecond + (int)(Time.unscaledTime * 1000);
+        
+        if (PhotonNetwork.IsConnected && PhotonNetwork.LocalPlayer != null)
+        {
+            int playerHash = PhotonNetwork.LocalPlayer.ActorNumber * 7919;
+            if (!string.IsNullOrEmpty(PhotonNetwork.LocalPlayer.NickName))
+            {
+                playerHash += PhotonNetwork.LocalPlayer.NickName.GetHashCode() * 1009;
+            }
+            playerSpecificSeed = (playerSpecificSeed + playerHash + UnityEngine.Random.Range(0, 10000)) % int.MaxValue;
+        }
+        else
+        {
+            playerSpecificSeed = (playerSpecificSeed + UnityEngine.Random.Range(0, 10000)) % int.MaxValue;
+        }
+        
+        UnityEngine.Random.InitState(playerSpecificSeed);
     }
 
     private RewardOption GenerateRandomReward()
     {
-        float roll = UnityEngine.Random.Range(0f, 1f);
+        var ownedWeapons = WeaponUpgradeSystem.Instance?.GetOwnedWeapons();
+        float adjustedWeaponUpgradeWeight = (ownedWeapons != null && ownedWeapons.Count > 0) ? weaponUpgradeWeight : 0f;
         
-        if (roll < weaponRewardWeight)
+        float totalWeight = weaponRewardWeight + adjustedWeaponUpgradeWeight + itemRewardWeight;
+        if (totalWeight <= 0) totalWeight = 1f;
+        
+        float roll = UnityEngine.Random.Range(0f, totalWeight);
+        
+        if (roll < adjustedWeaponUpgradeWeight && ownedWeapons != null && ownedWeapons.Count > 0)
         {
-            return GenerateWeaponReward();
+            return GenerateWeaponUpgradeReward();
+        }
+        else if (roll < adjustedWeaponUpgradeWeight + weaponRewardWeight)
+        {
+            return GenerateNewWeaponReward();
         }
         else
         {
@@ -158,25 +294,15 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         }
     }
 
-    private RewardOption GenerateWeaponReward()
+    private RewardOption GenerateWeaponUpgradeReward()
     {
-        // 检查玩家已有武器，决定是升级还是新武器
         var ownedWeapons = WeaponUpgradeSystem.Instance?.GetOwnedWeapons();
         
-        if (ownedWeapons != null && ownedWeapons.Count > 0 && UnityEngine.Random.Range(0f, 1f) < 0.5f)
+        if (ownedWeapons == null || ownedWeapons.Count == 0)
         {
-            // 50% 概率升级已有武器
-            return GenerateWeaponUpgradeReward(ownedWeapons);
-        }
-        else
-        {
-            // 生成新武器
             return GenerateNewWeaponReward();
         }
-    }
 
-    private RewardOption GenerateWeaponUpgradeReward(List<WeaponData> ownedWeapons)
-    {
         var randomWeapon = ownedWeapons[UnityEngine.Random.Range(0, ownedWeapons.Count)];
         
         return new RewardOption
@@ -184,9 +310,10 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
             type = RewardOption.RewardType.WeaponUpgrade,
             itemId = randomWeapon.weaponID,
             displayName = $"{randomWeapon.weaponName} 升级",
-            description = "提升武器性能",
+            description = $"提升 {randomWeapon.weaponName} 的性能\n+{damageUpgradeAmount} 伤害\n+{ammoUpgradeAmount} 弹药容量\n射速提升",
             icon = randomWeapon.weaponIcon,
-            isUpgrade = true
+            isUpgrade = true,
+            rarity = ItemRarity.Epic
         };
     }
 
@@ -194,12 +321,11 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     {
         if (weaponDatabase == null || weaponDatabase.allWeapons.Count == 0)
         {
-            Debug.LogWarning("武器数据库为空，无法生成武器奖励");
-            return GenerateItemReward(); // 降级为道具奖励
+            return GenerateItemReward();
         }
 
         var availableWeapons = weaponDatabase.allWeapons.FindAll(w => 
-            w.source == WeaponSource.EnemyDrop || w.source == WeaponSource.BossDrop);
+            w != null && (w.source == WeaponSource.EnemyDrop || w.source == WeaponSource.BossDrop));
         
         if (availableWeapons.Count == 0)
         {
@@ -214,9 +340,10 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
             type = RewardOption.RewardType.Weapon,
             itemId = weaponData.weaponID,
             displayName = weaponData.weaponName,
-            description = $"获得新武器: {weaponData.weaponName}",
+            description = $"获得新武器: {weaponData.weaponName}\n伤害: {weaponData.bulletDamage}\n射速: {weaponData.fireRate:F2}s\n弹药: {weaponData.maxAmmo}",
             icon = weaponData.weaponIcon,
-            isUpgrade = false
+            isUpgrade = false,
+            rarity = ItemRarity.Rare
         };
     }
 
@@ -224,14 +351,13 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     {
         if (itemDatabase == null || itemDatabase.allItems.Count == 0)
         {
-            Debug.LogWarning("道具数据库为空，无法生成道具奖励");
-            return GenerateWeaponReward(); // 降级为武器奖励
+            return null;
         }
 
         var droppableItems = itemDatabase.GetDroppableItems();
         if (droppableItems.Count == 0)
         {
-            return GenerateWeaponReward();
+            return null;
         }
 
         var randomItem = droppableItems[UnityEngine.Random.Range(0, droppableItems.Count)];
@@ -242,9 +368,10 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
             type = RewardOption.RewardType.Item,
             itemId = itemData.itemID,
             displayName = itemData.itemName,
-            description = itemData.description,
+            description = itemData.GetFullDescription(),
             icon = itemData.itemIcon,
-            isUpgrade = false
+            isUpgrade = false,
+            rarity = itemData.rarity
         };
     }
     #endregion
@@ -252,60 +379,132 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     #region UI显示
     private void DisplayRewardUI()
     {
+        rewardCells.Clear();
+        currentSelectedCell = null;
+        
         if (rewardChoicePanel != null)
         {
             rewardChoicePanel.SetActive(true);
         }
-
-        // 清理旧的UI
-        foreach (Transform child in rewardContainer)
+        
+        // 使用固定的cell，直接设置数据
+        for (int i = 0; i < currentRewardOptions.Count && i < fixedRewardCells.Length; i++)
         {
-            Destroy(child.gameObject);
+            if (fixedRewardCells[i] != null)
+            {
+                SetupFixedCell(fixedRewardCells[i], currentRewardOptions[i], i);
+            }
+            else
+            {
+                Debug.LogWarning($"Fixed reward cell [{i}] not configured");
+            }
         }
-
-        // 创建新的选项UI
-        for (int i = 0; i < currentRewardOptions.Count; i++)
+        
+        // 隐藏多余的cell
+        for (int i = currentRewardOptions.Count; i < fixedRewardCells.Length; i++)
         {
-            CreateRewardCell(currentRewardOptions[i], i);
+            if (fixedRewardCells[i] != null)
+            {
+                fixedRewardCells[i].gameObject.SetActive(false);
+            }
+        }
+        
+        // 设置确认按钮
+        if (confirmSelectionButton != null)
+        {
+            confirmSelectionButton.onClick.RemoveAllListeners();
+            confirmSelectionButton.onClick.AddListener(ConfirmSelection);
+            confirmSelectionButton.interactable = false;
+        }
+        else
+        {
+            Debug.LogWarning("Confirm button not found");
         }
     }
 
-    private void CreateRewardCell(RewardOption option, int index)
+    private void SetupFixedCell(RewardCellUI cellUI, RewardOption option, int index)
     {
-        if (rewardCellPrefab == null || rewardContainer == null) return;
-
-        GameObject cellObj = Instantiate(rewardCellPrefab, rewardContainer);
-        RewardCellUI cellUI = cellObj.GetComponent<RewardCellUI>();
+        if (cellUI == null) return;
         
-        if (cellUI != null)
-        {
-            cellUI.Setup(option, () => OnRewardOptionSelected(index));
-        }
+        cellUI.gameObject.SetActive(true);
+        rewardCells.Add(cellUI);
+        cellUI.Setup(option, OnCellSelected);
     }
     #endregion
 
     #region 奖励选择处理
-    public void OnRewardOptionSelected(int optionIndex)
+    private void OnCellSelected(RewardCellUI clickedCell)
     {
-        if (!isSelectionActive || optionIndex >= currentRewardOptions.Count) return;
-
-        var selectedOption = currentRewardOptions[optionIndex];
-        
-        // 网络同步选择
-        if (PhotonNetwork.IsMasterClient)
+        // 如果点击的是已选中的cell，取消选中
+        if (currentSelectedCell == clickedCell)
         {
-            photonView.RPC("ApplyRewardSelection", RpcTarget.All, optionIndex);
+            currentSelectedCell.ForceSetSelected(false);
+            currentSelectedCell = null;
+            UpdateConfirmButtonState();
+            return;
+        }
+        
+        // 取消之前选中的cell
+        if (currentSelectedCell != null)
+        {
+            currentSelectedCell.ForceSetSelected(false);
+        }
+        
+        // 设置新的选中cell
+        currentSelectedCell = clickedCell;
+        currentSelectedCell.ForceSetSelected(true);
+        lastSelectionTime = Time.time;
+        
+        UpdateConfirmButtonState();
+    }
+    
+    private void UpdateConfirmButtonState()
+    {
+        if (confirmSelectionButton != null)
+        {
+            confirmSelectionButton.interactable = currentSelectedCell != null;
         }
     }
+    
+    public void ConfirmSelection()
+    {
+        if (currentSelectedCell == null || !isSelectionActive) return;
+        
+        // 防止意外的快速确认
+        float timeSinceSelection = Time.time - lastSelectionTime;
+        if (timeSinceSelection < 0.2f) return;
+        
+        // 查找当前选中cell对应的索引
+        int selectedIndex = rewardCells.IndexOf(currentSelectedCell);
+        if (selectedIndex >= 0 && selectedIndex < currentRewardOptions.Count)
+        {
+            OnRewardOptionSelected(selectedIndex);
+        }
+        else
+        {
+            Debug.LogError("Could not find selected reward index");
+        }
+    }
+    
+    public void OnRewardOptionSelected(int optionIndex)
+    {
+        if (!isSelectionActive || optionIndex >= currentRewardOptions.Count) 
+        {
+            Debug.LogWarning($"Invalid reward selection: active={isSelectionActive}, index={optionIndex}, count={currentRewardOptions.Count}");
+            return;
+        }
 
-    [PunRPC]
+        var selectedOption = currentRewardOptions[optionIndex];
+        ApplyRewardSelection(optionIndex);
+    }
+
     private void ApplyRewardSelection(int optionIndex)
     {
         if (optionIndex >= currentRewardOptions.Count) return;
 
         var selectedOption = currentRewardOptions[optionIndex];
         
-        // 应用奖励
+        // 本地应用奖励
         ApplyReward(selectedOption);
         
         // 隐藏UI
@@ -318,33 +517,91 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
 
     private void ApplyReward(RewardOption option)
     {
+        if (option == null)
+        {
+            Debug.LogError("Reward option is null");
+            return;
+        }
+
         switch (option.type)
         {
             case RewardOption.RewardType.Weapon:
-                // 解锁新武器
-                WeaponUpgradeSystem.Instance?.UnlockWeapon(option.itemId);
-                Debug.Log($"解锁新武器: {option.displayName}");
+                if (WeaponUpgradeSystem.Instance != null)
+                {
+                    WeaponUpgradeSystem.Instance.UnlockWeapon(option.itemId);
+                    
+                    // 同步新武器解锁状态
+                    if (PhotonNetwork.IsConnected && photonView != null)
+                    {
+                        photonView.RPC("SyncWeaponUnlock", RpcTarget.Others, option.itemId);
+                    }
+                }
+                else
+                {
+                    Debug.LogError("WeaponUpgradeSystem.Instance is null");
+                }
                 break;
                 
             case RewardOption.RewardType.WeaponUpgrade:
-                // 升级已有武器
-                UpgradeWeapon(option.itemId);
-                Debug.Log($"升级武器: {option.displayName}");
+                try
+                {
+                    UpgradeWeapon(option.itemId);
+                    
+                    // 同步武器升级属性
+                    if (PhotonNetwork.IsConnected && photonView != null)
+                    {
+                        SyncWeaponUpgrade(option.itemId);
+                    }
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogError($"Error upgrading weapon: {e.Message}");
+                }
                 break;
                 
             case RewardOption.RewardType.Item:
-                // 获得道具
-                ItemManager.Instance?.AddItem(option.itemId);
-                Debug.Log($"获得道具: {option.displayName}");
+                if (ItemManager.Instance != null)
+                {
+                    try
+                    {
+                        ItemManager.Instance.AddItem(option.itemId);
+                        
+                        // 同步道具获得
+                        if (PhotonNetwork.IsConnected && photonView != null)
+                        {
+                            photonView.RPC("SyncItemAdd", RpcTarget.Others, option.itemId);
+                        }
+                    }
+                    catch (System.Exception e)
+                    {
+                        Debug.LogError($"Error adding item: {e.Message}");
+                    }
+                }
+                else
+                {
+                    Debug.LogError("ItemManager.Instance is null");
+                }
                 break;
+        }
+        
+        // 播放获得奖励音效
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayRandomUpgradeSound();
         }
     }
 
     private void UpgradeWeapon(string weaponId)
     {
-        // TODO: 实现武器升级逻辑
-        // 可以是增加伤害、射速、弹夹容量等
-        Debug.Log($"升级武器 {weaponId}");
+        if (WeaponUpgradeSystem.Instance == null) return;
+        
+        var weaponData = WeaponUpgradeSystem.Instance.GetWeaponData(weaponId);
+        if (weaponData == null) return;
+        
+        // 升级武器属性
+        weaponData.bulletDamage += damageUpgradeAmount;
+        weaponData.fireRate = Mathf.Max(0.1f, weaponData.fireRate - fireRateUpgradeAmount);
+        weaponData.maxAmmo += ammoUpgradeAmount;
     }
 
     private void HideRewardSelection()
@@ -354,8 +611,87 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
             rewardChoicePanel.SetActive(false);
         }
         
+        // 清理UI状态
+        rewardCells.Clear();
+        currentSelectedCell = null;
+        
+        // 清理确认按钮监听
+        if (confirmSelectionButton != null)
+        {
+            confirmSelectionButton.onClick.RemoveAllListeners();
+        }
+        
         isSelectionActive = false;
-        Time.timeScale = 1f; // 恢复游戏
+        
+        // 通知其他玩家选择完成
+        if (PhotonNetwork.IsConnected && photonView != null)
+        {
+            string playerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
+            try
+            {
+                photonView.RPC("NotifyRewardSelectionCompleted", RpcTarget.Others, playerName);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"Failed to notify reward selection completed: {e.Message}");
+            }
+        }
+    }
+    #endregion
+
+    #region 网络同步
+    [PunRPC]
+    private void NotifyRewardSelectionStarted(string playerName)
+    {
+        // 其他玩家收到通知
+    }
+    
+    [PunRPC]
+    private void NotifyRewardSelectionCompleted(string playerName)
+    {
+        // 其他玩家收到完成通知
+    }
+    
+    [PunRPC]
+    private void SyncWeaponUnlock(string weaponId)
+    {
+        if (WeaponUpgradeSystem.Instance != null)
+        {
+            WeaponUpgradeSystem.Instance.UnlockWeapon(weaponId);
+        }
+    }
+    
+    private void SyncWeaponUpgrade(string weaponId)
+    {
+        if (WeaponUpgradeSystem.Instance == null) return;
+        
+        var weaponData = WeaponUpgradeSystem.Instance.GetWeaponData(weaponId);
+        if (weaponData == null) return;
+        
+        photonView.RPC("SyncWeaponStats", RpcTarget.Others, weaponId, 
+            weaponData.bulletDamage, weaponData.fireRate, weaponData.maxAmmo);
+    }
+    
+    [PunRPC]
+    private void SyncWeaponStats(string weaponId, float damage, float fireRate, int maxAmmo)
+    {
+        if (WeaponUpgradeSystem.Instance == null) return;
+        
+        var weaponData = WeaponUpgradeSystem.Instance.GetWeaponData(weaponId);
+        if (weaponData == null) return;
+        
+        weaponData.bulletDamage = damage;
+        weaponData.fireRate = fireRate;
+        weaponData.maxAmmo = maxAmmo;
+    }
+    
+    [PunRPC]
+    private void SyncItemAdd(string itemId)
+    {
+        if (ItemManager.Instance != null)
+        {
+            ItemManager.Instance.AddItem(itemId);
+        }
     }
     #endregion
 
@@ -374,5 +710,10 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     private void OnDestroy()
     {
         RoomEnemyController.OnRoomCleared -= OnRoomCleared;
+        
+        if (LocalInstance == this)
+        {
+            LocalInstance = null;
+        }
     }
 } 

@@ -115,13 +115,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerCamera: {fileID: 7337535986107807299}
   playerBrain: {fileID: 9021567428839272932}
-  syncInterval: 0.1
-  positionThreshold: 0.5
-  rotationThreshold: 5
-  turretThreshold: 3
-  interpolationSpeed: 10
+  syncInterval: 0.05
+  positionThreshold: 0.02
+  rotationThreshold: 0.5
+  turretThreshold: 1
+  interpolationSpeed: 35
   enableClientPrediction: 1
   predictionTime: 0.1
+  positionAnimDuration: 0.1
+  rotationAnimDuration: 0.08
+  turretAnimDuration: 0.06
+  positionEase: 12
+  rotationEase: 3
+  turretEase: 9
 --- !u!114 &1440207275602372943
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -311,8 +317,8 @@ SpriteRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
+  m_SortingLayerID: 47421343
+  m_SortingLayer: 4
   m_SortingOrder: -1
   m_Sprite: {fileID: 21300000, guid: c1b413d3d3c3d6d4c89f1029c59e2592, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -572,6 +578,16 @@ PrefabInstance:
         type: 3}
       propertyPath: m_Layer
       value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 6412846711454759186, guid: 203f0cb12c0d64b37ae2aad3800f9200,
+        type: 3}
+      propertyPath: m_SortingLayer
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6412846711454759186, guid: 203f0cb12c0d64b37ae2aad3800f9200,
+        type: 3}
+      propertyPath: m_SortingLayerID
+      value: 47421343
       objectReference: {fileID: 0}
     - target: {fileID: 6412846711454759187, guid: 203f0cb12c0d64b37ae2aad3800f9200,
         type: 3}

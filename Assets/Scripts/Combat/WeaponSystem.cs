@@ -144,9 +144,16 @@ public class WeaponSystem : MonoBehaviour
         {
             // 初始化后应用当前武器的炮台
             var weapon = CurrentWeapon;
-            if (weapon != null && playerController != null && weapon.turretPrefab != null)
+            if (weapon != null && playerController != null)
             {
-                playerController.UpdateTurret(weapon.turretPrefab, weapon.weaponID);
+                // 如果有炮台预制体，更新炮台预制体
+                if (weapon.turretPrefab != null)
+                {
+                    playerController.UpdateTurret(weapon.turretPrefab, weapon.weaponID);
+                }
+                
+                // 更新炮台Sprite为当前武器图标
+                playerController.UpdateTurretSprite(weapon.weaponID);
             }
         }
     }
@@ -222,7 +229,14 @@ public class WeaponSystem : MonoBehaviour
                 // 通知玩家控制器更新炮台外观
                 if (playerController != null)
                 {
-                    playerController.UpdateTurret(weapon.turretPrefab, weapon.weaponID);
+                    // 如果有炮台预制体，使用预制体更新
+                    if (weapon.turretPrefab != null)
+                    {
+                        playerController.UpdateTurret(weapon.turretPrefab, weapon.weaponID);
+                    }
+                    
+                    // 更新炮台Sprite为当前武器图标
+                    playerController.UpdateTurretSprite(weapon.weaponID);
                 }
             }
         }

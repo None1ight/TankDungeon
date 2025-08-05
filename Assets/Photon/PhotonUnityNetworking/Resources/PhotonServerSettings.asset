@@ -17,7 +17,7 @@ MonoBehaviour:
     AppIdFusion: 
     AppIdChat: 
     AppIdVoice: 
-    AppVersion: 0.1
+    AppVersion: 1.0
     UseNameServer: 1
     FixedRegion: 
     Server: 
@@ -34,84 +34,70 @@ MonoBehaviour:
   RunInBackground: 1
   StartInOfflineMode: 0
   RpcList:
-  - ClickRpc
-  - DestroyRpc
-  - DestroySpaceship
-  - Fire
-  - FireBullet
-  - PlayerDied
-  - RespawnSpaceship
-  - SyncPosition
-  - TakeDamage
-  - SyncPlayerInput
-  - AddScore
-  - ApplyAbility
-  - ApplyAbilityStats
-  - Heal
-  - SetGameState
-  - SetHealth
-  - SetLevel
-  - SetScore
-  - SyncGameState
-  - SyncPlayerAbility
-  - OnGameStarted
-  - SetPlayerReady
-  - FireBulletRPC
-  - SyncTurretRotation
-  - SyncPlayerState
-  - ReceiveConnectionData
-  - ReceiveDungeonSeed
-  - ReceiveRoomData
-  - StartClientDungeonInstantiation
-  - OnDungeonGenerationComplete
-  - SyncDungeonSeed
-  - SyncPlayerStateOptimized
-  - SyncBodyRotation
-  - ClearAllEnemies
-  - Die
-  - SetDifficulty
-  - SpawnEnemy
-  - StartAllSpawners
-  - StartSpawning
-  - StopAllSpawners
-  - StopSpawning
-  - UpdateGlobalDifficulty
-  - FireWeaponRPC
-  - SyncInitialTurretRPC
-  - UpdateTurretRPC
-  - DealDamageRPC
-  - GenerateDropsRPC
-  - PickupRPC
-  - SyncDeath
-  - SyncRespawn
-  - SyncStats
-  - TakeDamageRPC
   - ActivateRoom
-  - GenerateDungeon
-  - RoomCleared
-  - SetDoorState
-  - RequestDoorStateChange
-  - OnRoomDoorStateChanged
+  - AddScore
   - ClearAllEnemiesRPC
   - ClearAllRooms
-  - MarkRoomCleared
-  - StartEnemySpawning
-  - StopEnemySpawning
-  - StartRoomSpawning
+  - ClickRpc
+  - CompleteBeingRevivedUIRPC
   - CompleteReviveRPC
+  - DealDamageRPC
+  - DestroyRpc
+  - DestroySpaceship
+  - EnsureRewardSelectionRPC
+  - Fire
+  - FireBullet
+  - FireBulletRPC
+  - FireWeaponRPC
+  - ForceShowRewardSelectionRPC
+  - ForceVisualStateSync
+  - GenerateDropsRPC
+  - GenerateDungeon
+  - HideBeingRevivedUIRPC
+  - MarkRoomCleared
   - NotifyReviveEnded
   - NotifyReviveStarted
-  - ForceVisualStateSync
-  - CompleteBeingRevivedUIRPC
-  - HideBeingRevivedUIRPC
+  - NotifyRewardSelectionCompleted
+  - NotifyRewardSelectionStarted
+  - OnDungeonGenerationComplete
+  - OnGameStarted
+  - OnMasterRequestShowReward
+  - OnRoomDoorStateChanged
+  - PickupRPC
+  - RespawnSpaceship
+  - RoomCleared
+  - SetDoorState
+  - SetGameState
+  - SetLevel
+  - SetPlayerReady
+  - SetScore
   - ShowBeingRevivedUIRPC
-  - UpdateBeingRevivedProgressRPC
-  - ApplyRewardSelection
-  - ShowRewardSelection
+  - StartEnemySpawning
+  - StartRoomSpawning
+  - StopEnemySpawning
+  - SyncBodyRotation
+  - SyncDeath
+  - SyncDungeonSeed
+  - SyncGameState
+  - SyncInitialTurretRPC
   - SyncItemAdd
   - SyncItemRemove
   - SyncItemStack
+  - SyncPlayerState
+  - SyncPlayerStateOptimized
+  - SyncRespawn
+  - SyncStats
+  - SyncTurretRotation
+  - SyncWeaponStats
   - SyncWeaponSwitch
+  - SyncWeaponUnlock
+  - SyncWeaponVisuals
+  - TakeDamage
+  - TakeDamageRPC
+  - UpdateBeingRevivedProgressRPC
+  - UpdateGlobalDifficulty
+  - UpdateTurretRPC
+  - UpdateTurretSpriteRPC
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

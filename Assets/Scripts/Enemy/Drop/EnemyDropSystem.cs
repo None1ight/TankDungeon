@@ -385,6 +385,9 @@ public class EnemyDropSystem : MonoBehaviourPun
                 selected.upgrade.upgradeLevel++;
                 selected.upgrade.isObtained = true;
                 Debug.Log($"直接升级(预制体缺失): {selected.weapon.weaponName} - {selected.upgrade.upgradeName} 等级: {selected.upgrade.upgradeLevel}");
+                
+                // 触发武器升级事件
+                WeaponUpgradeSystem.TriggerWeaponUpgradeEvent(selected.weapon.weaponID);
             }
         }
         else if (showDropCalculations)
@@ -566,6 +569,9 @@ public class EnemyDropSystem : MonoBehaviourPun
                     }
                     
                     Debug.Log($"拾取升级: {weapon.weaponName} - {upgradeName} 等级: {upgrade.upgradeLevel}");
+                    
+                    // 触发武器升级事件
+                    WeaponUpgradeSystem.TriggerWeaponUpgradeEvent(weaponID);
                 }
             }
         }

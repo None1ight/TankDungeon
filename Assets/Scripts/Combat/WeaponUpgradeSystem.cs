@@ -6,6 +6,9 @@ using UnityEngine;
 /// </summary>
 public class WeaponUpgradeSystem : MonoBehaviour
 {
+    // 武器升级事件
+    public static event System.Action<string> OnWeaponUpgraded;
+    
     [Header("配置数据")]
     [Space(5)]
     [Tooltip("武器数据库配置文件")]
@@ -244,6 +247,10 @@ public class WeaponUpgradeSystem : MonoBehaviour
         upgrade.isObtained = true;
         
         Debug.Log($"购买升级: {weapon.weaponName} - {upgrade.upgradeName} (等级 {upgrade.upgradeLevel})");
+        
+        // 触发武器升级事件
+        TriggerWeaponUpgradeEvent(weaponID);
+        
         return true;
     }
     
@@ -490,5 +497,13 @@ public class WeaponUpgradeSystem : MonoBehaviour
         
         InitializeSystem();
         Debug.Log("系统已重置");
+    }
+    
+    /// <summary>
+    /// 触发武器升级事件（供外部系统调用）
+    /// </summary>
+    public static void TriggerWeaponUpgradeEvent(string weaponID)
+    {
+        OnWeaponUpgraded?.Invoke(weaponID);
     }
 }

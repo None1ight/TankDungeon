@@ -543,12 +543,21 @@ public class GameManager : MonoBehaviourPun
     {
         if (PhotonNetwork.InRoom)
         {
+            // 多人模式：找到PhotonView.IsMine为true的玩家
             foreach (var player in activePlayers)
             {
                 if (player != null && player.photonView != null && player.photonView.IsMine)
                 {
                     return player;
                 }
+            }
+        }
+        else
+        {
+            // 单机模式：返回第一个活跃玩家
+            if (activePlayers.Count > 0)
+            {
+                return activePlayers[0];
             }
         }
         return null;

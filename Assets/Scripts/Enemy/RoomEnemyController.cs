@@ -653,7 +653,47 @@ public class RoomEnemyController : MonoBehaviourPun
             // 标记房间为已清理
             if (PhotonNetwork.IsMasterClient)
             {
-                photonView.RPC("MarkRoomCleared", RpcTarget.All);
+                string masterName = PhotonNetwork.LocalPlayer?.NickName ?? "主机";
+                Debug.Log($"🎯 主机 {masterName} 准备发送房间清理RPC - 房间ID: {roomID}");
+                Debug.Log($"   - PhotonView存在: {photonView != null}");
+                Debug.Log($"   - PhotonView ID: {(photonView != null ? photonView.ViewID.ToString() : "NULL")}");
+                Debug.Log($"   - PhotonView是我的: {(photonView != null ? photonView.IsMine : false)}");
+                Debug.Log($"   - 当前房间玩家数: {PhotonNetwork.CurrentRoom?.PlayerCount ?? 0}");
+                
+                if (photonView != null)
+                {
+                    try
+                    {
+                        // 发送RPC给所有玩家
+                        photonView.RPC("MarkRoomCleared", RpcTarget.All);
+                        Debug.Log($"✅ 主机 {masterName} 成功发送房间清理RPC");
+                        
+                        // 记录发送给谁
+                        if (PhotonNetwork.CurrentRoom != null)
+                        {
+                            foreach (var player in PhotonNetwork.CurrentRoom.Players.Values)
+                            {
+                                Debug.Log($"   📤 发送给玩家: {player.NickName} (ID: {player.ActorNumber})");
+                            }
+                        }
+                    }
+                    catch (System.Exception e)
+                    {
+                        Debug.LogError($"❌ 主机 {masterName} 发送房间清理RPC失败: {e.Message}");
+                    }
+                }
+                else
+                {
+                    Debug.LogError($"❌ 主机 {masterName} PhotonView为空，无法发送RPC！");
+                }
+            }
+            else
+            {
+                string clientName = PhotonNetwork.LocalPlayer?.NickName ?? "客户端";
+                Debug.Log($"⚠️ 客户端 {clientName} 检测到房间清理，但不是主机，等待主机RPC...");
+                
+                // 启动超时检测，如果5秒内没收到RPC则报告问题
+                StartCoroutine(WaitForRoomClearRPC());
             }
         }
     }
@@ -664,9 +704,116 @@ public class RoomEnemyController : MonoBehaviourPun
     [PunRPC]
     private void MarkRoomCleared()
     {
+        string playerName = PhotonNetwork.IsConnected && PhotonNetwork.LocalPlayer != null 
+            ? PhotonNetwork.LocalPlayer.NickName 
+            : "单机玩家";
+            
+        Debug.Log($"🏆 玩家 {playerName} 收到房间清理RPC - 房间ID: {roomID}");
+        
         roomCleared = true;
-        OnRoomCleared?.Invoke(roomID);
-        Debug.Log($"房间 {roomID} 已清理完毕");
+        
+        // 检查是否有订阅者
+        if (OnRoomCleared != null)
+        {
+            Debug.Log($"🎯 玩家 {playerName} 触发OnRoomCleared事件 - 订阅者数量: {OnRoomCleared.GetInvocationList().Length}");
+            OnRoomCleared?.Invoke(roomID);
+        }
+        else
+        {
+            Debug.LogWarning($"⚠️ 玩家 {playerName} OnRoomCleared事件没有订阅者！");
+        }
+        
+        Debug.Log($"✅ 玩家 {playerName} 房间 {roomID} 已清理完毕");
+    }
+    
+    /// <summary>
+    /// 客户端等待房间清理RPC的超时检测
+    /// </summary>
+    private System.Collections.IEnumerator WaitForRoomClearRPC()
+    {
+        string clientName = PhotonNetwork.LocalPlayer?.NickName ?? "客户端";
+        float startTime = Time.time;
+        float timeoutSeconds = 5f;
+        
+        Debug.Log($"⏰ 客户端 {clientName} 开始等待房间清理RPC，超时时间: {timeoutSeconds}秒");
+        
+        // 等待直到房间被标记为清理完成，或者超时
+        while (!roomCleared && (Time.time - startTime) < timeoutSeconds)
+        {
+            yield return new WaitForSeconds(0.1f);
+        }
+        
+        if (roomCleared)
+        {
+            Debug.Log($"✅ 客户端 {clientName} 成功收到房间清理RPC，用时: {Time.time - startTime:F2}秒");
+        }
+        else
+        {
+            Debug.LogError($"❌ 客户端 {clientName} 等待房间清理RPC超时！");
+            Debug.LogError($"   - 等待时间: {timeoutSeconds}秒");
+            Debug.LogError($"   - 网络连接状态: {PhotonNetwork.IsConnected}");
+            Debug.LogError($"   - 在房间内: {PhotonNetwork.InRoom}");
+            Debug.LogError($"   - PhotonView存在: {photonView != null}");
+            Debug.LogError($"   - PhotonView ID: {(photonView != null ? photonView.ViewID.ToString() : "NULL")}");
+            
+            // 诊断网络问题
+            DiagnoseNetworkIssue();
+        }
+    }
+    
+    /// <summary>
+    /// 诊断网络问题
+    /// </summary>
+    private void DiagnoseNetworkIssue()
+    {
+        string clientName = PhotonNetwork.LocalPlayer?.NickName ?? "客户端";
+        Debug.LogError($"🔍 客户端 {clientName} 网络问题诊断:");
+        
+        // 检查基本网络状态
+        Debug.LogError($"   📡 网络状态:");
+        Debug.LogError($"      - IsConnected: {PhotonNetwork.IsConnected}");
+        Debug.LogError($"      - InRoom: {PhotonNetwork.InRoom}");
+        Debug.LogError($"      - ConnectionState: {PhotonNetwork.NetworkClientState}");
+        Debug.LogError($"      - IsMasterClient: {PhotonNetwork.IsMasterClient}");
+        
+        // 检查房间信息
+        if (PhotonNetwork.CurrentRoom != null)
+        {
+            Debug.LogError($"   🏠 房间信息:");
+            Debug.LogError($"      - 房间名: {PhotonNetwork.CurrentRoom.Name}");
+            Debug.LogError($"      - 玩家数量: {PhotonNetwork.CurrentRoom.PlayerCount}");
+            Debug.LogError($"      - 最大玩家数: {PhotonNetwork.CurrentRoom.MaxPlayers}");
+            
+            Debug.LogError($"   👥 房间内玩家:");
+            foreach (var player in PhotonNetwork.CurrentRoom.Players.Values)
+            {
+                Debug.LogError($"      - {player.NickName} (ID: {player.ActorNumber}, IsMaster: {player.IsMasterClient})");
+            }
+        }
+        else
+        {
+            Debug.LogError($"   ❌ CurrentRoom为空！");
+        }
+        
+        // 检查PhotonView
+        Debug.LogError($"   🌐 PhotonView状态:");
+        Debug.LogError($"      - photonView存在: {photonView != null}");
+        if (photonView != null)
+        {
+            Debug.LogError($"      - ViewID: {photonView.ViewID}");
+            Debug.LogError($"      - IsMine: {photonView.IsMine}");
+            Debug.LogError($"      - OwnerActorNr: {photonView.OwnerActorNr}");
+            Debug.LogError($"      - ObservedComponents数量: {photonView.ObservedComponents.Count}");
+        }
+        
+        // 检查RoomEnemyController实例
+        var allRoomControllers = FindObjectsOfType<RoomEnemyController>();
+        Debug.LogError($"   🏗️ 场景中RoomEnemyController数量: {allRoomControllers.Length}");
+        for (int i = 0; i < allRoomControllers.Length; i++)
+        {
+            var controller = allRoomControllers[i];
+            Debug.LogError($"      [{i}] GameObject: {controller.gameObject.name}, Active: {controller.gameObject.activeInHierarchy}");
+        }
     }
     
     /// <summary>

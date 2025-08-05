@@ -133,7 +133,10 @@ public class DungeonLayoutGenerator
         SetSpecialRoomTypes(); // 移到连接建立之后
         AssignDoorConfigurations();
     }
-    
+
+    /// <summary>
+    /// 生成地牢中所有房间的位置。此方法首先初始化起始房间，然后递归生成其他相连的房间位置。
+    /// </summary>
     private void GenerateRoomPositions()
     {
         HashSet<Vector2Int> occupiedPositions = new HashSet<Vector2Int>();

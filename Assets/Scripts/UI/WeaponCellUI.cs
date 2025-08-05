@@ -1,123 +1,130 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.EventSystems;
+using TMPro;
 using System;
 
 /// <summary>
-/// 武器单元格UI - 用于武器选择界面
+/// 武器选择单元格UI - 用于武器切换面板中的单个武器选项
 /// </summary>
-public class WeaponCellUI : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+public class WeaponCellUI : MonoBehaviour
 {
     [Header("UI组件")]
     [Tooltip("武器图标")]
     public Image weaponIcon;
     
-    [Tooltip("武器名称文本")]
+    [Tooltip("武器名称")]
     public Text weaponNameText;
     
-    [Tooltip("武器描述文本")]
-    public Text weaponDescText;
+    [Tooltip("武器信息文本（伤害、射速等）")] 
+    public Text weaponInfoText;
     
-    [Tooltip("选中状态边框")]
-    public Image selectionBorder;
+    [Tooltip("武器等级文本")]
+    public Text weaponLevelText;
     
-    [Tooltip("装备状态标识")]
-    public GameObject equippedIndicator;
+    [Tooltip("选择按钮")]
+    public Button selectButton;
     
-    [Tooltip("武器类型背景")]
-    public Image weaponTypeBackground;
+    [Tooltip("按钮文本")]
+    public Text selectButtonText;
 
-    [Header("视觉效果")]
-    [Tooltip("普通状态颜色")]
-    public Color normalColor = Color.white;
-    
-    [Tooltip("悬停状态颜色")]
-    public Color hoverColor = Color.yellow;
-    
-    [Tooltip("选中状态颜色")]
-    public Color selectedColor = Color.green;
-    
-    [Tooltip("装备状态颜色")]
-    public Color equippedColor = Color.blue;
 
-    [Header("武器类型颜色")]
-    public Color handgunColor = new Color(0.8f, 0.8f, 0.8f);     // 手枪 - 灰色
-    public Color rifleColor = new Color(0.6f, 1f, 0.6f);         // 步枪 - 绿色
-    public Color shotgunColor = new Color(1f, 0.6f, 0.6f);       // 霰弹枪 - 红色
-    public Color sniperColor = new Color(0.6f, 0.6f, 1f);        // 狙击枪 - 蓝色
-    public Color heavyColor = new Color(1f, 0.8f, 0.4f);         // 重型武器 - 橙色
-
-    // 私有状态
-    private WeaponData currentWeapon;
-    private Action onSelected;
+    
+    // 事件
+    public static event Action<string> OnWeaponCellClicked;
+    
+    private WeaponData weaponData;
+    private string weaponID;
     private bool isSelected = false;
-    private bool isHovered = false;
     private bool isEquipped = false;
-
-    /// <summary>
-    /// 设置武器数据
-    /// </summary>
-    public void Setup(WeaponData weapon, Action onSelectCallback)
+    
+    private void Awake()
     {
-        currentWeapon = weapon;
-        onSelected = onSelectCallback;
-        
-        UpdateVisuals();
-        SetSelected(false);
-        SetEquipped(false);
+        // 设置按钮点击事件
+        if (selectButton != null)
+        {
+            selectButton.onClick.AddListener(OnSelectButtonClicked);
+        }
     }
-
+    
     /// <summary>
-    /// 更新视觉显示
+    /// 初始化武器单元格
     /// </summary>
-    private void UpdateVisuals()
+    public void Initialize(WeaponData weapon)
     {
-        if (currentWeapon == null) return;
-
-        // 设置武器图标
+        weaponData = weapon;
+        weaponID = weapon.weaponID;
+        
+        // 设置默认按钮文本
+        if (selectButtonText != null)
+        {
+            selectButtonText.text = "选择";
+        }
+        
+        UpdateDisplay();
+    }
+    
+    /// <summary>
+    /// 更新显示内容
+    /// </summary>
+    private void UpdateDisplay()
+    {
+        if (weaponData == null) return;
+        
+        // 更新武器图标（使用当前等级对应的图标）
         if (weaponIcon != null)
         {
-            weaponIcon.sprite = currentWeapon.weaponIcon;
-            weaponIcon.gameObject.SetActive(currentWeapon.weaponIcon != null);
+            Sprite currentIcon = weaponData.GetCurrentWeaponIcon();
+            weaponIcon.sprite = currentIcon;
+            weaponIcon.enabled = currentIcon != null;
         }
-
-        // 设置武器名称
+        
+        // 更新武器名称
         if (weaponNameText != null)
         {
-            weaponNameText.text = currentWeapon.weaponName;
+            weaponNameText.text = weaponData.weaponName;
         }
-
-        // 设置武器描述
-        if (weaponDescText != null)
-        {
-            string desc = GetWeaponDescription();
-            weaponDescText.text = desc;
-        }
-
-        // 设置武器类型背景颜色
-        UpdateWeaponTypeBackground();
-    }
-
-    /// <summary>
-    /// 获取武器描述
-    /// </summary>
-    private string GetWeaponDescription()
-    {
-        if (currentWeapon == null) return "";
-
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"类型: {GetWeaponTypeName(currentWeapon.weaponType)}");
-        sb.AppendLine($"伤害: {currentWeapon.bulletDamage}");
-        sb.AppendLine($"射速: {currentWeapon.fireRate:F1}");
-        sb.AppendLine($"弹药: {currentWeapon.maxAmmo}");
         
-        return sb.ToString();
+        // 更新武器信息
+        if (weaponInfoText != null)
+        {
+            string info = $"伤害: {weaponData.GetCurrentDamage():F0}\n";
+            info += $"射速: {weaponData.GetCurrentFireRate():F1}s\n";
+            info += $"类型: {GetWeaponTypeText(weaponData.weaponType)}";
+            weaponInfoText.text = info;
+        }
+        
+        // 更新武器等级
+        if (weaponLevelText != null)
+        {
+            int currentLevel = weaponData.GetCurrentWeaponLevel();
+            int maxLevel = weaponData.GetMaxWeaponLevel();
+            weaponLevelText.text = $"等级: {currentLevel}/{maxLevel}";
+            
+            // 根据等级设置颜色
+            if (currentLevel == 0)
+            {
+                weaponLevelText.color = Color.white; // 0级白色
+            }
+            else if (currentLevel == maxLevel)
+            {
+                weaponLevelText.color = Color.yellow; // 满级金色
+            }
+            else
+            {
+                weaponLevelText.color = Color.green; // 有升级绿色
+            }
+        }
+        
+        // 更新视觉状态
+        UpdateVisualState();
     }
+    
 
+    
     /// <summary>
-    /// 获取武器类型名称
+    /// 获取武器类型文本
     /// </summary>
-    private string GetWeaponTypeName(WeaponType weaponType)
+    private string GetWeaponTypeText(WeaponType weaponType)
     {
         switch (weaponType)
         {
@@ -125,183 +132,170 @@ public class WeaponCellUI : MonoBehaviour, IPointerClickHandler, IPointerEnterHa
             case WeaponType.Rifle: return "步枪";
             case WeaponType.Shotgun: return "霰弹枪";
             case WeaponType.Sniper: return "狙击枪";
-            case WeaponType.Heavy: return "重型武器";
+            case WeaponType.Heavy: return "重武器";
             case WeaponType.Special: return "特殊武器";
-            default: return weaponType.ToString();
+            default: return "未知";
         }
     }
-
+    
     /// <summary>
-    /// 更新武器类型背景
+    /// 按钮点击处理
     /// </summary>
-    private void UpdateWeaponTypeBackground()
+    private void OnSelectButtonClicked()
     {
-        if (weaponTypeBackground == null || currentWeapon == null) return;
-
-        Color typeColor = handgunColor;
+        Debug.Log($"武器单元格被点击: {weaponData?.weaponName}");
         
-        switch (currentWeapon.weaponType)
+        // 触发选择事件
+        OnWeaponCellClicked?.Invoke(weaponID);
+        
+        // 播放点击音效
+        if (AudioManager.Instance != null)
         {
-            case WeaponType.Pistol:
-                typeColor = handgunColor;
-                break;
-            case WeaponType.Rifle:
-                typeColor = rifleColor;
-                break;
-            case WeaponType.Shotgun:
-                typeColor = shotgunColor;
-                break;
-            case WeaponType.Sniper:
-                typeColor = sniperColor;
-                break;
-            case WeaponType.Heavy:
-                typeColor = heavyColor;
-                break;
-            case WeaponType.Special:
-                typeColor = heavyColor; // 特殊武器使用重型武器颜色
-                break;
+            AudioManager.Instance.PlaySound("UIClick");
         }
-
-        weaponTypeBackground.color = typeColor;
     }
-
+    
     /// <summary>
     /// 设置选中状态
     /// </summary>
     public void SetSelected(bool selected)
     {
         isSelected = selected;
-        UpdateSelectionVisuals();
+        UpdateVisualState();
     }
-
+    
     /// <summary>
     /// 设置装备状态
     /// </summary>
     public void SetEquipped(bool equipped)
     {
         isEquipped = equipped;
-        
-        if (equippedIndicator != null)
-        {
-            equippedIndicator.SetActive(equipped);
-        }
-        
-        UpdateSelectionVisuals();
+        UpdateVisualState();
     }
-
+    
     /// <summary>
-    /// 更新选中状态视觉效果
+    /// 更新视觉状态
     /// </summary>
-    private void UpdateSelectionVisuals()
+    private void UpdateVisualState()
     {
-        Color targetColor = normalColor;
         
-        if (isEquipped)
+        // 更新按钮状态和文本
+        if (selectButton != null)
         {
-            targetColor = equippedColor;
-        }
-        else if (isSelected)
-        {
-            targetColor = selectedColor;
-        }
-        else if (isHovered)
-        {
-            targetColor = hoverColor;
-        }
-
-        // 更新边框
-        if (selectionBorder != null)
-        {
-            selectionBorder.color = targetColor;
-            selectionBorder.gameObject.SetActive(isSelected || isHovered || isEquipped);
-        }
-    }
-
-    #region 事件处理
-    public void OnPointerClick(PointerEventData eventData)
-    {
-        if (eventData.button == PointerEventData.InputButton.Left)
-        {
-            onSelected?.Invoke();
-            
-            // 播放点击音效
-            if (AudioManager.Instance != null)
+            if (isSelected)
             {
-                AudioManager.Instance.PlayRandomUIClickSound();
+                // 已选择：按钮变灰，文本显示"已选择"
+                selectButton.interactable = false;
+                if (selectButtonText != null)
+                {
+                    selectButtonText.text = "已选择";
+                }
+            }
+            else
+            {
+                // 未选择：按钮可点击，文本显示"选择"
+                selectButton.interactable = true;
+                if (selectButtonText != null)
+                {
+                    selectButtonText.text = "选择";
+                }
             }
         }
     }
-
-    public void OnPointerEnter(PointerEventData eventData)
+    
+    /// <summary>
+    /// 设置交互状态
+    /// </summary>
+    public void SetInteractable(bool interactable)
     {
-        isHovered = true;
-        UpdateSelectionVisuals();
+        if (selectButton != null)
+        {
+            selectButton.interactable = interactable;
+        }
     }
-
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        isHovered = false;
-        UpdateSelectionVisuals();
-    }
-    #endregion
-
-    #region 公共接口
+    
     /// <summary>
     /// 获取武器ID
     /// </summary>
     public string GetWeaponID()
     {
-        return currentWeapon?.weaponID;
+        return weaponID;
     }
-
+    
     /// <summary>
     /// 获取武器数据
     /// </summary>
     public WeaponData GetWeaponData()
     {
-        return currentWeapon;
+        return weaponData;
     }
-
+    
     /// <summary>
-    /// 是否已选中
+    /// 刷新显示
     /// </summary>
-    public bool IsSelected()
+    public void RefreshDisplay()
     {
-        return isSelected;
+        UpdateDisplay();
     }
-
+    
     /// <summary>
-    /// 是否已装备
+    /// 播放选择动画（可选）
     /// </summary>
-    public bool IsEquipped()
+    public void PlaySelectAnimation()
     {
-        return isEquipped;
-    }
-
-    /// <summary>
-    /// 清理数据
-    /// </summary>
-    public void ClearData()
-    {
-        currentWeapon = null;
-        onSelected = null;
-        SetSelected(false);
-        SetEquipped(false);
+        // 可以在这里添加选择时的动画效果
+        // 例如缩放动画、发光效果等
         
-        if (weaponIcon != null) weaponIcon.sprite = null;
-        if (weaponNameText != null) weaponNameText.text = "";
-        if (weaponDescText != null) weaponDescText.text = "";
+        // 使用协程实现简单的缩放动画
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(SelectAnimationCoroutine());
+        }
     }
-    #endregion
-
-    private void OnValidate()
+    
+    /// <summary>
+    /// 选择动画协程
+    /// </summary>
+    private System.Collections.IEnumerator SelectAnimationCoroutine()
     {
-        // 在编辑器中自动查找组件
-        if (weaponIcon == null) weaponIcon = transform.Find("Icon")?.GetComponent<Image>();
-        if (weaponNameText == null) weaponNameText = transform.Find("NameText")?.GetComponent<Text>();
-        if (weaponDescText == null) weaponDescText = transform.Find("DescText")?.GetComponent<Text>();
-        if (selectionBorder == null) selectionBorder = transform.Find("SelectionBorder")?.GetComponent<Image>();
-        if (equippedIndicator == null) equippedIndicator = transform.Find("EquippedIndicator")?.gameObject;
-        if (weaponTypeBackground == null) weaponTypeBackground = GetComponent<Image>();
+        Vector3 originalScale = transform.localScale;
+        Vector3 targetScale = originalScale * 1.1f;
+        
+        // 放大动画
+        float elapsed = 0f;
+        float duration = 0.1f;
+        
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration;
+            transform.localScale = Vector3.Lerp(originalScale, targetScale, t);
+            yield return null;
+        }
+        
+        // 确保完全达到目标缩放
+        transform.localScale = targetScale;
+        
+        // 缩回动画
+        elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = elapsed / duration;
+            transform.localScale = Vector3.Lerp(targetScale, originalScale, t);
+            yield return null;
+        }
+        
+        // 确保完全回到原始缩放
+        transform.localScale = originalScale;
+    }
+    
+    private void OnDestroy()
+    {
+        // 清理按钮事件
+        if (selectButton != null)
+        {
+            selectButton.onClick.RemoveListener(OnSelectButtonClicked);
+        }
     }
 } 

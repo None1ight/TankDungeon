@@ -27,12 +27,6 @@ public class WeaponSwitchManager : MonoBehaviourPun
     [Tooltip("取消按钮")]
     public Button cancelButton;
 
-    [Header("状态显示")]
-    [Tooltip("当前武器显示")]
-    public Text currentWeaponText;
-    
-    [Tooltip("选中武器显示")]
-    public Text selectedWeaponText;
 
     [Header("武器切换热键")]
     [Tooltip("打开武器切换面板的快捷键")]
@@ -77,6 +71,9 @@ public class WeaponSwitchManager : MonoBehaviourPun
         {
             GameManager.OnGameStateChanged += OnGameStateChanged;
         }
+        
+        // 订阅武器单元格点击事件
+        WeaponCellUI.OnWeaponCellClicked += OnWeaponSelected;
     }
 
     private void Update()
@@ -96,58 +93,8 @@ public class WeaponSwitchManager : MonoBehaviourPun
             }
         }
 
-        // 快速武器切换（数字键1-9）
-        HandleQuickWeaponSwitch();
     }
-
-    /// <summary>
-    /// 处理快速武器切换
-    /// </summary>
-    private void HandleQuickWeaponSwitch()
-    {
-        // 检测数字键1-9
-        for (int i = 1; i <= 9; i++)
-        {
-            if (Input.GetKeyDown(KeyCode.Alpha0 + i))
-            {
-                QuickSwitchToWeaponSlot(i - 1); // 转换为0-8的索引
-                break;
-            }
-        }
-    }
-
-    /// <summary>
-    /// 快速切换到指定武器槽位
-    /// </summary>
-    private void QuickSwitchToWeaponSlot(int slotIndex)
-    {
-        var ownedWeapons = WeaponUpgradeSystem.Instance?.GetOwnedWeapons();
-        if (ownedWeapons == null || slotIndex >= ownedWeapons.Count) return;
-
-        var targetWeapon = ownedWeapons[slotIndex];
-        if (targetWeapon.weaponID != currentWeaponID)
-        {
-            SwitchToWeapon(targetWeapon.weaponID);
-            
-            // 显示快速切换提示
-            ShowQuickSwitchFeedback(targetWeapon.weaponName);
-        }
-    }
-
-    /// <summary>
-    /// 显示快速切换反馈
-    /// </summary>
-    private void ShowQuickSwitchFeedback(string weaponName)
-    {
-        Debug.Log($"快速切换到: {weaponName}");
-        
-        // 通知HUD显示反馈
-        var weaponHUD = FindObjectOfType<WeaponSwitchHUD>();
-        if (weaponHUD != null)
-        {
-            weaponHUD.ShowQuickSwitchFeedback(weaponName);
-        }
-    }
+    
 
     private void InitializeUI()
     {
@@ -194,8 +141,8 @@ public class WeaponSwitchManager : MonoBehaviourPun
         // 生成武器选项
         PopulateWeaponOptions();
         
-        // 不暂停游戏，允许实时切换
-        // Time.timeScale = 0f; // 移除暂停
+        // 不暂停游戏
+        // Time.timeScale = 0f;
         
         // 触发事件
         OnWeaponSwitchPanelOpened?.Invoke();
@@ -219,9 +166,8 @@ public class WeaponSwitchManager : MonoBehaviourPun
             weaponSwitchPanel.SetActive(false);
         }
 
-        // 不需要恢复游戏时间，因为没有暂停
-        // Time.timeScale = 1f; // 移除恢复
-        
+        // 联网游戏不要暂停
+        // Time.timeScale = 1f;
         // 触发事件
         OnWeaponSwitchPanelClosed?.Invoke();
         
@@ -271,13 +217,13 @@ public class WeaponSwitchManager : MonoBehaviourPun
     private void CreateWeaponOption(WeaponData weapon)
     {
         if (weaponCellPrefab == null || weaponContainer == null) return;
-
+        // weaponContainer.transform.position = Vector3.zero;
         GameObject cellObj = Instantiate(weaponCellPrefab, weaponContainer);
         WeaponCellUI cellUI = cellObj.GetComponent<WeaponCellUI>();
         
         if (cellUI != null)
         {
-            cellUI.Setup(weapon, () => OnWeaponSelected(weapon.weaponID));
+            cellUI.Initialize(weapon);
             weaponCells.Add(cellUI);
             
             // 如果是当前武器，标记为已装备
@@ -312,16 +258,7 @@ public class WeaponSwitchManager : MonoBehaviourPun
     {
         selectedWeaponID = weaponID;
         
-        // 更新所有武器选项的选中状态
-        foreach (var cell in weaponCells)
-        {
-            if (cell != null)
-            {
-                cell.SetSelected(cell.GetWeaponID() == weaponID);
-            }
-        }
-        
-        // 更新UI显示
+        // 更新UI显示（包括所有武器单元格的状态）
         UpdateWeaponDisplay();
         
         // 播放选择音效
@@ -329,6 +266,8 @@ public class WeaponSwitchManager : MonoBehaviourPun
         {
             AudioManager.Instance.PlayRandomUIClickSound();
         }
+        
+        Debug.Log($"武器已选择: {weaponID}");
     }
 
     /// <summary>
@@ -358,16 +297,11 @@ public class WeaponSwitchManager : MonoBehaviourPun
     /// </summary>
     private void SwitchToWeapon(string weaponID)
     {
-        // 网络同步
-        if (PhotonNetwork.IsMasterClient)
-        {
-            photonView.RPC("SyncWeaponSwitch", RpcTarget.All, weaponID);
-        }
-        else
-        {
-            // 非主客户端直接执行本地切换
-            ExecuteWeaponSwitch(weaponID);
-        }
+        // 武器切换是个人行为，直接执行本地切换
+        // 不需要网络同步给其他玩家
+        ExecuteWeaponSwitch(weaponID);
+        
+        Debug.Log($"武器切换：{weaponID}");
     }
 
     [PunRPC]
@@ -381,33 +315,38 @@ public class WeaponSwitchManager : MonoBehaviourPun
     /// </summary>
     private void ExecuteWeaponSwitch(string weaponID)
     {
-        // 获取本地玩家的武器系统
-        var localPlayer = GameManager.Instance?.GetLocalPlayer();
-        if (localPlayer != null)
+        // 使用LocalPlayerHelper获取本地玩家的武器系统
+        var weaponSystem = LocalPlayerHelper.GetLocalPlayerWeaponSystem();
+        if (weaponSystem != null)
         {
-            var weaponSystem = localPlayer.GetComponent<WeaponSystem>();
-            if (weaponSystem != null)
+            // 切换武器
+            weaponSystem.EquipWeapon(weaponID);
+            currentWeaponID = weaponID;
+            
+            // 获取本地玩家并更新炮台Sprite
+            var localPlayer = LocalPlayerHelper.GetLocalPlayer();
+            if (localPlayer != null)
             {
-                // 切换武器
-                weaponSystem.EquipWeapon(weaponID);
-                currentWeaponID = weaponID;
-                
-                // 触发事件
-                OnWeaponSwitched?.Invoke(weaponID);
-                
-                Debug.Log($"武器已切换为: {weaponID}");
-                
-                // 播放音效
-                if (AudioManager.Instance != null)
-                {
-                    AudioManager.Instance.PlayRandomUpgradeSound();
-                }
+                localPlayer.UpdateTurretSprite(weaponID);
+            }
+            
+            // 触发事件
+            OnWeaponSwitched?.Invoke(weaponID);
+            
+            Debug.Log($"武器已切换为: {weaponID}");
+            
+            // 播放音效
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayRandomUpgradeSound();
             }
         }
-
-        // 关闭面板
-        CloseWeaponSwitchPanel();
+        else
+        {
+            Debug.LogError($"ExecuteWeaponSwitch: 无法找到本地玩家的武器系统，无法切换到武器: {weaponID}");
+        }
     }
+
     #endregion
 
     #region UI更新
@@ -416,14 +355,10 @@ public class WeaponSwitchManager : MonoBehaviourPun
     /// </summary>
     private void UpdateCurrentWeapon()
     {
-        var localPlayer = GameManager.Instance?.GetLocalPlayer();
-        if (localPlayer != null)
+        var weaponSystem = LocalPlayerHelper.GetLocalPlayerWeaponSystem();
+        if (weaponSystem != null)
         {
-            var weaponSystem = localPlayer.GetComponent<WeaponSystem>();
-            if (weaponSystem != null)
-            {
-                currentWeaponID = weaponSystem.CurrentWeaponID;
-            }
+            currentWeaponID = weaponSystem.CurrentWeaponID;
         }
     }
 
@@ -433,17 +368,30 @@ public class WeaponSwitchManager : MonoBehaviourPun
     private void UpdateWeaponDisplay()
     {
         // 更新当前武器显示
-        if (currentWeaponText != null)
-        {
-            var currentWeapon = GetWeaponData(currentWeaponID);
-            currentWeaponText.text = currentWeapon != null ? $"当前武器: {currentWeapon.weaponName}" : "当前武器: 无";
-        }
+        var currentWeapon = GetWeaponData(currentWeaponID);
+        Debug.Log($"当前武器: {(currentWeapon != null ? $"当前武器: {currentWeapon.weaponName}" : "当前武器: 无")}");
 
         // 更新选中武器显示
-        if (selectedWeaponText != null)
+        var selectedWeapon = GetWeaponData(selectedWeaponID);
+        Debug.Log($"选中武器: {(selectedWeapon != null ? $"选中武器: {selectedWeapon.weaponName}" : "选中武器: 无")}");
+
+        // 更新所有武器单元格的选中状态
+        foreach (var cell in weaponCells)
         {
-            var selectedWeapon = GetWeaponData(selectedWeaponID);
-            selectedWeaponText.text = selectedWeapon != null ? $"选中武器: {selectedWeapon.weaponName}" : "选中武器: 无";
+            if (cell != null)
+            {
+                string cellWeaponID = cell.GetWeaponID();
+                
+                // 设置选中状态
+                bool isSelected = !string.IsNullOrEmpty(selectedWeaponID) && cellWeaponID == selectedWeaponID;
+                cell.SetSelected(isSelected);
+                
+                // 设置装备状态（当前使用的武器）
+                bool isEquipped = !string.IsNullOrEmpty(currentWeaponID) && cellWeaponID == currentWeaponID;
+                cell.SetEquipped(isEquipped);
+                
+                Debug.Log($"武器单元格 {cellWeaponID}: 选中={isSelected}, 装备={isEquipped}");
+            }
         }
 
         // 更新确认按钮状态
@@ -514,6 +462,9 @@ public class WeaponSwitchManager : MonoBehaviourPun
         {
             GameManager.OnGameStateChanged -= OnGameStateChanged;
         }
+        
+        // 取消订阅武器单元格点击事件
+        WeaponCellUI.OnWeaponCellClicked -= OnWeaponSelected;
     }
 
     #region 调试功能

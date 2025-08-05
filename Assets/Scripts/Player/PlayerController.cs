@@ -42,8 +42,8 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     public bool bodyFollowsMovement = true;  // 坦克身体是否跟随移动方向
     public bool turretFollowsMouse = true;   // 炮台是否跟随鼠标
     public bool smoothRotation = true;       // 是否平滑旋转
-    public float bodyRotationSpeed = 5f;     // 身体旋转速度倍数
-    public float turretRotationSpeed2 = 8f; // 炮台旋转速度倍数
+    public float bodyRotationSpeed = 8f;     // 身体旋转速度倍数（从5f提高到8f）
+    public float turretRotationSpeed2 = 12f; // 炮台旋转速度倍数（从8f提高到12f）
     
     [Header("调试设置")]
     public bool forceEnableControl = true;
@@ -68,15 +68,15 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     
     // 添加炮塔同步限制变量
     private float lastTurretSyncTime = 0f;
-    private float turretSyncInterval = 0.1f; // 每0.1秒最多同步一次炮塔
+    private float turretSyncInterval = 0.03f; // 从0.1秒降低到0.03秒，提高同步频率
     private float lastSyncedTurretAngle = 0f;
-    private float turretAngleThreshold = 5f; // 角度变化超过5度才同步
+    private float turretAngleThreshold = 1f; // 从5度降低到1度，更敏感
 
     // 身体角度同步变量
     private float lastBodySyncTime = 0f;
-    private float bodySyncInterval = 0.1f; // 每0.1秒最多同步一次身体
+    private float bodySyncInterval = 0.03f; // 从0.1秒降低到0.03秒，提高同步频率
     private float lastSyncedBodyAngle = 0f;
-    private float bodyAngleThreshold = 3f; // 角度变化超过3度才同步
+    private float bodyAngleThreshold = 0.5f; // 从3度降低到0.5度，更敏感
     
     [Header("武器系统")]
     public WeaponSystem weaponSystem;
@@ -215,8 +215,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         
         Debug.Log($"PlayerController Start - 坦克身体: {tankBody != null}, 炮台: {turret != null}");
         
-        // 调试控制状态
-        DebugPlayerControlState();
+
         
         // 在多人游戏模式下，确保所有玩家都能看到正确的炮台
         if (isMultiplayerGame() && weaponSystem != null && weaponSystem.CurrentWeapon != null)
@@ -347,11 +346,6 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             HandleSmoothRotation();
         }
         
-        // 调试按键
-        if (Input.GetKeyDown(KeyCode.F3))
-        {
-            DebugCurrentState();
-        }
     }
 
     /// <summary>
@@ -501,13 +495,15 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             float newAngle = Mathf.LerpAngle(currentAngle, targetBodyAngle, bodyRotationSpeed * Time.deltaTime);
             tankBody.rotation = Quaternion.Euler(0, 0, newAngle);
             
-            // ✅ 新增：同步身体角度到其他客户端
+            // 优化：放宽身体角度同步条件，提高同步频率
             if (isMultiplayerGame() && photonView != null && photonView.IsMine)
             {
                 bool timeToSync = Time.time - lastBodySyncTime >= bodySyncInterval;
                 bool angleChanged = Mathf.Abs(Mathf.DeltaAngle(newAngle, lastSyncedBodyAngle)) >= bodyAngleThreshold;
+                bool isMovingNow = lastMoveDirection.magnitude > 0.1f; // 如果正在移动，增加同步频率
                 
-                if (timeToSync && angleChanged)
+                // 放宽同步条件：时间到了就同步，或者角度变化足够大，或者正在移动
+                if ((timeToSync && (angleChanged || isMovingNow)) || (angleChanged && isMovingNow))
                 {
                     photonView.RPC("SyncBodyRotation", RpcTarget.Others, newAngle);
                     lastBodySyncTime = Time.time;
@@ -531,13 +527,15 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             float newAngle = Mathf.LerpAngle(currentAngle, targetTurretAngle, turretRotationSpeed2 * Time.deltaTime);
             turret.rotation = Quaternion.Euler(0, 0, newAngle);
             
-            // ✅ 优化：限制炮台角度同步频率
+            // 优化：放宽炮台角度同步条件，提高同步频率
             if (isMultiplayerGame() && photonView != null && photonView.IsMine)
             {
                 bool timeToSync = Time.time - lastTurretSyncTime >= turretSyncInterval;
                 bool angleChanged = Mathf.Abs(Mathf.DeltaAngle(newAngle, lastSyncedTurretAngle)) >= turretAngleThreshold;
+                bool isAiming = aimDirection.magnitude > 0.1f; // 如果正在瞄准，增加同步频率
                 
-                if (timeToSync && angleChanged)
+                // 放宽同步条件：时间到了就同步，或者角度变化足够大，或者正在瞄准
+                if ((timeToSync && (angleChanged || isAiming)) || (angleChanged && isAiming))
                 {
                     photonView.RPC("SyncTurretRotation", RpcTarget.Others, newAngle);
                     lastTurretSyncTime = Time.time;
@@ -785,70 +783,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         }
     }
     
-    /// <summary>
-    /// 调试当前状态
-    /// </summary>
-    private void DebugCurrentState()
-    {
-        Debug.Log($"=== 玩家 {playerID} 状态调试 ===");
-        Debug.Log($"位置: {transform.position}");
-        Debug.Log($"移动输入: {moveInput}");
-        Debug.Log($"瞄准方向: {aimDirection}");
-        Debug.Log($"身体角度: {tankBody.eulerAngles.z:F1}°");
-        Debug.Log($"炮台角度: {turret.eulerAngles.z:F1}°");
-        Debug.Log($"摄像机: {playerCamera != null}");
-        
-        if (playerCamera != null)
-        {
-            Vector3 mousePos = Input.mousePosition;
-            Vector3 mouseWorld = playerCamera.ScreenToWorldPoint(mousePos);
-            Debug.Log($"鼠标屏幕位置: {mousePos}, 世界位置: {mouseWorld}");
-        }
-    }
-    
-    // 调试方法
-    [ContextMenu("强制启用控制")]
-    public void ForceEnableControl()
-    {
-        forceEnableControl = true;
-        isAlive = true;
-        enabled = true;
-        Debug.Log("控制已强制启用！");
-    }
-    
-    [ContextMenu("调试旋转状态")]
-    public void DebugRotationState()
-    {
-        Debug.Log($"=== 旋转调试信息 ===");
-        Debug.Log($"身体跟随移动: {bodyFollowsMovement}");
-        Debug.Log($"炮台跟随鼠标: {turretFollowsMouse}");
-        Debug.Log($"平滑旋转: {smoothRotation}");
-        Debug.Log($"身体旋转速度: {bodyRotationSpeed}");
-        Debug.Log($"炮台旋转速度: {turretRotationSpeed2}");
-        Debug.Log($"坦克身体引用: {tankBody}");
-        Debug.Log($"炮台引用: {turret}");
-        Debug.Log($"最后移动方向: {lastMoveDirection}");
-        Debug.Log($"瞄准方向: {aimDirection}");
-    }
-    
-    // 添加调试方法
-    [ContextMenu("调试玩家控制状态")]
-    public void DebugPlayerControlState()
-    {
-        Debug.Log("=== 玩家控制状态调试 ===");
-        Debug.Log($"PlayerID: {playerID}");
-        Debug.Log($"IsAlive: {isAlive}");
-        Debug.Log($"IsMultiplayerGame: {isMultiplayerGame()}");
-        Debug.Log($"PhotonView存在: {photonView != null}");
-        Debug.Log($"PhotonView.IsMine: {photonView?.IsMine}");
-        Debug.Log($"CanPlayerControl: {CanPlayerControl()}");
-        Debug.Log($"ShouldProcessInput: {ShouldProcessInput()}");
-        Debug.Log($"ForceEnableControl: {forceEnableControl}");
-        Debug.Log($"GameManager.isMultiplayer: {GameManager.Instance?.isMultiplayer}");
-        Debug.Log($"PhotonNetwork.IsConnected: {PhotonNetwork.IsConnected}");
-        Debug.Log($"PhotonNetwork.InRoom: {PhotonNetwork.InRoom}");
-    }
-    
+
     // 其他必要方法
     public void TakeDamage(float damage)
     {
@@ -977,6 +912,29 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
+    /// 更新炮台Sprite（使用武器图标）
+    /// </summary>
+    public void UpdateTurretSprite(string weaponID)
+    {
+        if (string.IsNullOrEmpty(weaponID))
+        {
+            Debug.LogWarning("武器ID为空，无法更新炮台Sprite");
+            return;
+        }
+
+        // 网络同步更换炮台Sprite
+        if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("UpdateTurretSpriteRPC", RpcTarget.All, weaponID);
+        }
+        else
+        {
+            // 单人模式直接更换
+            ApplyTurretSpriteChange(weaponID);
+        }
+    }
+    
+    /// <summary>
     /// 武器更换应用炮台更换
     /// </summary>
     private void ApplyTurretChange(GameObject turretPrefab)
@@ -1018,6 +976,85 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         }
         
         Debug.Log($"炮台已更新为武器预制体: {turretPrefab.name}");
+    }
+    
+    /// <summary>
+    /// 应用炮台Sprite更换
+    /// </summary>
+    private void ApplyTurretSpriteChange(string weaponID)
+    {
+        if (turret == null)
+        {
+            Debug.LogWarning("炮台Transform为空，无法更新Sprite");
+            return;
+        }
+
+        // 获取武器数据
+        var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
+        if (weaponData == null)
+        {
+            Debug.LogWarning($"未找到武器数据: {weaponID}");
+            return;
+        }
+
+        // 获取当前等级对应的武器图标
+        Sprite weaponSprite = weaponData.GetCurrentWeaponIcon();
+        if (weaponSprite == null)
+        {
+            Debug.LogWarning($"武器 {weaponID} 没有可用的图标");
+            return;
+        }
+
+        // 查找炮台下的SpriteRenderer组件
+        SpriteRenderer turretRenderer = turret.GetComponentInChildren<SpriteRenderer>();
+        if (turretRenderer == null)
+            turretRenderer = FindTurretSpriteRenderer();
+
+        if (turretRenderer != null)
+        {
+            turretRenderer.sprite = weaponSprite;
+            Debug.Log($"炮台Sprite已更新为武器 {weaponData.weaponName} 等级 {weaponData.GetCurrentWeaponLevel()} 的图标");
+        }
+        else
+        {
+            Debug.LogWarning("未找到炮台的SpriteRenderer组件");
+        }
+    }
+    
+    /// <summary>
+    /// 查找炮台的SpriteRenderer组件
+    /// </summary>
+    private SpriteRenderer FindTurretSpriteRenderer()
+    {
+        if (turret == null) return null;
+
+        // 尝试多种可能的子对象名称
+        string[] possibleNames = { "Render", "Renderer", "Sprite", "Visual", "Graphics"};
+        
+        foreach (string name in possibleNames)
+        {
+            Transform renderChild = turret.Find(name);
+            if (renderChild != null)
+            {
+                SpriteRenderer spriteRenderer = renderChild.GetComponent<SpriteRenderer>();
+                if (spriteRenderer != null)
+                {
+                    Debug.Log($"在 {name} 中找到SpriteRenderer组件");
+                    return spriteRenderer;
+                }
+            }
+        }
+        Debug.LogWarning("未找到炮台的SpriteRenderer组件");
+        return null;
+    }
+    
+    /// <summary>
+    /// 更新炮台Sprite的RPC方法
+    /// </summary>
+    [PunRPC]
+    private void UpdateTurretSpriteRPC(string weaponID)
+    {
+        ApplyTurretSpriteChange(weaponID);
     }
     
     /// <summary>

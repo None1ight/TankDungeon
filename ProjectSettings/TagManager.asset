@@ -63,6 +63,12 @@ TagManager:
   - name: Characters
     uniqueID: 47421343
     locked: 0
+  - name: door
+    uniqueID: 892879245
+    locked: 0
+  - name: Vision
+    uniqueID: 3461461481
+    locked: 0
   - name: Above
     uniqueID: 961700441
     locked: 0

@@ -1,9 +1,6 @@
 using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
-using Photon.Pun;
 
 public partial class UIManager : MonoBehaviour
 {
@@ -94,8 +91,8 @@ public partial class UIManager : MonoBehaviour
         // 加载设置
         LoadSettings();
         
-        // 初始化武器系统UI
-        InitializeWeaponUI();
+        // 初始化武器UI管理器
+        InitializeWeaponUIManager();
         
         // 初始化商店系统UI - 委托给WeaponShopUIManager
         if (weaponShopUIManager != null)
@@ -236,14 +233,6 @@ public partial class UIManager : MonoBehaviour
         if (controlsPanel != null) controlsPanel.SetActive(false);
     }
     
-    public void ToggleControls()
-    {
-        if (controlsPanel != null)
-        {
-            controlsPanel.SetActive(!controlsPanel.activeSelf);
-        }
-    }
-    
     private void HideAllPanels()
     {
         // Debug.Log("隐藏所有网络UI面板");
@@ -265,17 +254,6 @@ public partial class UIManager : MonoBehaviour
         }
     }
     
-    public void UpdateLevelText(int level)
-    {
-        if (levelText != null)
-            levelText.text = $"关卡 {level}";
-    }
-    
-    public void UpdateScoreText(int score)
-    {
-        if (scoreText != null)
-            scoreText.text = $"分数: {score}";
-    }
     
     public void UpdateHealthBar(float currentHealth, float maxHealth)
     {
@@ -442,17 +420,7 @@ public partial class UIManager : MonoBehaviour
         }
     }
     
-    // 更新多人游戏UI
-    public void UpdateMultiplayerUI(int playerCount, int maxPlayers)
-    {
-        // 更新玩家数量显示
-        if (scoreText != null)
-        {
-            scoreText.text = $"玩家: {playerCount}/{maxPlayers}";
-        }
-    }
 
-    
     /// <summary>
     /// 淡出效果
     /// </summary>
@@ -535,212 +503,36 @@ public partial class UIManager : MonoBehaviour
         onComplete?.Invoke();
     }
     
-    #region 武器系统UI管理
-    
-    private WeaponSystem weaponSystem;
+    #region 武器系统UI管理 - 已迁移到WeaponUIManager
     
     /// <summary>
-    /// 初始化武器UI
+    /// 初始化武器UI管理器
     /// </summary>
-    private void InitializeWeaponUI()
+    private void InitializeWeaponUIManager()
     {
-        // 等待本地玩家准备好后再获取武器系统
-        StartCoroutine(FindLocalPlayerWeaponSystem());
-        
-        // 设置装弹按钮
-        if (reloadButton != null)
+        // 自动查找WeaponUIManager如果没有手动设置
+        if (weaponUIManager == null)
         {
-            reloadButton.onClick.AddListener(() => 
+            weaponUIManager = FindObjectOfType<WeaponUIManager>();
+            if (weaponUIManager == null)
             {
-                weaponSystem?.StartReload();
-            });
-        }
-        
-        // 设置武器切换按钮
-        for (int i = 0; i < weaponSwitchButtons.Length; i++)
-        {
-            int index = i;
-            if (weaponSwitchButtons[i] != null)
+                Debug.LogWarning("场景中没有找到WeaponUIManager组件！请添加WeaponUIManager到场景中。");
+            }
+            else
             {
-                weaponSwitchButtons[i].onClick.AddListener(() => 
-                {
-                    SwitchWeapon(index);
-                });
+                Debug.Log("自动找到WeaponUIManager组件");
             }
         }
         
-        // 设置商店切换按钮
+        // 设置商店切换按钮（如果存在）
         if (toggleShopButton != null)
         {
             toggleShopButton.onClick.AddListener(ToggleShopDisplay);
         }
     }
     
-    /// <summary>
-    /// 查找本地玩家的武器系统
-    /// </summary>
-    private System.Collections.IEnumerator FindLocalPlayerWeaponSystem()
-    {
-        // 等待玩家和武器系统管理器准备好
-        while (GameManager.Instance == null || WeaponSystemManager.Instance == null)
-        {
-            yield return new WaitForSeconds(0.1f);
-        }
-        
-        // 等待本地玩家生成
-        PlayerController localPlayer = null;
-        float timeout = 10f; // 10秒超时
-        float timer = 0f;
-        
-        while (localPlayer == null && timer < timeout)
-        {
-            var players = FindObjectsOfType<PlayerController>();
-            foreach (var player in players)
-            {
-                // 查找本地玩家
-                if (player.photonView == null || player.photonView.IsMine || !GameManager.Instance.isMultiplayer)
-                {
-                    localPlayer = player;
-                    break;
-                }
-            }
-            
-            if (localPlayer == null)
-            {
-                timer += 0.1f;
-                yield return new WaitForSeconds(0.1f);
-            }
-        }
-        
-        if (localPlayer != null)
-        {
-            weaponSystem = localPlayer.GetComponent<WeaponSystem>();
-            if (weaponSystem == null)
-            {
-                // 如果本地玩家没有武器系统，请求WeaponSystemManager创建
-                WeaponSystemManager.Instance.SetupPlayerWeaponSystem(localPlayer);
-                weaponSystem = localPlayer.GetComponent<WeaponSystem>();
-            }
-            
-            Debug.Log($"找到本地玩家武器系统: {weaponSystem != null}");
-        }
-        else
-        {
-            Debug.LogWarning("未能找到本地玩家");
-        }
-    }
-    
-    /// <summary>
-    /// 更新武器UI显示
-    /// </summary>
-    public void UpdateWeaponUI()
-    {
-        if (weaponSystem == null) return;
-        
-        // 更新武器状态文本
-        if (weaponStatusText != null)
-        {
-            weaponStatusText.text = weaponSystem.GetWeaponStatusText();
-        }
-        
-        // 更新武器图标
-        if (weaponIcon != null && weaponSystem.CurrentWeapon != null)
-        {
-            weaponIcon.sprite = weaponSystem.CurrentWeapon.weaponIcon;
-        }
-        
-        // 更新装弹进度
-        if (reloadProgressBar != null)
-        {
-            float progress = weaponSystem.GetReloadProgress();
-            reloadProgressBar.value = progress;
-            reloadProgressBar.gameObject.SetActive(weaponSystem.IsReloading);
-        }
-        
-        // 更新装弹按钮状态
-        if (reloadButton != null)
-        {
-            var weapon = weaponSystem.CurrentWeapon;
-            bool canReload = weapon != null && 
-                           !weaponSystem.IsReloading && 
-                           weaponSystem.CurrentAmmo < weapon.GetCurrentMaxAmmo();
-            reloadButton.interactable = canReload;
-        }
-        
-        // 更新武器提示文本
-        if (weaponHintText != null)
-        {
-            weaponHintText.text = GetWeaponSwitchHint();
-        }
-    }
-    
-    /// <summary>
-    /// 切换武器
-    /// </summary>
-    private void SwitchWeapon(int weaponIndex)
-    {
-        if (weaponSystem != null)
-        {
-            weaponSystem.SwitchWeapon(weaponIndex);
-        }
-    }
-    
-    /// <summary>
-    /// 获取武器切换提示文本
-    /// </summary>
-    private string GetWeaponSwitchHint()
-    {
-        if (weaponSystem == null) return "";
-        
-        string hint = "武器切换:\n";
-        var equippedWeapons = weaponSystem.equippedWeaponIDs;
-        
-        for (int i = 0; i < equippedWeapons.Count && i < 5; i++)
-        {
-            var weapon = WeaponUpgradeSystem.Instance?.GetWeaponData(equippedWeapons[i]);
-            if (weapon != null)
-            {
-                string prefix = (i == weaponSystem.currentWeaponIndex) ? "► " : "  ";
-                hint += $"{prefix}{i + 1}. {weapon.weaponName}\n";
-            }
-        }
-        
-        hint += "\n鼠标滚轮或数字键切换\nR键装弹，右键瞄准";
-        return hint;
-    }
-    
-    /// <summary>
-    /// 处理武器相关输入
-    /// </summary>
-    public void HandleWeaponInput()
-    {
-        if (weaponSystem == null) return;
-        
-        // 武器切换快捷键
-        if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchWeapon(0);
-        if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchWeapon(1);
-        if (Input.GetKeyDown(KeyCode.Alpha3)) SwitchWeapon(2);
-        if (Input.GetKeyDown(KeyCode.Alpha4)) SwitchWeapon(3);
-        if (Input.GetKeyDown(KeyCode.Alpha5)) SwitchWeapon(4);
-        
-        
-        // 装弹快捷键
-        if (Input.GetKeyDown(KeyCode.R))
-        {
-            weaponSystem.StartReload();
-        }
-        
-        // 瞄准状态
-        bool isAiming = Input.GetMouseButton(1); // 右键瞄准
-        weaponSystem.SetAiming(isAiming);
-        
-        // 商店快捷键 - 委托给WeaponShopUIManager
-        if (Input.GetKeyDown(KeyCode.Tab))
-        {
-            ToggleShopDisplay();
-        }
-    }
-    
+    // 武器系统UI管理功能已完全迁移到WeaponUIManager中
+    // 如需访问武器相关功能，请使用 weaponUIManager 引用
     #endregion
     
     #region 商店系统UI管理 - 简化版本
@@ -1215,11 +1007,14 @@ public partial class UIManager : MonoBehaviour
     
     private void Update()
     {
-        // 更新武器UI
-        UpdateWeaponUI();
+        // 武器UI更新已迁移到WeaponUIManager中自动处理
+        // 但可以委托处理武器输入
+        if (weaponUIManager != null)
+        {
+            weaponUIManager.HandleWeaponInput();
+        }
         
-        // 处理武器输入
-        HandleWeaponInput();
+        // 如需要可以在这里添加其他UI更新逻辑
     }
     
     #endregion
@@ -1249,12 +1044,7 @@ public partial class UIManager : MonoBehaviour
     {
         bool isValid = true;
         
-        // 检查关键预制体是否已分配
-        if (weaponSlotPrefab == null)
-        {
-            Debug.LogWarning("武器槽预制体未分配");
-            isValid = false;
-        }
+        // 检查关键预制体是否已分配（武器相关预制体已迁移到WeaponUIManager）
         
         if (upgradeOptionPrefab_Dynamic == null)
         {
@@ -1274,38 +1064,20 @@ public partial class UIManager : MonoBehaviour
 
     
     /// <summary>
-    /// 动态创建武器槽UI
+    /// 动态创建武器槽UI - 已迁移到WeaponUIManager
     /// </summary>
     public GameObject CreateWeaponSlotUI(Transform parent, string weaponID, int slotIndex)
     {
-        if (weaponSlotPrefab == null)
+        // 此功能已迁移到WeaponUIManager中
+        if (weaponUIManager != null)
         {
-            Debug.LogError("武器槽预制体未配置");
-            return null;
+            Debug.LogWarning("武器UI创建功能已迁移到WeaponUIManager，请使用 weaponUIManager 进行操作");
         }
-        
-        GameObject slotUI = Instantiate(weaponSlotPrefab, parent);
-        
-        // 配置武器槽UI
-        var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
-        if (weaponData != null)
+        else
         {
-            var iconImage = slotUI.GetComponentInChildren<Image>();
-            if (iconImage != null && weaponData.weaponIcon != null)
-            {
-                iconImage.sprite = weaponData.weaponIcon;
-            }
-            
-            var slotButton = slotUI.GetComponent<Button>();
-            if (slotButton != null)
-            {
-                slotButton.onClick.AddListener(() => {
-                    SwitchWeapon(slotIndex);
-                });
-            }
+            Debug.LogError("WeaponUIManager未配置，无法创建武器槽UI");
         }
-        
-        return slotUI;
+        return null;
     }
     
     /// <summary>

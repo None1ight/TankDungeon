@@ -12,7 +12,7 @@ public class EnemySpawnDebugger : EditorWindow
     private int testIterations = 100;
     private Dictionary<NetworkEnemy.EnemyType, int> spawnResults = new Dictionary<NetworkEnemy.EnemyType, int>();
     
-    [MenuItem("Game Tools/敌人生成调试器")]
+    [MenuItem("Tools/敌人生成调试器")]
     public static void ShowWindow()
     {
         GetWindow<EnemySpawnDebugger>("敌人生成调试器");

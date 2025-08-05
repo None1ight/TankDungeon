@@ -100,8 +100,6 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         Patrol,
         Chase,
         Attack,
-        Retreat,//撤退
-        Stunned,//眩晕
         Dead
     }
 
@@ -333,15 +331,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                     currentState = AIState.Idle;
                 }
                 break;
-
-            case AIState.Retreat:
-                // 撤退逻辑，在一定时间后可能返回追逐
-                break;
-
-            case AIState.Stunned:
-                // 眩晕状态处理，时间结束后恢复
-                break;
-
+            
             case AIState.Dead:
                 // 死亡状态不做处理
                 break;
@@ -373,16 +363,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                 // 攻击玩家
                 AttackBehavior();
                 break;
-
-            case AIState.Retreat:
-                // 撤退行为
-                RetreatBehavior();
-                break;
-
-            case AIState.Stunned:
-                // 被眩晕，不执行操作
-                break;
-
+                
             case AIState.Dead:
                 // 死亡状态不做处理
                 break;

@@ -50,7 +50,10 @@ public class WeaponData
     [Header("基本信息")]
     public string weaponName;
     public string weaponID;
+    [Tooltip("基础图标（0级）")]
     public Sprite weaponIcon;
+    [Tooltip("升级图标数组（1级、2级、3级）")]
+    public Sprite[] upgradeIcons = new Sprite[3];
     public GameObject weaponPrefab;
     [Tooltip("武器对应的炮台预制体")]
     public GameObject turretPrefab;
@@ -248,6 +251,63 @@ public class WeaponData
             }
         }
         return Mathf.Max(0.5f, totalLifetime);
+    }
+    
+    /// <summary>
+    /// 获取武器当前等级（基于已获得的升级配件数量）
+    /// </summary>
+    public int GetCurrentWeaponLevel()
+    {
+        int obtainedUpgrades = 0;
+        foreach (var upgrade in availableUpgrades)
+        {
+            if (upgrade.isObtained)
+            {
+                obtainedUpgrades++;
+            }
+        }
+        // 限制在0-3级之间
+        return Mathf.Clamp(obtainedUpgrades, 0, 3);
+    }
+    
+    /// <summary>
+    /// 获取当前等级对应的武器图标
+    /// </summary>
+    public Sprite GetCurrentWeaponIcon()
+    {
+        int currentLevel = GetCurrentWeaponLevel();
+        
+        if (currentLevel == 0)
+        {
+            // 0级使用基础图标
+            return weaponIcon;
+        }
+        else if (currentLevel <= upgradeIcons.Length && upgradeIcons[currentLevel - 1] != null)
+        {
+            // 1-3级使用对应的升级图标
+            return upgradeIcons[currentLevel - 1];
+        }
+        else
+        {
+            // 如果升级图标未设置，使用基础图标
+            return weaponIcon;
+        }
+    }
+    
+    /// <summary>
+    /// 获取武器最大等级
+    /// </summary>
+    public int GetMaxWeaponLevel()
+    {
+        return 3; // 一共三个等级
+    }
+    
+    /// <summary>
+    /// 检查武器是否可以继续升级
+    /// </summary>
+    public bool CanUpgradeWeapon()
+    {
+        return GetCurrentWeaponLevel() < GetMaxWeaponLevel();
     }
 }
 

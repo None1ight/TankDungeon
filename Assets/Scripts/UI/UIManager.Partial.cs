@@ -16,8 +16,7 @@ public partial class UIManager :MonoBehaviour{
     
     [Header("游戏UI")]
     public GameObject gameUIPanel;
-    public Text levelText;
-    public Text scoreText;
+
     public Slider healthBar;
 
     [Header("暂停UI")]
@@ -51,14 +50,8 @@ public partial class UIManager :MonoBehaviour{
     public Button settingBackButton;
 
     
-    [Header("武器系统UI")]
-    public GameObject weaponUIPanel;           // 武器UI面板
-    public Text weaponStatusText;              // 武器状态文本
-    public Button[] weaponSwitchButtons;       // 武器切换按钮数组
-    public Button reloadButton;                // 装弹按钮
-    public Slider reloadProgressBar;           // 装弹进度条
-    public Image weaponIcon;                   // 武器图标
-    public Text weaponHintText;                // 武器提示文本
+    [Header("武器系统UI管理器")]
+    public WeaponUIManager weaponUIManager;     // 武器UI管理器引用
     
     [Header("商店系统UI管理器")]
     public WeaponShopUIManager weaponShopUIManager; // 商店UI管理器引用
@@ -86,11 +79,8 @@ public partial class UIManager :MonoBehaviour{
     public Text beingRevivedProcessText;              // 被救援提示文本
     public Slider beingRevivedProgressBar;     // 被救援进度条
     
-    [Header("UI预制体配置 - 武器UI")]
-    public GameObject weaponSlotPrefab;        // 武器槽预制体
-    public GameObject weaponIconPrefab;        // 武器图标预制体
-    public GameObject weaponInfoPrefab;        // 武器信息预制体
-    public GameObject reloadProgressPrefab;    // 装弹进度预制体
+    [Header("UI预制体配置 - 武器UI已迁移")]
+    // 武器UI预制体已迁移到WeaponUIManager中管理
     
     [Header("UI预制体配置 - 升级UI")]
     public GameObject upgradeOptionPrefab_Dynamic;     // 升级选项预制体（动态创建用）

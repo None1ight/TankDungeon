@@ -15,11 +15,11 @@ public class WeaponConfigAsset : ScriptableObject
     [Tooltip("唯一标识符，不能重复")]
     public string weaponID = "weapon_001";
     
-    [Tooltip("武器在UI中显示的图标")]
+    [Tooltip("武器基础图标（0级）")]
     public Sprite weaponIcon;
     
-    [Tooltip("武器的3D模型预制体")]
-    public GameObject weaponPrefab;
+    [Tooltip("武器升级图标数组（1级、2级、3级）")]
+    public Sprite[] upgradeIcons = new Sprite[3];
     
     [Tooltip("武器对应的炮台预制体")]
     public GameObject turretPrefab;
@@ -126,7 +126,7 @@ public class WeaponConfigAsset : ScriptableObject
             weaponName = this.weaponName,
             weaponID = this.weaponID,
             weaponIcon = this.weaponIcon,
-            weaponPrefab = this.weaponPrefab,
+            upgradeIcons = (Sprite[])this.upgradeIcons.Clone(),
             turretPrefab = this.turretPrefab,
             weaponType = this.weaponType,
             bulletPrefab = this.bulletPrefab,
