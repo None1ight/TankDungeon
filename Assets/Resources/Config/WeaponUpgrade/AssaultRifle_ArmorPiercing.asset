@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponUpgradeAsset
   upgradeName: "\u7A7F\u7532\u5F39"
   description: "\u5B50\u5F39\u53EF\u7A7F\u900F\u654C\u4EBA\uFF0C\u4E0E\u5206\u88C2\u5F39\u7EC4\u5408\u5F62\u6210\u7A7F\u900F\u5206\u88C2\u5F39\u5E55"
-  upgradeIcon: {fileID: 0}
+  upgradeIcon: {fileID: 21300000, guid: 45354febd466b46f1b252f1a768c09b1, type: 3}
   upgradeLevel: 1
   maxLevel: 3
   damageBonus: 0

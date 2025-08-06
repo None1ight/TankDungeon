@@ -17,7 +17,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 10a3a8f753fa84b149825ccaa82b7fab, type: 2}
   - {fileID: 11400000, guid: 0a6efbb79965a4dd19da493ec8777d57, type: 2}
   - {fileID: 11400000, guid: 1d8bbd587d3134a739c6ec613b2a554b, type: 2}
-  - {fileID: 11400000, guid: 0ba06d3e100984f40863f5ad4080fcba, type: 2}
   startingWeapons:
   - {fileID: 11400000, guid: 6e54397b8d3fe47b3a9bdffa3415d0d9, type: 2}
   initialPlayerCoins: 1000
@@ -31,5 +30,5 @@ MonoBehaviour:
   unlockAllWeaponsOnStart: 0
   giveMaxCoinsOnStart: 0
   enableDetailedLogging: 1
-  totalWeaponsCount: 0
-  startingWeaponsCount: 0
+  totalWeaponsCount: 4
+  startingWeaponsCount: 1

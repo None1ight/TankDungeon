@@ -56,14 +56,20 @@ public class WeaponPanel : MonoBehaviour
             // 初始化显示
             UpdateWeaponDisplay();
             
-                            // 订阅武器切换事件
-                if (WeaponSwitchManager.Instance != null)
-                {
-                    WeaponSwitchManager.OnWeaponSwitched += OnWeaponSwitched;
-                }
-                
-                // 订阅武器升级事件
-                WeaponUpgradeSystem.OnWeaponUpgraded += OnWeaponUpgraded;
+            // 订阅武器切换事件
+            if (WeaponSwitchManager.Instance != null)
+            {
+                WeaponSwitchManager.OnWeaponSwitched += OnWeaponSwitched;
+                Debug.Log("[WeaponPanel] 已订阅武器切换事件");
+            }
+            else
+            {
+                Debug.LogWarning("[WeaponPanel] WeaponSwitchManager实例不存在，无法订阅武器切换事件");
+            }
+            
+            // 订阅武器升级事件
+            WeaponUpgradeSystem.OnWeaponUpgraded += OnWeaponUpgraded;
+            Debug.Log("[WeaponPanel] 已订阅武器升级事件");
         }
     }
 
@@ -93,6 +99,7 @@ public class WeaponPanel : MonoBehaviour
     /// </summary>
     private void OnWeaponSwitched(string weaponID)
     {
+        Debug.Log($"[WeaponPanel] 接收到武器切换事件: {weaponID}");
         currentWeaponID = weaponID;
         UpdateWeaponDisplay();
     }
@@ -121,41 +128,73 @@ public class WeaponPanel : MonoBehaviour
     /// </summary>
     private void UpdateWeaponDisplay()
     {
-        if (weaponSystem == null) return;
+        Debug.Log($"[WeaponPanel] 开始更新武器显示，当前武器ID: {currentWeaponID}");
+        
+        if (weaponSystem == null) 
+        {
+            Debug.LogWarning("[WeaponPanel] WeaponSystem为空，无法更新武器显示");
+            return;
+        }
 
         var currentWeapon = weaponSystem.CurrentWeapon;
         if (currentWeapon != null)
         {
+            Debug.Log($"[WeaponPanel] 获取到当前武器: {currentWeapon.weaponName} (ID: {currentWeapon.weaponID})");
+            
             // 更新武器图标（使用当前等级对应的图标）
             if (weaponIcon != null)
             {
                 Sprite currentIcon = currentWeapon.GetCurrentWeaponIcon();
-                weaponIcon.sprite = currentIcon != null ? currentIcon : defaultWeaponIcon;
+                if (currentIcon != null)
+                {
+                    weaponIcon.sprite = currentIcon;
+                    Debug.Log($"[WeaponPanel] 更新武器图标成功: {currentWeapon.weaponName}");
+                }
+                else
+                {
+                    weaponIcon.sprite = defaultWeaponIcon;
+                    Debug.LogWarning($"[WeaponPanel] 武器图标为空，使用默认图标: {currentWeapon.weaponName}");
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[WeaponPanel] weaponIcon组件为空");
             }
 
             // 更新武器名称
             if (weaponNameText != null)
             {
                 weaponNameText.text = currentWeapon.weaponName;
+                Debug.Log($"[WeaponPanel] 更新武器名称: {currentWeapon.weaponName}");
+            }
+            else
+            {
+                Debug.LogWarning("[WeaponPanel] weaponNameText组件为空");
             }
 
             // 更新当前武器ID
             currentWeaponID = currentWeapon.weaponID;
+            Debug.Log($"[WeaponPanel] 武器显示更新成功，当前武器: {currentWeapon.weaponName} (ID: {currentWeaponID})");
         }
         else
         {
+            Debug.LogWarning("[WeaponPanel] CurrentWeapon为空，显示默认状态");
+            
             // 没有武器时显示默认状态
             if (weaponIcon != null)
             {
                 weaponIcon.sprite = defaultWeaponIcon;
+                Debug.Log("[WeaponPanel] 显示默认武器图标");
             }
 
             if (weaponNameText != null)
             {
                 weaponNameText.text = "无武器";
+                Debug.Log("[WeaponPanel] 显示无武器文本");
             }
 
             currentWeaponID = "";
+            Debug.Log("[WeaponPanel] 重置当前武器ID为空");
         }
     }
 

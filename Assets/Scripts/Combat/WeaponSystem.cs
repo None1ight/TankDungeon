@@ -214,14 +214,19 @@ public class WeaponSystem : MonoBehaviour
     /// </summary>
     public void SwitchWeapon(int weaponIndex)
     {
+        Debug.Log($"[WeaponSystem] 尝试切换到武器索引: {weaponIndex}, 总装备武器数: {equippedWeaponIDs.Count}");
+        
         if (weaponIndex >= 0 && weaponIndex < equippedWeaponIDs.Count)
         {
+            int previousIndex = currentWeaponIndex;
             currentWeaponIndex = weaponIndex;
+            
+            Debug.Log($"[WeaponSystem] 武器索引从 {previousIndex} 切换到 {currentWeaponIndex}");
             
             var weapon = CurrentWeapon;
             if (weapon != null)
             {
-                Debug.Log($"切换到武器: {weapon.weaponName}");
+                Debug.Log($"[WeaponSystem] 成功切换到武器: {weapon.weaponName} (ID: {weapon.weaponID})");
                 
                 // 通知玩家控制器更新移动速度
                 UpdatePlayerMoveSpeed();
@@ -233,12 +238,26 @@ public class WeaponSystem : MonoBehaviour
                     if (weapon.turretPrefab != null)
                     {
                         playerController.UpdateTurret(weapon.turretPrefab, weapon.weaponID);
+                        Debug.Log($"[WeaponSystem] 更新炮台预制体: {weapon.weaponName}");
                     }
                     
                     // 更新炮台Sprite为当前武器图标
                     playerController.UpdateTurretSprite(weapon.weaponID);
+                    Debug.Log($"[WeaponSystem] 更新炮台Sprite: {weapon.weaponName}");
+                }
+                else
+                {
+                    Debug.LogWarning("[WeaponSystem] playerController为空，无法更新炮台外观");
                 }
             }
+            else
+            {
+                Debug.LogError($"[WeaponSystem] 切换后CurrentWeapon为空，索引: {weaponIndex}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"[WeaponSystem] 无效的武器索引: {weaponIndex}, 有效范围: 0-{equippedWeaponIDs.Count - 1}");
         }
     }
     
@@ -532,6 +551,39 @@ public class WeaponSystem : MonoBehaviour
     public void OnWeaponUnlocked(string weaponID)
     {
         EquipWeapon(weaponID);
+    }
+    
+    /// <summary>
+    /// 切换到指定武器ID
+    /// </summary>
+    public bool SwitchToWeaponByID(string weaponID)
+    {
+        if (string.IsNullOrEmpty(weaponID))
+        {
+            Debug.LogWarning("武器ID不能为空");
+            return false;
+        }
+        
+        // 首先确保武器已装备
+        if (!equippedWeaponIDs.Contains(weaponID))
+        {
+            EquipWeapon(weaponID);
+        }
+        
+        // 找到武器在装备列表中的索引
+        int weaponIndex = equippedWeaponIDs.IndexOf(weaponID);
+        if (weaponIndex >= 0)
+        {
+            // 切换到该武器
+            SwitchWeapon(weaponIndex);
+            Debug.Log($"成功切换到武器: {weaponID}");
+            return true;
+        }
+        else
+        {
+            Debug.LogWarning($"无法切换到武器: {weaponID}，武器未在装备列表中");
+            return false;
+        }
     }
     
     /// <summary>

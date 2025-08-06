@@ -319,26 +319,33 @@ public class WeaponSwitchManager : MonoBehaviourPun
         var weaponSystem = LocalPlayerHelper.GetLocalPlayerWeaponSystem();
         if (weaponSystem != null)
         {
-            // 切换武器
-            weaponSystem.EquipWeapon(weaponID);
-            currentWeaponID = weaponID;
-            
-            // 获取本地玩家并更新炮台Sprite
-            var localPlayer = LocalPlayerHelper.GetLocalPlayer();
-            if (localPlayer != null)
+            // 使用新的切换方法，确保真正切换到指定武器
+            bool switchSuccess = weaponSystem.SwitchToWeaponByID(weaponID);
+            if (switchSuccess)
             {
-                localPlayer.UpdateTurretSprite(weaponID);
+                currentWeaponID = weaponID;
+                
+                // 获取本地玩家并更新炮台Sprite
+                var localPlayer = LocalPlayerHelper.GetLocalPlayer();
+                if (localPlayer != null)
+                {
+                    localPlayer.UpdateTurretSprite(weaponID);
+                }
+                
+                // 触发事件通知UI更新
+                OnWeaponSwitched?.Invoke(weaponID);
+                
+                Debug.Log($"武器已切换为: {weaponID}");
+                
+                // 播放音效
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayRandomUpgradeSound();
+                }
             }
-            
-            // 触发事件
-            OnWeaponSwitched?.Invoke(weaponID);
-            
-            Debug.Log($"武器已切换为: {weaponID}");
-            
-            // 播放音效
-            if (AudioManager.Instance != null)
+            else
             {
-                AudioManager.Instance.PlayRandomUpgradeSound();
+                Debug.LogError($"武器切换失败: {weaponID}");
             }
         }
         else
