@@ -26,6 +26,16 @@ public class Bullet : MonoBehaviourPun
     public GameObject bounceEffect;
     public LayerMask hitLayers = -1;
 
+    public enum BulletSource
+    {
+        Player,    // 玩家发射的子弹
+        Enemy,     // 敌人发射的子弹
+        Unknown    // 未知来源（默认）
+    }
+    
+    [Header("子弹来源类型")]
+    public BulletSource bulletSource = BulletSource.Unknown;
+
     private Rigidbody2D rb;
     private int ownerID = -1;
     private Vector2 direction;
@@ -67,9 +77,33 @@ public class Bullet : MonoBehaviourPun
         speed = bulletSpeed;
         damage = bulletDamage;
         ownerID = shooterID;
+        
+        // 自动判断子弹来源类型
+        if (shooterID > 0)
+        {
+            bulletSource = BulletSource.Player;
+        }
+        else
+        {
+            bulletSource = BulletSource.Enemy;
+        }
+        
         // direction 必须由 SetDirection 设置
         // 不在这里设置 velocity
-        Debug.Log($"子弹初始化 - 速度: {speed}, 伤害: {damage}, 射击者: {ownerID}, 网络: {isNetworkBullet}");
+        Debug.Log($"子弹初始化 - 速度: {speed}, 伤害: {damage}, 射击者: {ownerID}, 来源: {bulletSource}, 网络: {isNetworkBullet}");
+    }
+    
+    /// <summary>
+    /// 初始化子弹（带来源类型）
+    /// </summary>
+    public void Initialize(float bulletSpeed, float bulletDamage, int shooterID, BulletSource source)
+    {
+        speed = bulletSpeed;
+        damage = bulletDamage;
+        ownerID = shooterID;
+        bulletSource = source;
+        
+        Debug.Log($"子弹初始化 - 速度: {speed}, 伤害: {damage}, 射击者: {ownerID}, 来源: {bulletSource}, 网络: {isNetworkBullet}");
     }
 
     /// <summary>
@@ -160,7 +194,7 @@ public class Bullet : MonoBehaviourPun
             return;
         }
         
-        Debug.Log($"[碰撞处理] {other.gameObject.name} 通过层级检查");
+        // Debug.Log($"[碰撞处理] {other.gameObject.name} 通过层级检查");
         
         // 避免击中自己
         PlayerController player = other.GetComponent<PlayerController>();
@@ -189,11 +223,23 @@ public class Bullet : MonoBehaviourPun
             Debug.Log($"[敌人碰撞] {other.gameObject.name} 没有 NetworkEnemy 组件");
         }
         
-        // 处理玩家碰撞
+        // 处理玩家碰撞 - 智能队友保护
         if (player != null && player.playerID != ownerID)
         {
-            HandlePlayerCollision(player);
-            return;
+            // 检查是否是玩家射击的子弹（通过ownerID判断）
+            if (IsPlayerBullet())
+            {
+                // 玩家的子弹不应该伤害其他玩家（队友保护）
+                Debug.Log($"[队友保护] 玩家子弹击中队友 {player.name}，不造成伤害");
+                return;
+            }
+            else
+            {
+                // 敌人的子弹可以伤害玩家
+                Debug.Log($"[敌人攻击] 敌人子弹击中玩家 {player.name}，造成伤害");
+                HandlePlayerCollision(player);
+                return;
+            }
         }
     }
     
@@ -343,6 +389,26 @@ public class Bullet : MonoBehaviourPun
         {
             DestroyBullet();
         }
+    }
+    
+    /// <summary>
+    /// 判断子弹是否来自玩家（而不是敌人）
+    /// </summary>
+    private bool IsPlayerBullet()
+    {
+        // 优先使用明确的子弹来源标识
+        if (bulletSource == BulletSource.Player)
+        {
+            return true;
+        }
+        else if (bulletSource == BulletSource.Enemy)
+        {
+            return false;
+        }
+        
+        // 如果来源未知，则通过ownerID判断
+        // 玩家ID通常是正数（从1开始），敌人使用负数或0
+        return ownerID > 0;
     }
     
     private bool IsInLayerMask(GameObject obj, LayerMask layerMask)

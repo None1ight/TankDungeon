@@ -15,7 +15,7 @@ MonoBehaviour:
   itemID: floating_gun
   itemName: "\u6D6E\u6E38\u70AE"
   description: "\u53EC\u55242\u4E2A\u6D6E\u6E38\u70AE\u53F0\uFF0C\u6BCF\u4E2A\u9020\u62105\u70B9\u4F24\u5BB3\uFF0C\u653B\u51FB\u9891\u73871\u53D1/\u79D2\u3002\u5347\u7EA7\u65F6\u589E\u52A0\u70AE\u53F0\u6570\u91CF\uFF0C\u4E09\u7EA7\u65F6\u653B\u51FB\u9644\u5E2610%\u51CF\u901F\u6548\u679C\u3002"
-  itemIcon: {fileID: 0}
+  itemIcon: {fileID: 21300000, guid: aabd046a6faca45b1b5e224668e01636, type: 3}
   itemType: 4
   rarity: 3
   effects:

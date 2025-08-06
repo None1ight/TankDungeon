@@ -271,6 +271,43 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
+    /// 恢复到满血状态（用于关卡切换）
+    /// </summary>
+    public void RestoreToFullHealth()
+    {
+        if (isDead && playerController != null) 
+        {
+            // 如果玩家已死亡，先复活
+            playerController.Revive();
+        }
+        
+        float oldHealth = currentHealth;
+        currentHealth = maxHealth;
+        
+        Debug.Log($"玩家 {playerController?.playerID} 恢复到满血 - 原生命值: {oldHealth}, 新生命值: {currentHealth}");
+        
+        // 立即更新UI
+        UpdateUI();
+        
+        // 如果是网络玩家，同步状态
+        if (photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SyncHealthRestore", RpcTarget.Others, currentHealth);
+        }
+    }
+    
+    /// <summary>
+    /// 同步血量恢复状态到其他客户端
+    /// </summary>
+    [PunRPC]
+    void SyncHealthRestore(float newHealth)
+    {
+        currentHealth = newHealth;
+        UpdateUI();
+        Debug.Log($"[网络同步] 玩家 {playerController?.playerID} 血量恢复到: {currentHealth}");
+    }
+    
+    /// <summary>
     /// 恢复护盾
     /// </summary>
     public void RestoreShield(float amount)
@@ -391,13 +428,13 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 更新UI显示死亡状态
         UpdateUI();
         
-        // === 第二阶段：禁用控制和输入 ===
+        // === 第二阶段：应用死亡状态（不完全禁用控制，允许缓慢移动）===
         if (playerController != null)
         {
-            // 禁用玩家控制但不立即销毁
-            playerController.SetControlEnabled(false);
+            // 调用PlayerController的Die方法，这会设置死亡状态而不是完全禁用控制
+            playerController.Die();
             
-            // 停止所有移动
+            // 停止当前移动，但不禁用Rigidbody
             Rigidbody2D rb = playerController.GetComponent<Rigidbody2D>();
             if (rb != null)
             {
@@ -590,7 +627,8 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 恢复PlayerController状态
         if (playerController != null)
         {
-            playerController.SetControlEnabled(true);
+            // 调用PlayerController的Revive方法
+            playerController.Revive();
         }
         
         // === 第二阶段：恢复视觉效果 ===
@@ -954,8 +992,8 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         gameObject.tag = "DeathPlayer";
         Debug.Log($"[网络同步] 玩家 {playerController?.playerID} 标签已修改为 DeathPlayer");
         
-        // 通知玩家控制器
-        if (playerController != null)
+        // 通知玩家控制器（只在远程客户端调用，因为本地已经在Die()方法中调用过了）
+        if (playerController != null && !photonView.IsMine)
         {
             playerController.Die();
         }
@@ -990,7 +1028,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 恢复PlayerController状态  
         if (playerController != null)
         {
-            playerController.SetControlEnabled(true);
+            playerController.Revive();
         }
         
         // 设置位置
@@ -1008,7 +1046,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 确保控制器状态正确
         if (playerController != null)
         {
-            playerController.SetControlEnabled(true);
+            playerController.Revive();
         }
         
         // 强制更新UI显示血量

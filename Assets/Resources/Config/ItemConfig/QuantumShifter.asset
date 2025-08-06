@@ -15,7 +15,7 @@ MonoBehaviour:
   itemID: quantum_shifter
   itemName: "\u91CF\u5B50\u6298\u8DC3\u5668"
   description: "\u5927\u5E45\u51B2\u51FB\u540E\u751F\u62105\u79D2\u6B8B\u5F71\uFF0C\u5177\u6709200%\u4EC7\u6068\u503C\u3002\u5347\u7EA7\u540E\u6B8B\u5F71\u6301\u7EED\u65F6\u95F4+2\u79D2\u3002"
-  itemIcon: {fileID: 0}
+  itemIcon: {fileID: 21300000, guid: ee0bd6510fdc5489fa7c9eaf3c9fefc9, type: 3}
   itemType: 0
   rarity: 4
   effects:

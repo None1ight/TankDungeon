@@ -368,14 +368,18 @@ public class WeaponShopSystem : MonoBehaviour
             return false;
         }
         
-        if (WeaponUpgradeSystem.Instance.playerCoins < item.price)
+        if (!WeaponUpgradeSystem.Instance.HasEnoughCoins(item.price))
         {
             Debug.LogWarning("金币不足");
             return false;
         }
         
         // 扣除金币
-        WeaponUpgradeSystem.Instance.playerCoins -= item.price;
+        if (!WeaponUpgradeSystem.Instance.SpendCoins(item.price))
+        {
+            Debug.LogWarning("金币扣除失败");
+            return false;
+        }
         item.isPurchased = true;
         
         // 处理购买逻辑
@@ -401,7 +405,7 @@ public class WeaponShopSystem : MonoBehaviour
         if (!purchaseSuccess)
         {
             // 退还金币
-            WeaponUpgradeSystem.Instance.playerCoins += item.price;
+            WeaponUpgradeSystem.Instance.AddCoins(item.price);
             item.isPurchased = false;
             Debug.LogWarning("购买失败，已退还金币");
         }
@@ -467,16 +471,23 @@ public class WeaponShopSystem : MonoBehaviour
     /// </summary>
     public bool RefreshShopWithCost()
     {
-        if (WeaponUpgradeSystem.Instance.playerCoins < dailyRefreshCost)
+        if (!WeaponUpgradeSystem.Instance.HasEnoughCoins(dailyRefreshCost))
         {
             Debug.LogWarning("金币不足以刷新商店");
             return false;
         }
         
-        WeaponUpgradeSystem.Instance.playerCoins -= dailyRefreshCost;
-        RefreshShop();
-        Debug.Log($"已付费刷新商店，消耗金币: {dailyRefreshCost}");
-        return true;
+        if (WeaponUpgradeSystem.Instance.SpendCoins(dailyRefreshCost))
+        {
+            RefreshShop();
+            Debug.Log($"已付费刷新商店，消耗金币: {dailyRefreshCost}");
+            return true;
+        }
+        else
+        {
+            Debug.LogWarning("金币扣除失败，无法刷新商店");
+            return false;
+        }
     }
     
     /// <summary>

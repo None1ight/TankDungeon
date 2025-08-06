@@ -1,0 +1,198 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// 商店触发器 - 使用OnTrigger2D检测玩家进入/离开范围
+/// 只负责触发逻辑，UI管理交给UIManager和WeaponShopUIManager
+/// </summary>
+[RequireComponent(typeof(CircleCollider2D))]
+public class ShopTrigger : MonoBehaviour
+{
+    [Header("触发器设置")] [Tooltip("玩家标签")] public string playerTag = "Player";
+    
+    [Header("输入控制")] [Tooltip("打开商店的快捷键")] public KeyCode openShopKey = KeyCode.E;
+
+    [Tooltip("是否启用键盘快捷键")] public bool enableKeyboardInput = true;
+
+    [Header("调试设置")] [Tooltip("是否显示触发范围的线框")]
+    public bool showDebugWireframe = true;
+
+    [Tooltip("线框颜色")] public Color wireframeColor = Color.yellow;
+
+    // 私有变量
+    private bool playerInRange = false;
+    private WeaponShopUIManager shopUIManager;
+    private Button shopButton;
+    private CircleCollider2D triggerCollider;
+
+    private void Start()
+    {
+        // 获取商店UI管理器引用
+        shopUIManager = UIManager.Instance?.weaponShopUIManager;
+        if (shopUIManager == null)
+        {
+            Debug.LogWarning("ShopTrigger: 未找到WeaponShopUIManager组件");
+        }
+
+        // 设置Collider2D
+        SetupTriggerCollider();
+
+        shopButton = UIManager.Instance.toggleShopButton;
+
+        if (shopButton == null)
+            Debug.LogError("toggleShopButton在UIManager中未配置");
+
+        // 初始化按钮状态（不重新绑定事件，保持UIManager的逻辑）
+        if (shopButton != null)
+        {
+            shopButton.gameObject.SetActive(false);
+        }
+        else
+        {
+            Debug.LogWarning("ShopTrigger: toggleShopButton在UIManager中未配置");
+        }
+    }
+
+    /// <summary>
+    /// 设置触发器Collider
+    /// </summary>
+    private void SetupTriggerCollider()
+    {
+        triggerCollider = GetComponent<CircleCollider2D>();
+        if (triggerCollider == null)
+        {
+            triggerCollider = gameObject.AddComponent<CircleCollider2D>();
+        }
+
+        triggerCollider.isTrigger = true;
+        triggerCollider.radius = 3f; // 默认半径
+    }
+
+    private void Update()
+    {
+        HandleKeyboardInput();
+    }
+
+    /// <summary>
+    /// 处理键盘输入
+    /// </summary>
+    private void HandleKeyboardInput()
+    {
+        if (!enableKeyboardInput || !playerInRange) return;
+
+        // 检查是否按下开店快捷键，直接使用现有的ToggleShopDisplay逻辑
+        if (Input.GetKeyDown(openShopKey))
+        {
+            if (shopUIManager != null)
+            {
+                shopUIManager.ToggleShopDisplay();
+
+                // 根据商店状态更新按钮显示
+                if (shopUIManager.IsShopDisplayed())
+                {
+                    HideOpenShopButton();
+                }
+            }
+        }
+    }
+
+    #region 2D Trigger Events
+
+    /// <summary>
+    /// 玩家进入触发器范围
+    /// </summary>
+    private void OnTriggerEnter2D(Collider2D other)
+    {
+        if (other.CompareTag(playerTag))
+        {
+            playerInRange = true;
+            OnPlayerEnterRange();
+        }
+    }
+
+    /// <summary>
+    /// 玩家离开触发器范围
+    /// </summary>
+    private void OnTriggerExit2D(Collider2D other)
+    {
+        if (other.CompareTag(playerTag))
+        {
+            playerInRange = false;
+            OnPlayerExitRange();
+        }
+    }
+
+    #endregion
+
+    /// <summary>
+    /// 玩家进入范围
+    /// </summary>
+    private void OnPlayerEnterRange()
+    {
+        Debug.Log("玩家进入商店触发范围");
+
+        // 只有在商店未打开时才显示按钮
+        if (shopUIManager != null && !shopUIManager.IsShopDisplayed())
+        {
+            ShowOpenShopButton();
+        }
+    }
+
+    /// <summary>
+    /// 玩家离开范围
+    /// </summary>
+    private void OnPlayerExitRange()
+    {
+        Debug.Log("玩家离开商店触发范围");
+
+        // 隐藏打开商店的按钮
+        HideOpenShopButton();
+
+        // 如果商店是打开的，关闭它
+        if (shopUIManager != null && shopUIManager.IsShopDisplayed())
+        {
+            shopUIManager.HideShop();
+        }
+    }
+
+    /// <summary>
+    /// 显示商店按钮
+    /// </summary>
+    private void ShowOpenShopButton()
+    {
+        if (shopButton != null)
+        {
+            shopButton.gameObject.SetActive(true);
+        }
+    }
+
+    /// <summary>
+    /// 隐藏商店按钮
+    /// </summary>
+    private void HideOpenShopButton()
+    {
+        if (shopButton != null)
+        {
+            shopButton.gameObject.SetActive(false);
+        }
+    }
+
+
+
+    /// <summary>
+    /// 商店关闭时的回调 - 需要在商店UI管理器中调用此方法
+    /// </summary>
+    public void OnShopClosed()
+    {
+        // 如果玩家仍在范围内，重新显示按钮
+        if (playerInRange)
+        {
+            ShowOpenShopButton();
+        }
+    }
+
+
+
+
+}

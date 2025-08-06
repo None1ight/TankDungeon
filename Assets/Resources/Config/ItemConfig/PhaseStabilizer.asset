@@ -15,7 +15,7 @@ MonoBehaviour:
   itemID: phase_stabilizer
   itemName: "\u76F8\u4F4D\u7A33\u5B9A\u5668"
   description: "\u6BCF2\u4E2A\u6D6E\u6E38\u70AE\u589E\u52A05%\u66B4\u51FB\u7387\uFF0C\u4E0A\u965015%\u3002\u5347\u7EA7\u540E\u4E0A\u9650\u63D0\u5347\u81F320%\u3002"
-  itemIcon: {fileID: 0}
+  itemIcon: {fileID: 21300000, guid: 12d78b494d80046b2b38248bc96673f8, type: 3}
   itemType: 0
   rarity: 2
   effects:

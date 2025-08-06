@@ -26,7 +26,7 @@ public class DungeonGenerator : MonoBehaviour
     
     [Header("地牢设置")]
     public int roomCount = 8;
-    public Vector2 roomSize = new Vector2(30f, 16f);
+    public Vector2 roomSizeDrawGizmos = new Vector2(30f, 16f);
     public float roomSpacing = 35f;
     
     [Header("摄像头设置")]
@@ -335,6 +335,6 @@ public class DungeonGenerator : MonoBehaviour
     // 可视化调试
     private void OnDrawGizmos()
     {
-        debugger?.DrawGizmos(roomSize);
+        debugger?.DrawGizmos(roomSizeDrawGizmos);
     }
 } 

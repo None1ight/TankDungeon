@@ -86,7 +86,7 @@ MonoBehaviour:
   bounceEffect: {fileID: 0}
   hitLayers:
     serializedVersion: 2
-    m_Bits: 407
+    m_Bits: 8599
 --- !u!212 &6007076275483373375
 SpriteRenderer:
   m_ObjectHideFlags: 0

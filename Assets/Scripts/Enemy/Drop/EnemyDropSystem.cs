@@ -35,9 +35,61 @@ public class EnemyDropSystem : MonoBehaviourPun
     public float healthDropChance = 0.1f; // 生命掉落概率
     public float healthDropAmount = 20f; // 生命掉落量
     
+    // 添加敌人类型特定掉落配置 - 在Inspector中可见
+    [Header("敌人类型掉落配置")]
+    [SerializeField] private DropProfile basicEnemyProfile = new DropProfile
+    {
+        dropChanceMultiplier = 1f,
+        weaponDropBonus = 0f,
+        upgradeDropBonus = 0f,
+        coinMin = 0,
+        coinMax = 5,
+        healthDropBonus = 0f
+    };
+    
+    [SerializeField] private DropProfile fastEnemyProfile = new DropProfile
+    {
+        dropChanceMultiplier = 1.2f,
+        weaponDropBonus = 0.05f,
+        upgradeDropBonus = 0.1f,
+        coinMin = 3,
+        coinMax = 8,
+        healthDropBonus = 0.05f
+    };
+    
+    [SerializeField] private DropProfile tankEnemyProfile = new DropProfile
+    {
+        dropChanceMultiplier = 1.5f,
+        weaponDropBonus = 0.1f,
+        upgradeDropBonus = 0.15f,
+        coinMin = 5,
+        coinMax = 15,
+        healthDropBonus = 0.1f
+    };
+    
+    [SerializeField] private DropProfile rangedEnemyProfile = new DropProfile
+    {
+        dropChanceMultiplier = 1.3f,
+        weaponDropBonus = 0.15f,
+        upgradeDropBonus = 0.2f,
+        coinMin = 8,
+        coinMax = 12,
+        healthDropBonus = 0.05f
+    };
+    
+    [SerializeField] private DropProfile bossEnemyProfile = new DropProfile
+    {
+        dropChanceMultiplier = 3f,
+        weaponDropBonus = 0.3f,
+        upgradeDropBonus = 0.5f,
+        coinMin = 30,
+        coinMax = 100,
+        healthDropBonus = 0.5f
+    };
+
     [Header("调试")]
     public bool showDropCalculations = false; // 显示掉落计算详情
-    public bool guaranteedDropForTesting = false; // 测试模式：保证掉落
+    public bool guaranteedDropForTesting = true; // 测试模式：保证掉落
     
     private Dictionary<string, GameObject> prefabCache = new Dictionary<string, GameObject>();
     private Dictionary<NetworkEnemy.EnemyType, DropProfile> dropProfiles = new Dictionary<NetworkEnemy.EnemyType, DropProfile>();
@@ -47,12 +99,30 @@ public class EnemyDropSystem : MonoBehaviourPun
     [System.Serializable]
     public class DropProfile
     {
+        [Header("掉落倍率")]
+        [Range(0f, 5f)]
+        [Tooltip("掉落概率倍数")]
         public float dropChanceMultiplier = 1f;
+        
+        [Header("掉落加成")]
+        [Range(0f, 1f)]
+        [Tooltip("武器掉落概率加成")]
         public float weaponDropBonus = 0f;
+        
+        [Range(0f, 1f)]
+        [Tooltip("升级掉落概率加成")]
         public float upgradeDropBonus = 0f;
-        public float coinMin = 0;
-        public float coinMax = 0;
+        
+        [Range(0f, 1f)]
+        [Tooltip("生命掉落概率加成")]
         public float healthDropBonus = 0f;
+        
+        [Header("金币掉落范围")]
+        [Tooltip("最小金币数量")]
+        public float coinMin = 0;
+        
+        [Tooltip("最大金币数量")]
+        public float coinMax = 0;
     }
     
     private void Awake()
@@ -70,10 +140,34 @@ public class EnemyDropSystem : MonoBehaviourPun
         InitializeDropProfiles();
     }
     
+    /// <summary>
+    /// 初始化掉落配置 - 从Inspector配置中读取
+    /// </summary>
     private void InitializeDropProfiles()
     {
-        // 为不同类型敌人设置掉落配置
-        dropProfiles[NetworkEnemy.EnemyType.Basic] = new DropProfile 
+        // 从Inspector中的配置赋值到字典
+        dropProfiles[NetworkEnemy.EnemyType.Basic] = basicEnemyProfile;
+        dropProfiles[NetworkEnemy.EnemyType.Fast] = fastEnemyProfile;
+        dropProfiles[NetworkEnemy.EnemyType.Tank] = tankEnemyProfile;
+        dropProfiles[NetworkEnemy.EnemyType.Ranged] = rangedEnemyProfile;
+        dropProfiles[NetworkEnemy.EnemyType.Boss] = bossEnemyProfile;
+        
+        Debug.Log("掉落配置已从Inspector加载完成");
+    }
+    
+    // 添加运行时更新配置的方法
+    [ContextMenu("更新掉落配置")]
+    public void UpdateDropProfiles()
+    {
+        InitializeDropProfiles();
+        Debug.Log("掉落配置已更新");
+    }
+    
+    // 添加重置为默认值的方法
+    [ContextMenu("重置为默认配置")]
+    public void ResetToDefaultProfiles()
+    {
+        basicEnemyProfile = new DropProfile
         { 
             dropChanceMultiplier = 1f,
             weaponDropBonus = 0f,
@@ -83,7 +177,7 @@ public class EnemyDropSystem : MonoBehaviourPun
             healthDropBonus = 0f
         };
         
-        dropProfiles[NetworkEnemy.EnemyType.Fast] = new DropProfile 
+        fastEnemyProfile = new DropProfile
         { 
             dropChanceMultiplier = 1.2f,
             weaponDropBonus = 0.05f,
@@ -93,7 +187,7 @@ public class EnemyDropSystem : MonoBehaviourPun
             healthDropBonus = 0.05f
         };
         
-        dropProfiles[NetworkEnemy.EnemyType.Tank] = new DropProfile 
+        tankEnemyProfile = new DropProfile
         { 
             dropChanceMultiplier = 1.5f,
             weaponDropBonus = 0.1f,
@@ -103,7 +197,7 @@ public class EnemyDropSystem : MonoBehaviourPun
             healthDropBonus = 0.1f
         };
         
-        dropProfiles[NetworkEnemy.EnemyType.Ranged] = new DropProfile 
+        rangedEnemyProfile = new DropProfile
         { 
             dropChanceMultiplier = 1.3f,
             weaponDropBonus = 0.15f,
@@ -113,7 +207,7 @@ public class EnemyDropSystem : MonoBehaviourPun
             healthDropBonus = 0.05f
         };
         
-        dropProfiles[NetworkEnemy.EnemyType.Boss] = new DropProfile 
+        bossEnemyProfile = new DropProfile
         { 
             dropChanceMultiplier = 3f,
             weaponDropBonus = 0.3f,
@@ -122,6 +216,9 @@ public class EnemyDropSystem : MonoBehaviourPun
             coinMax = 100,
             healthDropBonus = 0.5f
         };
+        
+        InitializeDropProfiles();
+        Debug.Log("掉落配置已重置为默认值");
     }
     
     /// <summary>
@@ -155,30 +252,33 @@ public class EnemyDropSystem : MonoBehaviourPun
         Vector3 dropPosition = new Vector3(posX, posY, 0);
         NetworkEnemy.EnemyType enemyType = (NetworkEnemy.EnemyType)enemyTypeInt;
         
-        // 主机处理实际掉落逻辑
-        if (PhotonNetwork.IsMasterClient)
+        // 每个客户端独立生成掉落物，不需要网络同步
+        Debug.Log($"[掉落RPC] 收到掉落生成请求: 敌人等级={enemyLevel}, 类型={enemyType}, 精英={isElite}, 位置={dropPosition}");
+        
+        // 计算掉落几率
+        float dropChance = CalculateDropChance(enemyLevel, enemyType, isElite);
+        Debug.Log($"[掉落RPC] 掉落概率计算: {dropChance}, 测试模式: {guaranteedDropForTesting}");
+        
+        // 测试模式或随机判定成功则生成掉落物
+        if (guaranteedDropForTesting || Random.value <= dropChance)
         {
-            // 计算掉落几率
-            float dropChance = CalculateDropChance(enemyLevel, enemyType, isElite);
-            
-            // 测试模式或随机判定成功则生成掉落物
-            if (guaranteedDropForTesting || Random.value <= dropChance)
-            {
-                GenerateDropItem(dropPosition, enemyLevel, enemyType, isElite);
-            }
-            
-            // 几乎必定掉落一些金币
-            if (Random.value <= coinDropChance || guaranteedDropForTesting)
-            {
-                GenerateCoinDrop(dropPosition, enemyLevel, enemyType, isElite);
-            }
-            
-            // 小概率掉落生命
-            if ((Random.value <= healthDropChance * (isElite ? 2 : 1)) || 
-                (guaranteedDropForTesting && Random.value > 0.5f))
-            {
-                GenerateHealthDrop(dropPosition);
-            }
+            Debug.Log("[掉落RPC] 生成武器/升级掉落物");
+            GenerateDropItemLocal(dropPosition, enemyLevel, enemyType, isElite);
+        }
+        
+        // 几乎必定掉落一些金币
+        if (Random.value <= coinDropChance || guaranteedDropForTesting)
+        {
+            Debug.Log("[掉落RPC] 生成金币掉落物");
+            GenerateCoinDropLocal(dropPosition, enemyLevel, enemyType, isElite);
+        }
+        
+        // 小概率掉落生命
+        if ((Random.value <= healthDropChance * (isElite ? 2 : 1)) || 
+            (guaranteedDropForTesting && Random.value > 0.5f))
+        {
+            Debug.Log("[掉落RPC] 生成生命掉落物");
+            GenerateHealthDropLocal(dropPosition);
         }
         
         // 所有客户端都显示掉落特效
@@ -636,4 +736,399 @@ public class EnemyDropSystem : MonoBehaviourPun
         public WeaponData weapon;
         public WeaponUpgrade upgrade;
     }
+    
+    #region 本地掉落物生成方法（每个客户端独立生成）
+    
+    /// <summary>
+    /// 本地生成主要掉落物（武器或升级）
+    /// </summary>
+    private void GenerateDropItemLocal(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
+    {
+        // 决定掉落武器还是升级配件
+        bool dropWeapon = Random.value > upgradeDropChance;
+        
+        if (dropWeapon)
+        {
+            GenerateWeaponDropLocal(position, enemyLevel, enemyType, isElite);
+        }
+        else
+        {
+            GenerateUpgradeDropLocal(position, enemyLevel, enemyType, isElite);
+        }
+    }
+    
+    /// <summary>
+    /// 本地生成武器掉落
+    /// </summary>
+    private void GenerateWeaponDropLocal(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
+    {
+        Debug.Log($"[武器掉落生成] 开始生成武器掉落物");
+        
+        if (WeaponUpgradeSystem.Instance == null)
+        {
+            Debug.LogError("[武器掉落生成] WeaponUpgradeSystem.Instance为空！请确保场景中有WeaponUpgradeSystem组件！");
+            return;
+        }
+        
+        if (weaponDropPrefab == null)
+        {
+            // 尝试从Resources加载
+            weaponDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/WeaponDropItem");
+            if (weaponDropPrefab == null)
+            {
+                Debug.LogError("[武器掉落生成] weaponDropPrefab为空且无法从Resources加载！");
+                return;
+            }
+            Debug.Log("[武器掉落生成] 从Resources加载了武器掉落预制体");
+        }
+        
+        if (WeaponUpgradeSystem.Instance.allWeapons == null)
+        {
+            Debug.LogError("[武器掉落生成] allWeapons列表为空！");
+            return;
+        }
+        
+        Debug.Log($"[武器掉落生成] 可用武器数量: {WeaponUpgradeSystem.Instance.allWeapons.Count}");
+        
+        // 筛选可以掉落的武器
+        List<WeaponData> possibleWeapons = new List<WeaponData>();
+        
+        foreach (var weapon in WeaponUpgradeSystem.Instance.allWeapons)
+        {
+            if (weapon != null)
+            {
+                Debug.Log($"[武器掉落生成] 添加武器: {weapon.weaponName} (ID: {weapon.weaponID})");
+                possibleWeapons.Add(weapon);
+            }
+        }
+        
+        Debug.Log($"[武器掉落生成] 筛选后可用武器数量: {possibleWeapons.Count}");
+        
+        if (possibleWeapons.Count > 0)
+        {
+            WeaponData selectedWeapon = possibleWeapons[Random.Range(0, possibleWeapons.Count)];
+            Debug.Log($"[武器掉落生成] 选择武器: {selectedWeapon.weaponName} (ID: {selectedWeapon.weaponID})");
+            
+            // 本地实例化武器掉落物
+            GameObject dropObj = Instantiate(weaponDropPrefab, position, Quaternion.identity);
+            Debug.Log($"[掉落生成] 武器掉落物实例化完成: {dropObj.name} 位置: {position}");
+            
+            // 设置武器信息
+            WeaponDropItem dropItem = dropObj.GetComponent<WeaponDropItem>();
+            if (dropItem != null)
+            {
+                Debug.Log($"[掉落生成] 找到WeaponDropItem组件，设置武器ID: {selectedWeapon.weaponID}");
+                dropItem.SetWeaponID(selectedWeapon.weaponID);
+                
+                // 检查碰撞器设置
+                Collider2D collider = dropObj.GetComponent<Collider2D>();
+                if (collider != null)
+                {
+                    Debug.Log($"[掉落生成] 碰撞器状态: enabled={collider.enabled}, isTrigger={collider.isTrigger}");
+                }
+                else
+                {
+                    Debug.LogError("[掉落生成] 武器掉落物缺少Collider2D组件！");
+                }
+            }
+            else
+            {
+                Debug.LogError("[掉落生成] 武器掉落物缺少WeaponDropItem组件！");
+            }
+            
+            Debug.Log($"本地生成武器掉落: {selectedWeapon.weaponName} 位置: {position}");
+        }
+        else
+        {
+            Debug.LogWarning("[武器掉落生成] 没有可用的武器进行掉落！");
+        }
+    }
+    
+    /// <summary>
+    /// 本地生成升级掉落
+    /// </summary>
+    private void GenerateUpgradeDropLocal(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
+    {
+        if (WeaponUpgradeSystem.Instance == null) return;
+        
+        if (upgradeDropPrefab == null)
+        {
+            upgradeDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/UpgradeDropItem");
+            if (upgradeDropPrefab == null)
+            {
+                Debug.LogError("[升级掉落生成] upgradeDropPrefab为空且无法从Resources加载！");
+                return;
+            }
+        }
+        
+        // 简化升级掉落逻辑，随机选择一个可用的升级
+        List<UpgradeCandidate> upgradeCandidates = new List<UpgradeCandidate>();
+        
+        // 从所有武器中随机选择升级
+        foreach (var weapon in WeaponUpgradeSystem.Instance.allWeapons)
+        {
+            if (weapon != null && weapon.availableUpgrades != null)
+            {
+                foreach (var upgrade in weapon.availableUpgrades)
+                {
+                    upgradeCandidates.Add(new UpgradeCandidate
+                    {
+                        weapon = weapon,
+                        upgrade = upgrade
+                    });
+                }
+            }
+        }
+        
+        if (upgradeCandidates.Count > 0)
+        {
+            UpgradeCandidate selected = upgradeCandidates[Random.Range(0, upgradeCandidates.Count)];
+            
+            // 本地实例化升级掉落物
+            GameObject dropObj = Instantiate(upgradeDropPrefab, position, Quaternion.identity);
+            
+            // 设置升级信息
+            UpgradeDropItem dropItem = dropObj.GetComponent<UpgradeDropItem>();
+            if (dropItem != null)
+            {
+                dropItem.SetUpgradeInfo(selected.weapon.weaponID, selected.upgrade.upgradeName);
+            }
+            
+            Debug.Log($"本地生成升级掉落: {selected.upgrade.upgradeName} 位置: {position}");
+        }
+    }
+    
+    /// <summary>
+    /// 本地生成金币掉落
+    /// </summary>
+    private void GenerateCoinDropLocal(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
+    {
+        if (coinDropPrefab == null)
+        {
+            coinDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/CoinDropItem");
+            if (coinDropPrefab == null)
+            {
+                Debug.LogError("[金币掉落生成] coinDropPrefab为空且无法从Resources加载！");
+                return;
+            }
+        }
+        
+        // 计算金币数量
+        int coinAmount = CalculateCoinAmount(enemyLevel, enemyType, isElite);
+        
+        // 本地实例化金币掉落物
+        GameObject coinObj = Instantiate(coinDropPrefab, position, Quaternion.identity);
+        Debug.Log($"[掉落生成] 金币掉落物实例化完成: {coinObj.name} 位置: {position}");
+        
+        // 设置金币数量
+        CoinDropItem coinItem = coinObj.GetComponent<CoinDropItem>();
+        if (coinItem != null)
+        {
+            Debug.Log($"[掉落生成] 找到CoinDropItem组件，设置金币数量: {coinAmount}");
+            coinItem.SetCoinAmount(coinAmount);
+            
+            // 检查碰撞器设置
+            Collider2D collider = coinObj.GetComponent<Collider2D>();
+            if (collider != null)
+            {
+                Debug.Log($"[掉落生成] 碰撞器状态: enabled={collider.enabled}, isTrigger={collider.isTrigger}");
+            }
+            else
+            {
+                Debug.LogError("[掉落生成] 金币掉落物缺少Collider2D组件！");
+            }
+        }
+        else
+        {
+            Debug.LogError("[掉落生成] 金币掉落物缺少CoinDropItem组件！");
+        }
+        
+        Debug.Log($"本地生成金币掉落: {coinAmount} 位置: {position}");
+    }
+    
+    /// <summary>
+    /// 本地生成生命掉落
+    /// </summary>
+    private void GenerateHealthDropLocal(Vector3 position)
+    {
+        if (healthDropPrefab == null)
+        {
+            healthDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/HealthDropItem");
+            if (healthDropPrefab == null)
+            {
+                Debug.LogError("[生命掉落生成] healthDropPrefab为空且无法从Resources加载！");
+                return;
+            }
+        }
+        
+        // 本地实例化生命掉落物
+        GameObject healthObj = Instantiate(healthDropPrefab, position, Quaternion.identity);
+        
+        Debug.Log($"本地生成生命掉落: {healthDropAmount} 位置: {position}");
+    }
+    
+    /// <summary>
+    /// 计算金币掉落数量
+    /// </summary>
+    private int CalculateCoinAmount(int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
+    {
+        // 获取对应敌人类型的掉落配置
+        DropProfile profile = dropProfiles.ContainsKey(enemyType) ? dropProfiles[enemyType] : new DropProfile();
+        
+        // 基础金币数量
+        float minCoin = Mathf.Max(profile.coinMin, minCoinDrop);
+        float maxCoin = Mathf.Min(profile.coinMax > 0 ? profile.coinMax : maxCoinDrop, maxCoinDrop);
+        
+        // 根据敌人等级调整
+        minCoin *= (1f + enemyLevel * 0.1f);
+        maxCoin *= (1f + enemyLevel * 0.1f);
+        
+        // 精英敌人额外奖励
+        if (isElite)
+        {
+            minCoin *= 1.5f;
+            maxCoin *= 2f;
+        }
+        
+        int coinAmount = Mathf.RoundToInt(Random.Range(minCoin, maxCoin));
+        return Mathf.Max(coinAmount, 1); // 至少1个金币
+    }
+    
+    #endregion
+    
+    #region 本地拾取处理方法
+    
+    /// <summary>
+    /// 本地金币拾取处理
+    /// </summary>
+    public void HandleCoinPickupLocal(int amount)
+    {
+        // 统一使用WeaponUpgradeSystem管理金币
+        if (WeaponUpgradeSystem.Instance != null)
+        {
+            WeaponUpgradeSystem.Instance.AddCoins(amount);
+            
+            // 播放拾取音效
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySound("Coin");
+            }
+            
+            Debug.Log($"本地拾取金币: {amount}，当前总金币: {WeaponUpgradeSystem.Instance.playerCoins}");
+        }
+        else
+        {
+            Debug.LogWarning("WeaponUpgradeSystem未初始化，无法添加金币");
+        }
+    }
+    
+    /// <summary>
+    /// 本地武器拾取处理
+    /// </summary>
+    public void HandleWeaponPickupLocal(string weaponID)
+    {
+        if (WeaponUpgradeSystem.Instance != null)
+        {
+            WeaponUpgradeSystem.Instance.UnlockWeapon(weaponID);
+            Debug.Log($"本地拾取武器: {weaponID}");
+        }
+    }
+    
+    /// <summary>
+    /// 本地升级拾取处理
+    /// </summary>
+    public void HandleUpgradePickupLocal(string weaponID, string upgradeName)
+    {
+        // 统一使用WeaponUpgradeSystem管理升级
+        if (WeaponUpgradeSystem.Instance != null)
+        {
+            var weapon = WeaponUpgradeSystem.Instance.GetWeaponData(weaponID);
+            if (weapon != null)
+            {
+                var upgrade = weapon.availableUpgrades.Find(u => u.upgradeName == upgradeName);
+                if (upgrade != null)
+                {
+                    upgrade.upgradeLevel++;
+                    upgrade.isObtained = true;
+                    
+                    // 播放拾取音效
+                    if (AudioManager.Instance != null)
+                    {
+                        AudioManager.Instance.PlayRandomUpgradeSound();
+                    }
+                    
+                    Debug.Log($"本地拾取升级: {weapon.weaponName} - {upgradeName} 等级: {upgrade.upgradeLevel}");
+                    
+                    // 触发武器升级事件
+                    WeaponUpgradeSystem.TriggerWeaponUpgradeEvent(weaponID);
+                }
+                else
+                {
+                    Debug.LogWarning($"未找到升级配件: {upgradeName} for weapon {weaponID}");
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"未找到武器: {weaponID}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("WeaponUpgradeSystem未初始化，无法应用升级");
+        }
+    }
+    
+    /// <summary>
+    /// 本地生命拾取处理
+    /// </summary>
+    public void HandleHealthPickupLocal(float amount)
+    {
+        // 查找本地玩家
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        PlayerStats localPlayerStats = null;
+        
+        foreach (GameObject player in players)
+        {
+            PlayerStats stats = player.GetComponent<PlayerStats>();
+            if (stats != null)
+            {
+                // 检查是否是本地玩家
+                PhotonView photonView = stats.GetComponent<PhotonView>();
+                if (photonView != null)
+                {
+                    // 网络模式：检查是否是本地控制的玩家
+                    if (photonView.IsMine)
+                    {
+                        localPlayerStats = stats;
+                        break;
+                    }
+                }
+                else
+                {
+                    // 单人模式：第一个找到的玩家就是本地玩家
+                    localPlayerStats = stats;
+                    break;
+                }
+            }
+        }
+        
+        if (localPlayerStats != null)
+        {
+            localPlayerStats.RestoreHealth(amount);
+            
+            // 播放拾取音效
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySound("Health");
+            }
+            
+            Debug.Log($"本地拾取生命: {amount}，玩家当前生命值: {localPlayerStats.currentHealth}/{localPlayerStats.maxHealth}");
+        }
+        else
+        {
+            Debug.LogWarning("未找到本地玩家，无法恢复生命值");
+        }
+    }
+    
+    #endregion
 }

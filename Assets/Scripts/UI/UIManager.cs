@@ -1,6 +1,8 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+using Photon.Pun;
 
 public partial class UIManager : MonoBehaviour
 {
@@ -16,6 +18,37 @@ public partial class UIManager : MonoBehaviour
         else
         {
             Destroy(gameObject);
+        }
+    }
+    
+    // 添加Start方法来订阅事件
+    private void Start()
+    {
+        // 延迟订阅，确保GameManager已经初始化
+        StartCoroutine(DelayedSubscribe());
+    }
+    
+    private IEnumerator DelayedSubscribe()
+    {
+        // 等待GameManager初始化
+        while (GameManager.Instance == null)
+        {
+            yield return new WaitForSeconds(0.1f);
+        }
+        
+        Debug.Log("UIManager: 开始订阅GameManager事件");
+        // 订阅GameManager的游戏状态变化事件
+        GameManager.OnGameStateChanged += OnGameStateChanged;
+        Debug.Log("UIManager: GameManager事件订阅完成");
+    }
+
+    // 添加OnDestroy方法来取消订阅事件
+    private void OnDestroy()
+    {
+        // 取消订阅事件，防止内存泄漏
+        if (GameManager.Instance != null)
+        {
+            GameManager.OnGameStateChanged -= OnGameStateChanged;
         }
     }
     
@@ -46,20 +79,18 @@ public partial class UIManager : MonoBehaviour
         if (mainMenuButton != null)
             mainMenuButton.onClick.AddListener(OnMainMenuClicked);
         
-        if (restartButton != null)
-            restartButton.onClick.AddListener(OnRestartClicked);
-        
         if (nextLevelButton != null)
             nextLevelButton.onClick.AddListener(OnNextLevelClicked);
+
+        // GameOver面板按钮事件绑定
+        if (gameOverQuitButton != null)
+            gameOverQuitButton.onClick.AddListener(OnGameOverQuitClicked);
         
-        // 控制说明按钮
-        if (showControlsButton != null)
-            showControlsButton.onClick.AddListener(ShowControls);
-        
-        if (hideControlsButton != null)
-            hideControlsButton.onClick.AddListener(HideControls);
-        
-        // 已删除 - confirmAbilityButton初始化（能力系统相关）
+        if (gameOverMainMenuButton != null)
+            gameOverMainMenuButton.onClick.AddListener(OnBackMainMenuClicked);
+
+        if(!winQuitButton)
+            winQuitButton.onClick.AddListener(OnGameOverQuitClicked);
         
         // 设置滑块事件
         if (masterVolumeSlider != null)
@@ -71,19 +102,6 @@ public partial class UIManager : MonoBehaviour
         if (sfxVolumeSlider != null)
             sfxVolumeSlider.onValueChanged.AddListener(OnSFXVolumeChanged);
         
-        // 初始化控制说明文本
-        if (controlsText != null)
-        {
-            // 如果有InputController，使用它的控制说明
-            if (InputController.Instance != null)
-            {
-                controlsText.text = InputController.Instance.GetControlsInfoText();
-            }
-            else
-            {
-                controlsText.text = controlsInfo;
-            }
-        }
         
         // 初始化面板状态
         ShowMainMenu();
@@ -103,9 +121,6 @@ public partial class UIManager : MonoBehaviour
         // 初始化复活系统UI
         InitializeReviveUI();
         InitializeBeingRevivedUI();
-        
-        // 验证UI配置
-        ValidateUIConfiguration();
     }
     
 
@@ -154,9 +169,7 @@ public partial class UIManager : MonoBehaviour
     {
         if (pausePanel != null) pausePanel.SetActive(true);
         
-        // 通知游戏管理器
-        if (GameManager.Instance != null)
-            GameManager.Instance.SetGameState(GameManager.GameState.Paused);
+    
     }
     
     /// <summary>
@@ -176,8 +189,20 @@ public partial class UIManager : MonoBehaviour
     /// </summary>
     public void ShowGameOver()
     {
+        Debug.Log("UIManager: ShowGameOver方法被调用");
         HideAllPanels();
-        if (gameOverPanel != null) gameOverPanel.SetActive(true);
+        
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(true);
+            
+            
+            Debug.Log("UIManager: GameOver面板已激活");
+        }
+        else
+        {
+            Debug.LogError("UIManager: gameOverPanel为null！请在Inspector中分配GameOver面板");
+        }
     }
     
     public void ShowVictory()
@@ -186,32 +211,39 @@ public partial class UIManager : MonoBehaviour
         if (victoryPanel != null) victoryPanel.SetActive(true);
     }
     
-    public void ShowUpgradePanel()
+    /// <summary>
+    /// 显示等待主机状态
+    /// </summary>
+    public void ShowWaitingForHost()
     {
-        if (upgradePanel != null)
+        Debug.Log("UIManager: ShowWaitingForHost方法被调用");
+        HideAllPanels();
+        
+        if (waitingForHostPanel != null)
         {
-            upgradePanel.SetActive(true);
-            Time.timeScale = 0f; // 暂停游戏
-
-            // TODO: 实现武器升级系统显示
-            Debug.Log("升级面板显示 - 能力系统已删除，请实现武器升级逻辑");
+            waitingForHostPanel.SetActive(true);
+            
+            // 更新等待状态文本
+            if (waitingStatusText != null)
+            {
+                if (PhotonNetwork.IsMasterClient)
+                {
+                    waitingStatusText.text = "正在加载下一关...";
+                }
+                else
+                {
+                    waitingStatusText.text = "等待主机进入下一关...";
+                }
+            }
+            
+            Debug.Log("UIManager: 等待主机面板已激活");
+        }
+        else
+        {
+            Debug.LogError("UIManager: waitingForHostPanel为null！请在Inspector中分配等待主机面板");
         }
     }
-
-    // 已删除 - DisplayAbilities方法（能力系统相关）
-
-    // 已删除 - OnAbilityOptionSelected方法（能力系统相关）
-
-    // 已删除 - OnConfirmAbilityClicked方法（能力系统相关）
-
-    public void HideUpgradePanel()
-    {
-        if (upgradePanel != null)
-        {
-            upgradePanel.SetActive(false);
-            Time.timeScale = 1f; // 恢复游戏
-        }
-    }
+    
     
     public void ShowSettings()
     {
@@ -222,17 +254,7 @@ public partial class UIManager : MonoBehaviour
     {
         if (settingsPanel != null) settingsPanel.SetActive(false);
     }
-    
-    public void ShowControls()
-    {
-        if (controlsPanel != null) controlsPanel.SetActive(true);
-    }
-    
-    public void HideControls()
-    {
-        if (controlsPanel != null) controlsPanel.SetActive(false);
-    }
-    
+
     private void HideAllPanels()
     {
         // Debug.Log("隐藏所有网络UI面板");
@@ -242,9 +264,8 @@ public partial class UIManager : MonoBehaviour
         if (pausePanel != null) pausePanel.SetActive(false);
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (victoryPanel != null) victoryPanel.SetActive(false);
-        if (upgradePanel != null) upgradePanel.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
-        if (controlsPanel != null) controlsPanel.SetActive(false);
+        if (waitingForHostPanel != null) waitingForHostPanel.SetActive(false);
         
         // 隐藏网络相关面板
         NetworkUIManager networkUI = FindObjectOfType<NetworkUIManager>();
@@ -348,6 +369,123 @@ public partial class UIManager : MonoBehaviour
         GameManager.Instance?.LoadNextLevel();
         ShowGameUI();
     }
+
+    // GameOver面板按钮事件处理
+    private void OnGameOverQuitClicked()
+    {
+        Debug.Log("GameOver: 退出游戏");
+        
+        // 恢复时间缩放
+        Time.timeScale = 1f;
+        
+        // 如果是多人游戏，先离开房间
+        if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
+        {
+            if (PhotonNetworkManager.Instance != null)
+            {
+                PhotonNetworkManager.Instance.LeaveRoom();
+            }
+        }
+        
+        // 退出游戏
+        #if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+        #else
+            Application.Quit();
+        #endif
+    }
+
+    private void OnBackMainMenuClicked()
+    {
+        Debug.Log("返回主菜单");
+        
+        // 恢复时间缩放
+        Time.timeScale = 1f;
+        
+        // 如果是多人游戏，需要正确处理房间退出
+        if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
+        {
+            if (PhotonNetworkManager.Instance != null)
+            {
+                Debug.Log("多人游戏：开始离开房间流程");
+                // 订阅离开房间事件，在离开房间后再重新加载场景
+                PhotonNetworkManager.Instance.OnLeftRoomEvent += OnLeftRoomForMainMenu;
+                
+                // 开始离开房间
+                PhotonNetworkManager.Instance.LeaveRoom();
+                
+                // 显示离开房间的提示（可选）
+                ShowLeavingRoomUI();
+            }
+            else
+            {
+                Debug.LogError("PhotonNetworkManager未找到，直接重新加载场景");
+                ReloadSceneToMainMenu();
+            }
+        }
+        else
+        {
+            // 单机模式：直接重新加载场景
+            Debug.Log("单机模式：直接重新加载场景");
+            ReloadSceneToMainMenu();
+        }
+    }
+    
+    /// <summary>
+    /// 离开房间完成后的回调
+    /// </summary>
+    private void OnLeftRoomForMainMenu()
+    {
+        Debug.Log("离开房间完成，重新加载场景到主菜单");
+        
+        // 取消订阅事件
+        if (PhotonNetworkManager.Instance != null)
+        {
+            PhotonNetworkManager.Instance.OnLeftRoomEvent -= OnLeftRoomForMainMenu;
+        }
+        
+        // 清理所有游戏数据
+        CleanupGameData();
+        
+        // 重新加载场景
+        ReloadSceneToMainMenu();
+    }
+    
+    /// <summary>
+    /// 显示正在离开房间的UI提示
+    /// </summary>
+    private void ShowLeavingRoomUI()
+    {
+        // 可以显示一个简单的"正在返回主菜单..."的提示
+        Debug.Log("显示离开房间提示UI");
+        // 这里可以添加一个简单的loading提示
+    }
+    
+    /// <summary>
+    /// 清理游戏数据
+    /// </summary>
+    private void CleanupGameData()
+    {
+        Debug.Log("清理游戏数据");
+        
+        // 清理GameManager中的玩家列表
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.activePlayers.Clear();
+        }
+        
+        // 重置武器系统（如果需要）
+        // WeaponUpgradeSystem可能有DontDestroyOnLoad，根据需求决定是否重置
+    }
+    
+    /// <summary>
+    /// 重新加载场景到主菜单
+    /// </summary>
+    private void ReloadSceneToMainMenu()
+    {
+        Debug.Log("重新加载场景到主菜单");
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
     
     // 音量设置
     private void OnMasterVolumeChanged(float value)
@@ -383,6 +521,8 @@ public partial class UIManager : MonoBehaviour
     // 响应游戏状态变化
     public void OnGameStateChanged(GameManager.GameState newState)
     {
+        Debug.Log($"UIManager: 接收到游戏状态变化 -> {newState}");
+        
         switch (newState)
         {
             case GameManager.GameState.MainMenu:
@@ -395,31 +535,18 @@ public partial class UIManager : MonoBehaviour
                 ShowPauseMenu();
                 break;
             case GameManager.GameState.GameOver:
+                Debug.Log("UIManager: 准备显示GameOver面板");
                 ShowGameOver();
                 break;
             case GameManager.GameState.Victory:
                 ShowVictory();
                 break;
+            case GameManager.GameState.WaitingForHost:
+                Debug.Log("UIManager: 准备显示等待主机面板");
+                ShowWaitingForHost();
+                break;
         }
     }
-    
-    // 显示控制提示（游戏中显示）
-    public void ShowControlHints(bool show)
-    {
-        // 显示简化的控制提示
-        if (controlsText != null && show)
-        {
-            if (InputController.Instance != null)
-            {
-                controlsText.text = InputController.Instance.GetControlsInfoText();
-            }
-            else
-            {
-                controlsText.text = "WASD: 移动 | 鼠标: 瞄准 | 鼠标左键: 射击 | E: 交互 | ESC: 暂停";
-            }
-        }
-    }
-    
 
     /// <summary>
     /// 淡出效果
@@ -527,7 +654,7 @@ public partial class UIManager : MonoBehaviour
         // 设置商店切换按钮（如果存在）
         if (toggleShopButton != null)
         {
-            toggleShopButton.onClick.AddListener(ToggleShopDisplay);
+            toggleShopButton.onClick.AddListener(weaponShopUIManager.ToggleShopDisplay);
         }
     }
     
@@ -536,17 +663,7 @@ public partial class UIManager : MonoBehaviour
     #endregion
     
     #region 商店系统UI管理 - 简化版本
-    
-    /// <summary>
-    /// 切换商店显示 - 委托给WeaponShopUIManager
-    /// </summary>
-    public void ToggleShopDisplay()
-    {
-        if (weaponShopUIManager != null)
-        {
-            weaponShopUIManager.ToggleShopDisplay();
-        }
-    }
+
     
     /// <summary>
     /// 更新商店显示 - 委托给WeaponShopUIManager
@@ -640,13 +757,12 @@ public partial class UIManager : MonoBehaviour
         // 验证UI组件完整性 
         ValidateReviveUIComponents();
         
-        // 设置复活按钮事件
         if (reviveButton != null)
         {
             reviveButton.onClick.AddListener(OnReviveButtonClicked);
         }
         
-        // 【关键】强制初始化救援UI为隐藏状态
+        // 【初始化救援UI为隐藏
         if (reviveUIPanel != null)
         {
             reviveUIPanel.SetActive(false);
@@ -703,7 +819,7 @@ public partial class UIManager : MonoBehaviour
     /// <param name="targetPlayerName">目标玩家名称</param>
     public void ShowReviveUI(string targetPlayerName)
     {
-        // 【关键】确保被救援UI隐藏
+        // 确保被救援UI隐藏
         HideBeingRevivedUI();
         
         // 激活救援UI主面板
@@ -1021,46 +1137,6 @@ public partial class UIManager : MonoBehaviour
     
     #region UI配置和动态创建
     
-    /// <summary>
-    /// 验证UI配置
-    /// </summary>
-    private void ValidateUIConfiguration()
-    {
-        bool isValid = ValidatePrefabConfig();
-        if (isValid)
-        {
-            Debug.Log("UI配置验证通过");
-        }
-        else
-        {
-            Debug.LogWarning("UI配置存在问题，请检查UIManager中的预制体字段");
-        }
-    }
-    
-    /// <summary>
-    /// 验证预制体配置完整性
-    /// </summary>
-    private bool ValidatePrefabConfig()
-    {
-        bool isValid = true;
-        
-        // 检查关键预制体是否已分配（武器相关预制体已迁移到WeaponUIManager）
-        
-        if (upgradeOptionPrefab_Dynamic == null)
-        {
-            Debug.LogWarning("升级选项预制体未分配");
-            isValid = false;
-        }
-        
-        if (notificationPrefab == null)
-        {
-            Debug.LogWarning("通知预制体未分配");
-            isValid = false;
-        }
-        
-        return isValid;
-    }
-    
 
     
     /// <summary>
@@ -1121,39 +1197,6 @@ public partial class UIManager : MonoBehaviour
             default:
                 return notificationPrefab;
         }
-    }
-    
-    /// <summary>
-    /// 创建升级选项UI
-    /// </summary>
-    public GameObject CreateUpgradeOptionUI(Transform parent, WeaponUpgrade upgrade)
-    {
-        if (upgradeOptionPrefab_Dynamic == null)
-        {
-            Debug.LogError("升级选项预制体未配置");
-            return null;
-        }
-        
-        GameObject optionUI = Instantiate(upgradeOptionPrefab_Dynamic, parent);
-        
-        // 配置升级选项UI
-        var texts = optionUI.GetComponentsInChildren<Text>();
-        if (texts.Length >= 2)
-        {
-            texts[0].text = upgrade.upgradeName;
-            texts[1].text = upgrade.description;
-        }
-        
-        var button = optionUI.GetComponent<Button>();
-        if (button != null)
-        {
-            button.onClick.AddListener(() => {
-                Debug.Log($"选择升级: {upgrade.upgradeName}");
-                // 这里可以添加升级逻辑
-            });
-        }
-        
-        return optionUI;
     }
     
     /// <summary>

@@ -424,6 +424,7 @@ GameObject:
   - component: {fileID: 8602314147187262508}
   - component: {fileID: 1734172684971729105}
   - component: {fileID: 5763186867461231764}
+  - component: {fileID: 8437393457273655915}
   m_Layer: 7
   m_Name: RoomPrefab_0
   m_TagString: Untagged
@@ -508,6 +509,32 @@ MonoBehaviour:
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
+--- !u!114 &8437393457273655915
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8602314147187262509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be400e1363700436ea06c62751435be5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  roomID: -1
+  roomType: 0
+  enemyPrefabs:
+  - {fileID: 8166661677112973660, guid: c93f5d51b2c74477682906c54fae8512, type: 3}
+  - {fileID: 4744074878900627064, guid: 248936d4d097a460cbad9876ff5eeb62, type: 3}
+  - {fileID: 1797151974517015902, guid: 1570bac13d405450eb0b22542c1fa565, type: 3}
+  spawnPoints: []
+  maxEnemies: 5
+  spawnDelay: 1
+  spawnInterval: 3
+  playerInRoom: 0
+  roomCleared: 0
+  spawningActive: 0
+  difficultyConfig: {fileID: 0}
 --- !u!1001 &200762572702024317
 PrefabInstance:
   m_ObjectHideFlags: 0

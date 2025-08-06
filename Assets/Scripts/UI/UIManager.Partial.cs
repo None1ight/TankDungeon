@@ -16,7 +16,6 @@ public partial class UIManager :MonoBehaviour{
     
     [Header("游戏UI")]
     public GameObject gameUIPanel;
-
     public Slider healthBar;
 
     [Header("暂停UI")]
@@ -25,22 +24,16 @@ public partial class UIManager :MonoBehaviour{
     public Button resumeButton;
     public Button mainMenuButton;
     
-    [Header("控制说明UI")]
-    public GameObject controlsPanel;
-    public Text controlsText;
-    public Button showControlsButton;
-    public Button hideControlsButton;
-    
-    [Header("升级UI")]
-    public GameObject upgradePanel;
-    // 能力系统已删除 - 如需要可改为武器升级UI
 
     [Header("游戏结束UI")]
     public GameObject gameOverPanel;
     public GameObject victoryPanel;
-    public Text finalScoreText;
-    public Button restartButton;
     public Button nextLevelButton;
+    public Button winQuitButton;   
+    public Button gameOverQuitButton;        // 退出游戏按钮
+    public Button gameOverMainMenuButton;    // 返回主菜单按钮
+    public GameObject waitingForHostPanel;
+    public Text waitingStatusText;
     
     [Header("设置UI")]
     public GameObject settingsPanel;
@@ -55,13 +48,7 @@ public partial class UIManager :MonoBehaviour{
     
     [Header("商店系统UI管理器")]
     public WeaponShopUIManager weaponShopUIManager; // 商店UI管理器引用
-    public Button toggleShopButton;            // 保留切换商店按钮（因为可能在主UI中）
-    
-    [Header("升级系统UI")]
-    public GameObject upgradeUIPanel;          // 升级UI面板
-    public Text upgradeStatusText;             // 升级状态文本
-    public Transform upgradeContainer;         // 升级容器
-    public GameObject upgradeOptionPrefab;     // 升级选项预制体
+    public Button toggleShopButton;            // 切换商店按钮（在主UI中）
     
     [Header("通知系统UI")]
     public GameObject notificationPanel;       // 通知面板
@@ -79,13 +66,6 @@ public partial class UIManager :MonoBehaviour{
     public Text beingRevivedProcessText;              // 被救援提示文本
     public Slider beingRevivedProgressBar;     // 被救援进度条
     
-    [Header("UI预制体配置 - 武器UI已迁移")]
-    // 武器UI预制体已迁移到WeaponUIManager中管理
-    
-    [Header("UI预制体配置 - 升级UI")]
-    public GameObject upgradeOptionPrefab_Dynamic;     // 升级选项预制体（动态创建用）
-    public GameObject upgradeProgressPrefab;   // 升级进度预制体
-    public GameObject upgradeStatPrefab;       // 升级属性预制体
     
     [Header("UI预制体配置 - 通知UI")]
     public GameObject notificationPrefab;      // 通知预制体
@@ -98,23 +78,4 @@ public partial class UIManager :MonoBehaviour{
     private UnityEngine.UI.Image fadeImage;
     private Canvas fadeCanvas;
     
-    // 控制说明文本
-    private readonly string controlsInfo = 
-        "网络联机游戏控制说明:\n\n" +
-        "移动控制:\n" +
-        "  W - 向前移动\n" +
-        "  S - 向后移动\n" +
-        "  A - 向左移动\n" +
-        "  D - 向右移动\n\n" +
-        "战斗控制:\n" +
-        "  鼠标移动 - 瞄准炮塔\n" +
-        "  鼠标左键 - 射击\n" +
-        "  空格键 - 备用射击\n\n" +
-        "其他控制:\n" +
-        "  E - 交互\n" +
-        "  左Shift - 冲刺\n" +
-        "  ESC - 暂停菜单\n" +
-        "  F1 - 显示控制说明\n" +
-        "  T - 聊天\n" +
-        "  Tab - 计分板\n\n" ;
 }

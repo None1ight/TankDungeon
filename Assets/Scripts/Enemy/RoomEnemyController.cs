@@ -281,6 +281,33 @@ public class RoomEnemyController : MonoBehaviourPun
     {
         if (spawningActive || roomCleared) return;
         
+        // 检查是否为起始房间 - 起始房间不应该生成敌人
+        DungeonRoom dungeonRoom = GetComponent<DungeonRoom>();
+        if (dungeonRoom != null && dungeonRoom.isStartRoom)
+        {
+            Debug.Log($"房间 {roomID} 是起始房间，跳过敌人生成");
+            return;
+        }
+        
+        // 检查房间类型 - Start类型房间也不应该生成敌人
+        if (roomType == RoomType.Start)
+        {
+            Debug.Log($"房间 {roomID} 是Start类型，跳过敌人生成");
+            return;
+        }else if(roomType == RoomType.Boss){
+            Debug.Log($"房间 {roomID} 是Boss类型，跳过敌人生成");
+            return;
+        }else if(roomType == RoomType.Shop){
+            Debug.Log($"房间 {roomID} 是Shop类型，跳过敌人生成");
+            return;
+        }else if(roomType == RoomType.Treasure){
+            Debug.Log($"房间 {roomID} 是Treasure类型，跳过敌人生成");
+            return;
+        }else if(roomType == RoomType.End){
+            Debug.Log($"房间 {roomID} 是End类型，跳过敌人生成");
+            return;
+        }
+        
         spawningActive = true;
         
         if (PhotonNetwork.IsMasterClient)
@@ -915,6 +942,17 @@ public class RoomEnemyController : MonoBehaviourPun
     {
         switch (roomType)
         {
+            case RoomType.Start:
+                // 起始房间不生成敌人
+                return new EnemySpawnConfig
+                {
+                    maxEnemies = 0,
+                    spawnInterval = 0f,
+                    allowEliteEnemies = false,
+                    preferredEnemyTypes = null,
+                    useWeightedSelection = false
+                };
+                
             case RoomType.Normal:
                 return new EnemySpawnConfig
                 {
@@ -933,6 +971,28 @@ public class RoomEnemyController : MonoBehaviourPun
                     allowEliteEnemies = true,
                     preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Tank, NetworkEnemy.EnemyType.Ranged, NetworkEnemy.EnemyType.Fast },
                     useWeightedSelection = false // 精英房间使用指定类型
+                };
+                
+            case RoomType.Boss:
+                return new EnemySpawnConfig
+                {
+                    maxEnemies = 1, // Boss房间通常只有一个Boss
+                    spawnInterval = 0f,
+                    allowEliteEnemies = true,
+                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Boss },
+                    useWeightedSelection = false
+                };
+                
+            case RoomType.Shop:
+            case RoomType.Treasure:
+                // 商店和宝藏房间不生成敌人
+                return new EnemySpawnConfig
+                {
+                    maxEnemies = 0,
+                    spawnInterval = 0f,
+                    allowEliteEnemies = false,
+                    preferredEnemyTypes = null,
+                    useWeightedSelection = false
                 };
                 
             default:

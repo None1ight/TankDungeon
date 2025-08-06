@@ -15,7 +15,7 @@ MonoBehaviour:
   itemID: frost_ammo
   itemName: "\u5BD2\u51B0\u5F39"
   description: "\u653B\u51FB\u9644\u52A015%\u51CF\u901F\u6548\u679C\uFF0C\u6301\u7EED2\u79D2\u3002\u53E0\u52A03\u5C42\u540E\u51BB\u7ED3\u654C\u4EBA1\u79D2\u3002"
-  itemIcon: {fileID: 0}
+  itemIcon: {fileID: 21300000, guid: 05b7e044b32824a0f98e7c65049a1b3b, type: 3}
   itemType: 5
   rarity: 2
   effects:

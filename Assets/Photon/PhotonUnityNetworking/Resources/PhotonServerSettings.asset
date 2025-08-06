@@ -98,6 +98,20 @@ MonoBehaviour:
   - UpdateGlobalDifficulty
   - UpdateTurretRPC
   - UpdateTurretSpriteRPC
+  - SyncAttackAnimation
+  - SyncDeathAnimation
+  - SyncMovementAnimation
+  - SyncTakeDamageAnimation
+  - SyncAttackTrigger
+  - SyncDeathTrigger
+  - SyncMovementBool
+  - SyncMovementFloat
+  - SyncTakeDamageTrigger
+  - SyncDeathState
+  - OnLoadNextLevel
+  - SyncHealthRestore
+  - TeleportAllPlayers
+  - OnRoomTeleportTriggered
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

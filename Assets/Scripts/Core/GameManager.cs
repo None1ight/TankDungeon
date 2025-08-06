@@ -15,11 +15,6 @@ public class GameManager : MonoBehaviourPun
     public int maxPlayers = 4;
     public bool isMultiplayer = false;
     
-    [Header("分数系统")]
-    public int currentScore = 0;
-    public int scorePerEnemy = 100;
-    public int scorePerLevel = 1000;
-    
     [Header("游戏状态")]
     public GameState currentGameState = GameState.MainMenu;
     
@@ -35,7 +30,6 @@ public class GameManager : MonoBehaviourPun
     
     // 事件
     public static event Action<GameState> OnGameStateChanged;
-    public static event Action<int> OnScoreChanged;
     public static event Action<int> OnLevelChanged;
     public static event Action OnGameOver;
     public static event Action OnVictory;
@@ -50,7 +44,8 @@ public class GameManager : MonoBehaviourPun
         Paused,
         GameOver,
         Victory,
-        Upgrading
+        Upgrading,
+        WaitingForHost // 新增状态：等待主机加载下一关
     }
     
     private void Awake()
@@ -129,7 +124,7 @@ public class GameManager : MonoBehaviourPun
         GameState oldState = currentGameState;
         currentGameState = newState;
 
-        // Debug.Log($"游戏状态从 {oldState} 变更为 {newState}");
+        Debug.Log($"GameManager: 游戏状态从 {oldState} 变更为 {newState}");
         
         switch (newState)
         {
@@ -146,6 +141,7 @@ public class GameManager : MonoBehaviourPun
                 Time.timeScale = 0f;
                 break;
             case GameState.GameOver:
+                Debug.Log("GameManager: 进入GameOver状态，暂停游戏时间");
                 Time.timeScale = 0f;
                 OnGameOver?.Invoke();
                 break;
@@ -157,8 +153,12 @@ public class GameManager : MonoBehaviourPun
                 Time.timeScale = 0f;
                 OnWeaponUpgradeTime?.Invoke(); // 改为武器升级事件
                 break;
+            case GameState.WaitingForHost:
+                Time.timeScale = 0f; // 等待时暂停游戏
+                break;
         }
 
+        Debug.Log($"GameManager: 准备触发OnGameStateChanged事件，订阅者数量: {OnGameStateChanged?.GetInvocationList()?.Length ?? 0}");
         OnGameStateChanged?.Invoke(newState);
     }
 
@@ -184,17 +184,15 @@ public class GameManager : MonoBehaviourPun
         {
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Loading);
             photonView.RPC("SetLevel", RpcTarget.All, 1);
-            photonView.RPC("SetScore", RpcTarget.All, 0);
         }
         else if (!isMultiplayer)
         {
             // 单机模式直接设置
             SetGameStateLocal(GameState.Loading);
             SetLevelLocal(1);
-            SetScoreLocal(0);
         }
         
-        // 🔥 修复地牢生成同步问题
+        // 修复地牢生成同步问题
         if (isMultiplayer)
         {
             // 多人模式：只有主客户端生成地牢并同步
@@ -326,25 +324,122 @@ public class GameManager : MonoBehaviourPun
     /// </summary>
     public void LoadNextLevel()
     {
+        Debug.Log($"LoadNextLevel被调用 - 当前关卡: {currentLevel}, 是否多人: {isMultiplayer}, 是否主客户端: {PhotonNetwork.IsMasterClient}");
+        
         if (isMultiplayer && photonView != null && photonView.IsMine)
         {
-            photonView.RPC("AddScore", RpcTarget.All, scorePerLevel);
+            Debug.Log("多人模式：主客户端执行下一关加载");
+            // 设置下一关卡
             photonView.RPC("SetLevel", RpcTarget.All, currentLevel + 1);
             
+            // 同步下一关加载到所有客户端
+            photonView.RPC("OnLoadNextLevel", RpcTarget.All);
+            
+            // 判断是否达到最大关卡
             if (currentLevel < maxLevel)
             {
-                photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Upgrading);
+                // 继续下一关
+                Debug.Log($"继续游戏 - 当前关卡: {currentLevel}/{maxLevel}");
+                photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Playing);
             }
             else
             {
+                // 达到最大关卡，胜利
+                Debug.Log("已达到最大关卡，触发最终胜利");
                 photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Victory);
             }
         }
+        else if (!isMultiplayer)
+        {
+            Debug.Log("单机模式：执行下一关加载");
+            // 单机模式
+            SetLevelLocal(currentLevel + 1);
+            
+            // 执行本地下一关加载逻辑
+            ExecuteLoadNextLevel();
+            
+            if (currentLevel < maxLevel)
+            {
+                SetGameStateLocal(GameState.Playing);
+            }
+            else
+            {
+                SetGameStateLocal(GameState.Victory);
+            }
+        }
+        else
+        {
+            Debug.LogWarning("LoadNextLevel被调用但条件不满足 - 可能是非主客户端尝试加载");
+        }
+    }
+    
+    /// <summary>
+    /// 执行下一关加载的具体逻辑（RPC调用）
+    /// </summary>
+    [PunRPC]
+    void OnLoadNextLevel()
+    {
+        ExecuteLoadNextLevel();
+    }
+    
+    /// <summary>
+    /// 执行下一关加载的核心逻辑
+    /// </summary>
+    private void ExecuteLoadNextLevel()
+    {
+        // 恢复所有玩家血量
+        RestoreAllPlayersHealth();
+        
+        // 重新应用武器系统到玩家（确保武器属性保留）
+        ReapplyWeaponSystemToPlayers();
         
         // 生成下一关地牢
         if (dungeonGenerator != null)
         {
             dungeonGenerator.GenerateDungeon(currentLevel);
+        }
+        
+        Debug.Log($"加载下一关完成 - 关卡: {currentLevel}, 玩家血量已恢复, 武器属性已保留");
+    }
+
+    /// <summary>
+    /// 恢复所有玩家血量到满血状态
+    /// </summary>
+    private void RestoreAllPlayersHealth()
+    {
+        foreach (var player in activePlayers)
+        {
+            if (player != null)
+            {
+                PlayerStats playerStats = player.GetComponent<PlayerStats>();
+                if (playerStats != null)
+                {
+                    // 恢复到满血状态
+                    playerStats.RestoreToFullHealth();
+                    Debug.Log($"玩家 {player.playerID} 血量已恢复到满血");
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 重新应用武器系统到所有玩家（确保武器属性保留）
+    /// </summary>
+    private void ReapplyWeaponSystemToPlayers()
+    {
+        if (weaponSystemManager != null)
+        {
+            foreach (var player in activePlayers)
+            {
+                if (player != null)
+                {
+                    // 重新设置玩家的武器系统，保留已有的武器和升级
+                    weaponSystemManager.OnPlayerSpawned(player);
+                    Debug.Log($"玩家 {player.playerID} 武器系统已重新应用");
+                }
+            }
+            
+            Debug.Log("所有玩家的武器属性已保留并重新应用");
         }
     }
 
@@ -435,34 +530,12 @@ public class GameManager : MonoBehaviourPun
     
     #endregion
 
-    #region 分数系统
-    [PunRPC]
-    public void SetScore(int newScore)
-    {
-        currentScore = newScore;
-        OnScoreChanged?.Invoke(currentScore);
-    }
-
-    [PunRPC]
-    public void AddScore(int points)
-    {
-        currentScore += points;
-        OnScoreChanged?.Invoke(currentScore);
-    }
-
+    #region 关卡管理
     [PunRPC]
     public void SetLevel(int newLevel)
     {
         currentLevel = newLevel;
         OnLevelChanged?.Invoke(currentLevel);
-    }
-
-    public void EnemyKilled()
-    {
-        if (photonView.IsMine)
-        {
-            photonView.RPC("AddScore", RpcTarget.All, scorePerEnemy);
-        }
     }
     #endregion
     
@@ -509,11 +582,24 @@ public class GameManager : MonoBehaviourPun
             }
         }
 
+        Debug.Log($"CheckGameOver: 存活玩家数量 = {alivePlayers}, 总玩家数量 = {activePlayers.Count}, 是否多人模式 = {isMultiplayer}");
+
         if (alivePlayers == 0)
         {
-            if (photonView.IsMine)
+            if (isMultiplayer)
             {
-                photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.GameOver);
+                // 多人模式：使用RPC同步
+                if (photonView != null && photonView.IsMine)
+                {
+                    Debug.Log("多人模式：主客户端触发GameOver");
+                    photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.GameOver);
+                }
+            }
+            else
+            {
+                // 单人模式：直接设置本地状态
+                Debug.Log("单人模式：直接触发GameOver");
+                SetGameStateLocal(GameState.GameOver);
             }
         }
     }
@@ -535,8 +621,39 @@ public class GameManager : MonoBehaviourPun
         
         if (allPlayersAtEnd && activePlayers.Count > 0)
         {
-            LoadNextLevel();
+            if (isMultiplayer)
+            {
+                // 多人模式：只有主机可以加载下一关
+                if (PhotonNetwork.IsMasterClient)
+                {
+                    Debug.Log("主机玩家触发下一关加载");
+                    // 通知所有玩家进入等待状态
+                    photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.WaitingForHost);
+                    
+                    // 延迟一秒后加载下一关，给UI时间显示等待状态
+                    StartCoroutine(DelayedLoadNextLevel());
+                }
+                else
+                {
+                    Debug.Log("非主机玩家等待主机加载下一关");
+                    // 非主机玩家只能等待
+                }
+            }
+            else
+            {
+                // 单机模式：直接加载下一关
+                LoadNextLevel();
+            }
         }
+    }
+    
+    /// <summary>
+    /// 延迟加载下一关（给UI时间显示等待状态）
+    /// </summary>
+    private IEnumerator DelayedLoadNextLevel()
+    {
+        yield return new WaitForSeconds(1f);
+        LoadNextLevel();
     }
 
     public PlayerController GetLocalPlayer()
@@ -607,6 +724,46 @@ public class GameManager : MonoBehaviourPun
                 ResumeGame();
             }
         }
+        
+        // 测试用：按F7键测试CheckVictory功能（模拟所有玩家到达终点）
+        if (Input.GetKeyDown(KeyCode.F7))
+        {
+            Debug.Log("测试CheckVictory功能 - 模拟所有玩家到达终点");
+            // 调用所有活跃玩家的ReachEnd方法
+            foreach (var player in activePlayers)
+            {
+                if (player != null)
+                {
+                    player.ReachEnd();
+                }
+            }
+            CheckVictory();
+        }
+        
+        // 测试用：按F8键测试LoadNextLevel功能
+        if (Input.GetKeyDown(KeyCode.F8))
+        {
+            Debug.Log("测试LoadNextLevel功能");
+            LoadNextLevel();
+        }
+        
+        // 测试用：按F9键手动触发GameOver
+        if (Input.GetKeyDown(KeyCode.F9))
+        {
+            Debug.Log("手动触发GameOver测试");
+            if (isMultiplayer)
+            {
+                if (photonView != null && photonView.IsMine)
+                {
+                    photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.GameOver);
+                }
+            }
+            else
+            {
+                SetGameStateLocal(GameState.GameOver);
+            }
+        }
+
     }
     #endregion
     
@@ -628,7 +785,37 @@ public class GameManager : MonoBehaviourPun
     /// </summary>
     private void SetGameStateLocal(GameState newState)
     {
+        Debug.Log($"GameManager: 本地设置游戏状态为 {newState}");
         currentGameState = newState;
+        
+        // 处理时间缩放和特殊逻辑
+        switch (newState)
+        {
+            case GameState.GameOver:
+                Debug.Log("GameManager: 本地GameOver状态，暂停游戏时间");
+                Time.timeScale = 0f;
+                OnGameOver?.Invoke();
+                break;
+            case GameState.Victory:
+                Time.timeScale = 0f;
+                OnVictory?.Invoke();
+                break;
+            case GameState.Paused:
+                Time.timeScale = 0f;
+                break;
+            case GameState.Upgrading:
+                Time.timeScale = 0f;
+                OnWeaponUpgradeTime?.Invoke();
+                break;
+            case GameState.WaitingForHost:
+                Time.timeScale = 0f; // 等待时暂停游戏
+                break;
+            default:
+                Time.timeScale = 1f;
+                break;
+        }
+        
+        Debug.Log($"GameManager: 本地触发OnGameStateChanged事件，订阅者数量: {OnGameStateChanged?.GetInvocationList()?.Length ?? 0}");
         OnGameStateChanged?.Invoke(newState);
     }
 
@@ -641,12 +828,4 @@ public class GameManager : MonoBehaviourPun
         OnLevelChanged?.Invoke(level);
     }
 
-    /// <summary>
-    /// 本地设置分数（单机模式）
-    /// </summary>
-    private void SetScoreLocal(int score)
-    {
-        currentScore = score;
-        OnScoreChanged?.Invoke(score);
-    }
 } 

@@ -15,7 +15,7 @@ MonoBehaviour:
   itemID: external_armor
   itemName: "\u5916\u7F6E\u88C5\u7532"
   description: "\u52A0\u88C5\u7684\u88C5\u7532\u677F\uFF0C\u6C38\u4E45\u589E\u52A0100\u70B9\u6700\u5927\u751F\u547D\u503C\u3002"
-  itemIcon: {fileID: 0}
+  itemIcon: {fileID: 21300000, guid: d6c348a9327b446499d3f236cb21afeb, type: 3}
   itemType: 0
   rarity: 1
   effects:

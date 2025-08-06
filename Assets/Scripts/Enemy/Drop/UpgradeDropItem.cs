@@ -34,7 +34,7 @@ public class UpgradeDropItem : MonoBehaviourPun, IPunObservable
     private Collider2D itemCollider;
     
     // 拾取检测
-    private bool canBePickedUp = false;
+    private bool canBePickedUp = true;
     private float pickupDelay = 0.8f;
     
     private void Awake()
@@ -163,8 +163,12 @@ public class UpgradeDropItem : MonoBehaviourPun, IPunObservable
         // 检查是否是玩家
         if (other.CompareTag("Player"))
         {
-            // 如果是主机，处理拾取逻辑
-            if (photonView.IsMine)
+            // 本地掉落物直接处理，网络掉落物检查权限
+            if (photonView == null)
+            {
+                HandlePickup(other.gameObject);
+            }
+            else if (photonView.IsMine)
             {
                 HandlePickup(other.gameObject);
             }
@@ -178,8 +182,44 @@ public class UpgradeDropItem : MonoBehaviourPun, IPunObservable
     {
         if (!canBePickedUp || string.IsNullOrEmpty(weaponID) || string.IsNullOrEmpty(upgradeName)) return;
         
-        // 通过RPC调用拾取函数
+        if (photonView != null)
+        {
+            // 网络模式：通过RPC调用拾取函数
         photonView.RPC("PickupRPC", RpcTarget.All, player.GetPhotonView().ViewID);
+        }
+        else
+        {
+            // 本地模式：直接处理拾取
+            HandleLocalPickup(player);
+        }
+    }
+    
+    /// <summary>
+    /// 本地拾取处理
+    /// </summary>
+    private void HandleLocalPickup(GameObject player)
+    {
+        // 播放拾取音效
+        if (pickupSound != null)
+        {
+            AudioSource.PlayClipAtPoint(pickupSound, transform.position, 0.7f);
+        }
+        
+        // 播放拾取特效
+        if (pickupEffect != null)
+        {
+            GameObject effect = Instantiate(pickupEffect, transform.position, Quaternion.identity);
+            Destroy(effect, 1f);
+        }
+        
+        // 调用掉落系统处理拾取
+        if (EnemyDropSystem.Instance != null)
+        {
+            EnemyDropSystem.Instance.HandleUpgradePickupLocal(weaponID, upgradeName);
+        }
+        
+        // 直接销毁物品
+        Destroy(gameObject);
     }
     
     /// <summary>

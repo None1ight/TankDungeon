@@ -342,6 +342,32 @@ public class WeaponUpgradeSystem : MonoBehaviour
     }
     
     /// <summary>
+    /// 消耗货币
+    /// </summary>
+    public bool SpendCoins(int amount)
+    {
+        if (playerCoins >= amount)
+        {
+            playerCoins -= amount;
+            Debug.Log($"💸 消耗金币: {amount}, 剩余: {playerCoins}");
+            return true;
+        }
+        else
+        {
+            Debug.LogWarning($"金币不足！需要: {amount}, 当前: {playerCoins}");
+            return false;
+        }
+    }
+    
+    /// <summary>
+    /// 检查是否有足够的金币
+    /// </summary>
+    public bool HasEnoughCoins(int amount)
+    {
+        return playerCoins >= amount;
+    }
+    
+    /// <summary>
     /// 获取武器数据（包括未拥有的）
     /// </summary>
     public WeaponData GetWeaponData(string weaponID)

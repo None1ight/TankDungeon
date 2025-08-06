@@ -106,7 +106,7 @@ public class DungeonRoomInstantiator
             // 配置RoomEnemyController（如果存在）
             SetupRoomEnemyController(room.roomInstance, room.roomID);
             
-            Debug.Log($"设置房间 {room.roomID} 类型: {room.type}");
+            // Debug.Log($"设置房间 {room.roomID} 类型: {room.type}");
         }
         else
         {

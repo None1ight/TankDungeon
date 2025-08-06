@@ -5,7 +5,7 @@ using Photon.Pun;
 
 public class PlayerController : MonoBehaviourPun, IPunObservable
 {
-    // 【新增】单人模式下的玩家ID计数器
+    // 单人模式下的玩家ID计数器
     private static int singlePlayerIDCounter = 1;
     
     [Header("坦克设置")]
@@ -24,6 +24,16 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     public bool HasReachedEnd { get; private set; } = false;
     public bool isAlive = true;
     private bool isReviving = false;        // 是否正在复活队友
+    
+    [Header("死亡状态设置")]
+    [SerializeField] private float deathMoveSpeedMultiplier = 0.2f;  // 死亡后移动速度倍数（20%）
+    [SerializeField] private bool canShootWhenDead = false;          // 死亡后是否能射击
+    [SerializeField] private float deathAlpha = 0.5f;               // 死亡后透明度
+    
+    // 公共属性用于外部访问 只读
+    public float DeathMoveSpeedMultiplier => deathMoveSpeedMultiplier;
+    public bool CanShootWhenDead => canShootWhenDead;
+    public float DeathAlpha => deathAlpha;
     
     [Header("坦克组件")]
     public Transform tankBody;
@@ -214,8 +224,8 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         }
         
         Debug.Log($"PlayerController Start - 坦克身体: {tankBody != null}, 炮台: {turret != null}");
-        
 
+        rb.freezeRotation = true;
         
         // 在多人游戏模式下，确保所有玩家都能看到正确的炮台
         if (isMultiplayerGame() && weaponSystem != null && weaponSystem.CurrentWeapon != null)
@@ -326,6 +336,13 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void Update()
     {
+        // 确保Rigidbody的freezeRotation始终为true，防止被其他系统意外修改
+        if (rb != null && !rb.freezeRotation)
+        {
+            rb.freezeRotation = true;
+            Debug.LogWarning($"[PlayerController] {playerID} - 检测到freezeRotation被意外修改为false，已重新设置为true");
+        }
+        
         // 检查是否可以控制（区分单人和多人模式）
         bool canControl = CanPlayerControl();
         
@@ -466,6 +483,16 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             Vector2 moveDirection = moveInput.normalized;
             float actualSpeed = moveSpeed * upgrades.speedMultiplier * weaponSpeedMultiplier;
             
+            // 应用死亡状态的移动速度限制
+            if (!isAlive)
+            {
+                actualSpeed *= deathMoveSpeedMultiplier;
+                if (debugInput)
+                {
+                    Debug.Log($"玩家已死亡，移动速度降低到: {actualSpeed} (原速度的{deathMoveSpeedMultiplier * 100}%)");
+                }
+            }
+            
             // 应用移动
             rb.velocity = moveDirection * actualSpeed;
             
@@ -474,7 +501,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             
             if (debugInput)
             {
-                Debug.Log($"移动方向: {moveDirection}, 速度: {actualSpeed}");
+                Debug.Log($"移动方向: {moveDirection}, 速度: {actualSpeed}, 存活状态: {isAlive}");
             }
         }
         else
@@ -580,6 +607,16 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             else
             {
                 shouldFire = Input.GetMouseButton(0) || Input.GetKey(fireKey);
+            }
+            
+            // 检查死亡状态是否允许射击
+            if (shouldFire && !isAlive && !canShootWhenDead)
+            {
+                if (debugInput)
+                {
+                    Debug.Log("无法射击：玩家已死亡");
+                }
+                return; // 死亡状态下直接返回，不执行射击
             }
             
             // 增加更严格的检查
@@ -857,8 +894,19 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     {
         Debug.Log($"PlayerController.Die调用 - 玩家ID: {playerID}");
         
-        // 禁用控制
-        SetControlEnabled(false);
+        // 设置死亡状态（但不完全禁用控制，允许缓慢移动）
+        isAlive = false;
+        
+        // 应用死亡视觉效果
+        ApplyDeathVisualEffects();
+        
+        // 通知网络其他玩家
+        if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SyncDeathState", RpcTarget.Others, true);
+        }
+        
+        Debug.Log($"玩家 {playerID} 已死亡 - 移动速度降低到 {deathMoveSpeedMultiplier * 100}%，射击被禁用");
         
         // 注意：不再立即禁用GameObject，让PlayerStats控制死亡流程
     }
@@ -868,6 +916,70 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         HasReachedEnd = true;
         Debug.Log($"Player {playerID} reached the end!");
         GameManager.Instance?.CheckVictory();
+    }
+    
+    /// <summary>
+    /// 应用死亡视觉效果
+    /// </summary>
+    private void ApplyDeathVisualEffects()
+    {
+        // 获取所有SpriteRenderer组件
+        SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
+        
+        foreach (SpriteRenderer renderer in renderers)
+        {
+            if (renderer != null)
+            {
+                Color color = renderer.color;
+                color.a = deathAlpha; // 设置透明度
+                renderer.color = color;
+            }
+        }
+        
+        Debug.Log($"玩家 {playerID} 死亡视觉效果已应用 - 透明度设置为 {deathAlpha}");
+    }
+    
+    /// <summary>
+    /// 恢复存活视觉效果
+    /// </summary>
+    private void RestoreAliveVisualEffects()
+    {
+        // 获取所有SpriteRenderer组件
+        SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
+        
+        foreach (SpriteRenderer renderer in renderers)
+        {
+            if (renderer != null)
+            {
+                Color color = renderer.color;
+                color.a = 1.0f; // 恢复完全不透明
+                renderer.color = color;
+            }
+        }
+        
+        Debug.Log($"玩家 {playerID} 存活视觉效果已恢复 - 透明度恢复为 1.0");
+    }
+    
+    /// <summary>
+    /// 玩家复活
+    /// </summary>
+    public void Revive()
+    {
+        Debug.Log($"PlayerController.Revive调用 - 玩家ID: {playerID}");
+        
+        // 恢复存活状态
+        isAlive = true;
+        
+        // 恢复视觉效果
+        RestoreAliveVisualEffects();
+        
+        // 通知网络其他玩家
+        if (isMultiplayerGame() && photonView != null && photonView.IsMine)
+        {
+            photonView.RPC("SyncDeathState", RpcTarget.Others, false);
+        }
+        
+        Debug.Log($"玩家 {playerID} 已复活 - 移动速度和射击功能恢复正常");
     }
     
     // 网络和UI相关方法
@@ -1177,6 +1289,29 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             if (debugRotation)
             {
                 Debug.Log($"远程客户端身体角度同步: {angle:F1}°");
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 同步死亡状态RPC
+    /// </summary>
+    [PunRPC]
+    void SyncDeathState(bool isDead)
+    {
+        if (!photonView.IsMine) // 只在远程客户端应用
+        {
+            isAlive = !isDead;
+            
+            if (isDead)
+            {
+                ApplyDeathVisualEffects();
+                Debug.Log($"远程玩家 {playerID} 死亡状态已同步");
+            }
+            else
+            {
+                RestoreAliveVisualEffects();
+                Debug.Log($"远程玩家 {playerID} 复活状态已同步");
             }
         }
     }

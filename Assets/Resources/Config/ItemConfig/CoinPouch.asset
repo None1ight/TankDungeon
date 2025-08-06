@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: CoinPouch
   m_EditorClassIdentifier: 
   itemID: coin_pouch
-  itemName: "\u94B1\u888B"
-  description: "\u4E00\u4E2A\u88C5\u6EE1\u91D1\u5E01\u7684\u5C0F\u888B\u5B50\uFF0C\u7ACB\u5373\u83B7\u5F9750\u91D1\u5E01\u3002"
-  itemIcon: {fileID: 0}
+  itemName: "\u5927\u91D1\u5E01"
+  description: "\u4E00\u4E2A\u5DE8\u5927\u7684\u91D1\u5E01\uFF0C\u4EF7\u503C\u7B49\u4E8E100\u91D1\u5E01\u3002"
+  itemIcon: {fileID: 21300000, guid: 3de307ab09c4a484bb10b056ec213898, type: 3}
   itemType: 2
   rarity: 0
   effects:

@@ -15,7 +15,7 @@ MonoBehaviour:
   itemID: overload_core
   itemName: "\u8D85\u8F7D\u6838\u5FC3"
   description: "\u9884\u70ED/\u84C4\u529B\u671F\u95F4\u6BCF0.5\u79D2\u589E\u52A03%\u4F24\u5BB3\uFF0C\u4E0A\u965030%\u3002\u5347\u7EA7\u540E\u4E0A\u9650\u63D0\u5347\u81F340%\u3002"
-  itemIcon: {fileID: 0}
+  itemIcon: {fileID: 21300000, guid: 4b89eb24772ef44fca953ae5c3dd5e47, type: 3}
   itemType: 0
   rarity: 3
   effects:

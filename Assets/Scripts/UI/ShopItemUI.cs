@@ -232,8 +232,8 @@ public class ShopItemUI : MonoBehaviour, IPointerClickHandler, IPointerEnterHand
     /// </summary>
     private bool CanAfford()
     {
-        return WeaponUpgradeSystem.Instance != null && 
-               WeaponUpgradeSystem.Instance.playerCoins >= currentShopItem.price;
+                return WeaponUpgradeSystem.Instance != null &&
+               WeaponUpgradeSystem.Instance.HasEnoughCoins(currentShopItem.price);
     }
 
     /// <summary>

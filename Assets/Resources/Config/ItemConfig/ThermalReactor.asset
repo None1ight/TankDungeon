@@ -15,7 +15,7 @@ MonoBehaviour:
   itemID: thermal_reactor
   itemName: "\u70ED\u7194\u53CD\u5E94\u5806"
   description: "\u6BCF\u7D2F\u8BA11000\u706B\u7130\u4F24\u5BB3\u751F\u6210\u706B\u73AF\uFF0C\u9020\u621050\u4F24\u5BB3/\u79D2\u3002\u5347\u7EA7\u540E\u7D2F\u8BA1\u503C\u9700\u6C42\u964D\u81F3800\u3002"
-  itemIcon: {fileID: 0}
+  itemIcon: {fileID: 21300000, guid: a2635c0a1de364ce7a5877d2cb2fd62b, type: 3}
   itemType: 0
   rarity: 3
   effects:

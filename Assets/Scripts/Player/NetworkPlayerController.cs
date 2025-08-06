@@ -134,7 +134,6 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     private Vector3 lastValidPosition;
     private float collisionDamping = 0.15f; // 降低碰撞时的动画强度，从0.3f降低到0.15f
     
-    // === 🎯 碰撞稳定化参数 ===
     private bool isCollisionStabilizing = false; // 碰撞稳定化状态
     private float stabilizationDuration = 2f;    // 稳定化持续时间
     private float collisionPositionThreshold = 0.3f; // 碰撞时的位置同步阈值（更大，避免小震动）
@@ -261,7 +260,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
             
             // 通用设置
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous; // 保持碰撞检测
-            rb.freezeRotation = false; // 允许旋转控制
+            rb.freezeRotation = true; // 保持旋转冻结，避免物理旋转干扰
         }
         
         // 优化碰撞器设置
@@ -410,6 +409,13 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     
     private void Update()
     {
+        // 确保Rigidbody的freezeRotation始终为true，防止被其他系统意外修改
+        if (rb != null && !rb.freezeRotation)
+        {
+            rb.freezeRotation = true;
+            Debug.LogWarning($"[NetworkPlayerController] {networkPlayerID} - 检测到freezeRotation被意外修改为false，已重新设置为true");
+        }
+        
         if (isLocalPlayer)
         {
             // 本地玩家：只处理网络同步，不重复处理输入控制
@@ -563,6 +569,13 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         if (isInCollision)
         {
             ApplyCollisionSafeInterpolation();
+            return;
+        }
+        
+        // 死亡状态下的特殊处理
+        if (!networkIsAlive)
+        {
+            ApplyDeathStateInterpolation();
             return;
         }
         
@@ -877,6 +890,50 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
             turretTweener = null;
         }
         isTurretAnimating = false;
+    }
+    
+    /// <summary>
+    /// 死亡状态下的插值处理 - 应用减速效果
+    /// </summary>
+    private void ApplyDeathStateInterpolation()
+    {
+        // 死亡状态下使用更慢的插值，模拟移动速度降低
+        float deathInterpolationSpeed = interpolationSpeed * 0.2f; // 与PlayerController的deathMoveSpeedMultiplier保持一致
+        
+        float positionDistance = Vector3.Distance(transform.position, networkPosition);
+        if (positionDistance > 0.01f)
+        {
+            // 使用更温和的插值，模拟死亡状态的缓慢移动
+            Vector3 targetPosition = Vector3.Lerp(transform.position, networkPosition, deathInterpolationSpeed * Time.deltaTime);
+            transform.position = targetPosition;
+            
+            if (Time.frameCount % 120 == 0) // 每120帧记录一次
+            {
+                Debug.Log($"[死亡插值] 远程玩家 {networkPlayerID} 死亡状态移动 - 距离: {positionDistance:F3}, 插值速度: {deathInterpolationSpeed}");
+            }
+        }
+        
+        // 旋转插值也使用较慢速度
+        float rotationAngle = Quaternion.Angle(transform.rotation, networkRotation);
+        if (rotationAngle > 0.1f)
+        {
+            Quaternion targetRotation = Quaternion.Slerp(transform.rotation, networkRotation, deathInterpolationSpeed * 0.5f * Time.deltaTime);
+            transform.rotation = targetRotation;
+        }
+        
+        // 炮塔旋转
+        if (playerController.turret != null)
+        {
+            float currentTurretAngle = playerController.turret.rotation.eulerAngles.z;
+            float targetTurretAngle = networkTurretRotation;
+            
+            float turretAngleDiff = Mathf.Abs(Mathf.DeltaAngle(currentTurretAngle, targetTurretAngle));
+            if (turretAngleDiff > 0.1f)
+            {
+                float lerpedAngle = Mathf.LerpAngle(currentTurretAngle, targetTurretAngle, deathInterpolationSpeed * 0.3f * Time.deltaTime);
+                playerController.turret.rotation = Quaternion.Euler(0, 0, lerpedAngle);
+            }
+        }
     }
     
     /// <summary>

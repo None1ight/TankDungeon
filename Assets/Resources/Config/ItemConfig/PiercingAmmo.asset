@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   itemID: piercing_ammo
   itemName: "\u7A7F\u7532\u5F39"
-  description: "\u5B50\u5F39\u83B7\u5F97+3\u6B21\u7A7F\u900F\u80FD\u529B\uFF0C\u7A7F\u900F\u540E\u4F24\u5BB3\u8870\u51CF\u51CF\u534A\uFF08\u9ED8\u8BA4\u6BCF\u7A7F-30%\uFF0C\u6539\u4E3A-15%\uFF09\u3002"
-  itemIcon: {fileID: 0}
+  description: "\u5B50\u5F39\u83B7\u5F97+3\u6B21\u7A7F\u900F\u80FD\u529B\uFF0C\u7A7F\u900F\u540E\u4F24\u5BB3\u8870\u51CF\u51CF\u534A\u3002"
+  itemIcon: {fileID: 21300000, guid: 45354febd466b46f1b252f1a768c09b1, type: 3}
   itemType: 5
   rarity: 2
   effects:

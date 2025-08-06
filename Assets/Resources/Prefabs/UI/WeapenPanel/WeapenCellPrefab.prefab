@@ -135,6 +135,7 @@ MonoBehaviour:
   weaponIcon: {fileID: 248384815216655468}
   weaponNameText: {fileID: 1228453145375483756}
   weaponInfoText: {fileID: 2598289520689485780}
+  weaponLevelText: {fileID: 0}
   selectButton: {fileID: 3120635314815510069}
   selectButtonText: {fileID: 1183293885031795665}
 --- !u!222 &248384815591299176
@@ -516,16 +517,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.49056602, g: 0.49056602, b: 0.49056602, a: 0.77254903}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 37fad04b457224a2ebff55ffd007a2bd, type: 3}
   m_Type: 0
-  m_PreserveAspect: 1
+  m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1

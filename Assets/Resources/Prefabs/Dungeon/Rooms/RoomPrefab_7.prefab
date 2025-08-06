@@ -297,6 +297,7 @@ GameObject:
   - component: {fileID: 7410019472412293290}
   - component: {fileID: 5164834603727740172}
   - component: {fileID: 5836486343652999373}
+  - component: {fileID: -7086871555505684059}
   m_Layer: 7
   m_Name: RoomPrefab_7
   m_TagString: Untagged
@@ -447,10 +448,9 @@ MonoBehaviour:
   roomID: -1
   roomType: 0
   enemyPrefabs:
+  - {fileID: 8166661677112973660, guid: c93f5d51b2c74477682906c54fae8512, type: 3}
+  - {fileID: 4744074878900627064, guid: 248936d4d097a460cbad9876ff5eeb62, type: 3}
   - {fileID: 1797151974517015902, guid: 1570bac13d405450eb0b22542c1fa565, type: 3}
-  - {fileID: 1797151974517015902, guid: ea4a9c4312b934d6bb6c55c3d367006a, type: 3}
-  - {fileID: 1797151974517015902, guid: 5f075ee6aa41b42d893ca2125deb5e99, type: 3}
-  - {fileID: 1797151974517015902, guid: d99ce4982cc9d40c59a2fb07b2229bde, type: 3}
   spawnPoints:
   - {fileID: 607627026144750036}
   - {fileID: 8509322375128379074}
@@ -463,6 +463,34 @@ MonoBehaviour:
   roomCleared: 0
   spawningActive: 0
   difficultyConfig: {fileID: 11400000, guid: 156f18809a8b44e12a7fb7d65dd03edb, type: 2}
+--- !u!114 &-7086871555505684059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8602314147187262509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2545fc4f58724d5d800ebb9e260a13e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  quickRoomType: 0
+  enemyStrengthLevel: 1
+  autoCreateSpawnPoints: 1
+  spawnPointCount: 4
+  basicEnemyWeight: 0.4
+  fastEnemyWeight: 0.3
+  tankEnemyWeight: 0.2
+  rangedEnemyWeight: 0.1
+  bossEnemyWeight: 0
+  useCustomSettings: 0
+  customSettings:
+    maxEnemies: 5
+    spawnDelay: 1
+    spawnInterval: 3
+    specificEnemyPrefabs: []
+    customDifficultyConfig: {fileID: 0}
 --- !u!1 &8615646451326570423
 GameObject:
   m_ObjectHideFlags: 0
@@ -2829,6 +2857,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
         type: 3}
+      propertyPath: m_TileSpriteArray.Array.data[0].m_Data
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
+        type: 3}
       propertyPath: m_TileSpriteArray.Array.data[10].m_Data
       value: 
       objectReference: {fileID: 89542396, guid: 736d13451b89a4fb6ae64f427cbf405d,
@@ -2843,7 +2876,8 @@ PrefabInstance:
         type: 3}
       propertyPath: m_TileSpriteArray.Array.data[17].m_Data
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: -43062118, guid: 736d13451b89a4fb6ae64f427cbf405d,
+        type: 3}
     - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
         type: 3}
       propertyPath: m_Tiles.Array.data[7].second.m_TileIndex
@@ -3166,6 +3200,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
         type: 3}
+      propertyPath: m_TileSpriteArray.Array.data[0].m_RefCount
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
+        type: 3}
       propertyPath: m_TileSpriteArray.Array.data[2].m_RefCount
       value: 2
       objectReference: {fileID: 0}
@@ -3187,7 +3226,7 @@ PrefabInstance:
     - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
         type: 3}
       propertyPath: m_TileSpriteArray.Array.data[17].m_RefCount
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
         type: 3}
@@ -3298,6 +3337,11 @@ PrefabInstance:
         type: 3}
       propertyPath: m_Tiles.Array.data[61].second.m_AllTileFlags
       value: 1073741825
+      objectReference: {fileID: 0}
+    - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
+        type: 3}
+      propertyPath: m_Tiles.Array.data[0].second.m_TileSpriteIndex
+      value: 17
       objectReference: {fileID: 0}
     - target: {fileID: 8478254294775166472, guid: 8d45ef9dd04404e29b25263ce29de0d3,
         type: 3}

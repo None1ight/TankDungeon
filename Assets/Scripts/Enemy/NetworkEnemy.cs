@@ -29,8 +29,18 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     public float attackRange = 5f;
     public float attackDamage = 10f;
     public float attackCooldown = 1f;
-    public float aggroRange = 10f;            // 仇恨范围
     public LayerMask playerLayer;
+
+    [Header("范围设置")]
+    public float aggroRange = 10f;            // 索敌/仇恨范围
+    public float loseTargetRange = 15f;       // 失去目标范围（通常是aggroRange的1.5倍）
+    
+    [Header("范围可视化")]
+    public bool showRanges = true;            // 是否显示范围
+    [Space(5)]
+    public bool showAttackRange = true;       // 显示攻击范围（红色）
+    public bool showAggroRange = true;        // 显示索敌范围（黄色）
+    public bool showLoseTargetRange = false;  // 显示失去目标范围（灰色）
 
     [Header("AI设置")]
     public bool useAdvancedAI = false;
@@ -76,12 +86,38 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     protected SpriteRenderer spriteRenderer;
     protected Outlinable outlinable;
     protected Animator animator;
+    protected EnemyAnimationController animationController;
+    
+    [Header("2D 旋转设置")]
+    [Tooltip("是否启用整体旋转（3D风格）")]
+    public bool useRotation = false;
+    
+    [Tooltip("是否启用精灵翻转（2D侧面视角）")]
+    public bool useFlip = true;
+    
+    [Tooltip("精灵默认朝向是否为右侧")]
+    public bool defaultFacingRight = true;
 
     // 网络同步变量
     private Vector3 networkPosition;
     private Quaternion networkRotation;
     private float syncDelay = 0;
     private float syncTime = 0;
+    
+    // 转向相关变量
+    private bool facingRight;
+    
+    // Buff系统
+    [Header("受击效果设置")]
+    [SerializeField] private float slowDownMultiplier = 0.5f;    // 减速倍数
+    [SerializeField] private float slowDownDuration = 0.5f;      // 减速持续时间
+    [SerializeField] private float colorRestoreSpeed = 0.1f;     // 颜色恢复速度
+    private float slowDownEndTime = 0f;        // 减速结束时间
+    private bool isSlowedDown = false;         // 是否正在减速
+    private float originalMoveSpeed;           // 原始移动速度
+    private float originalPatrolSpeed;         // 原始巡逻速度
+    private Color originalSpriteColor;         // 原始精灵颜色
+    private Coroutine hitEffectCoroutine;      // 受击效果协程
 
     // 敌人类型枚举
     public enum EnemyType
@@ -93,17 +129,18 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         Boss        // Boss敌人
     }
 
-    // AI状态枚举
-    protected enum AIState
+    // AI状态枚举 - 与动画状态保持一致
+    public enum AIState
     {
-        Idle,
-        Patrol,
-        Chase,
-        Attack,
-        Dead
+        Idle,       // 空闲状态
+        Move,       // 移动状态 (包含Patrol和Chase)
+        Attack,     // 攻击状态
+        TakeDamage, // 受伤状态
+        Dead        // 死亡状态
     }
 
     protected AIState currentState = AIState.Idle;
+    protected AIState previousState = AIState.Idle;
 
     // 房间关联
     public int spawnRoomID = -1;
@@ -118,10 +155,29 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         rb = GetComponent<Rigidbody2D>();
         spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         animator = GetComponentInChildren<Animator>();
+        animationController = GetComponent<EnemyAnimationController>();
         outlinable = GetComponentInChildren<Outlinable>();
 
         // 初始化状态
         currentHealth = maxHealth;
+        
+        // 初始化转向状态
+        facingRight = defaultFacingRight;
+        
+        // 保存原始速度和颜色
+        originalMoveSpeed = moveSpeed;
+        originalPatrolSpeed = patrolSpeed;
+        
+        // 保存原始颜色（延迟到Start中，确保SpriteRenderer已初始化）
+        
+        // 自动设置失去目标范围（如果没有手动设置）
+        if (loseTargetRange <= aggroRange)
+        {
+            loseTargetRange = aggroRange * 1.5f;
+        }
+
+        // 验证范围设置合理性
+        ValidateRangeSettings();
 
         // 注册到敌人管理器
         if (PhotonNetwork.IsMasterClient && EnemyManager.Instance != null)
@@ -138,6 +194,12 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
 
     protected virtual void Start()
     {
+        // 保存原始精灵颜色
+        if (spriteRenderer != null)
+        {
+            originalSpriteColor = spriteRenderer.color;
+        }
+        
         // 应用全局难度设置
         ApplyDifficultySettings();
 
@@ -153,6 +215,13 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     {
         if (isDead) return;
 
+        // 检查PhotonView是否存在
+        if (photonView == null)
+        {
+            Debug.LogError($"敌人 {name} 缺少PhotonView组件！");
+            return;
+        }
+
         if (photonView.IsMine)
         {
             // 主机负责AI逻辑
@@ -161,20 +230,31 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            // 客户端插值同步位置和旋转
+            // 客户端插值同步位置和旋转（仅在移动状态时）
             SyncMovement();
         }
 
         // 更新生命条
         UpdateHealthBar();
+        
+        // 更新Buff状态
+        UpdateBuffs();
     }
 
     protected virtual void FixedUpdate()
     {
-        if (isDead || !photonView.IsMine) return;
+        if (isDead) return;
 
-        // 物理移动在FixedUpdate中处理
-        ProcessMovement();
+        // 检查PhotonView是否存在
+        if (photonView == null)
+        {
+            Debug.LogError($"敌人 {name} 缺少PhotonView组件！");
+            return;
+        }
+
+        if (!photonView.IsMine) return;
+
+        // 移动逻辑现在在各状态的行为函数中处理
     }
 
     /// <summary>
@@ -270,71 +350,115 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void UpdateAIState()
     {
-        // 寻找最近的玩家
+        // 寻找最近的玩家（包含范围限制）
         FindClosestPlayer();
 
-        // 基础AI状态切换逻辑
+        // 简化的AI状态切换逻辑
         switch (currentState)
         {
             case AIState.Idle:
-                // 检测玩家进入仇恨范围
-                if (targetPlayer != null && Vector2.Distance(transform.position, targetPlayer.position) <= aggroRange)
-                {
-                    currentState = AIState.Chase;
-                }
-                break;
-
-            case AIState.Patrol:
-                // 巡逻中发现玩家
-                if (targetPlayer != null && Vector2.Distance(transform.position, targetPlayer.position) <= aggroRange)
-                {
-                    currentState = AIState.Chase;
-                }
-                break;
-
-            case AIState.Chase:
-                // 追逐玩家，进入攻击范围
+                // 检测玩家进入仇恨范围，切换到移动状态
                 if (targetPlayer != null)
                 {
                     float distanceToPlayer = Vector2.Distance(transform.position, targetPlayer.position);
-                    if (distanceToPlayer <= attackRange)
-                    {
-                        Debug.Log($"敌人 {name} 进入攻击范围，距离: {distanceToPlayer:F2}, 攻击范围: {attackRange}");
-                        currentState = AIState.Attack;
+                    if (distanceToPlayer <= aggroRange)
+                {
+                        SetState(AIState.Move);
                     }
-                    else if (distanceToPlayer > aggroRange * 1.5f)
+                }
+                break;
+
+            case AIState.Move:
+                // 移动状态中，检查是否应该攻击或返回空闲
+                if (targetPlayer != null)
+                {
+                    float distanceToPlayer = Vector2.Distance(transform.position, targetPlayer.position);
+                    if (distanceToPlayer <= attackRange && Time.time >= lastAttackTime + attackCooldown)
                     {
-                        // 玩家逃出扩展仇恨范围
-                        Debug.Log($"敌人 {name} 玩家逃出仇恨范围，转为闲置状态");
-                        currentState = AIState.Idle;
+                        SetState(AIState.Attack);
+                    }
+                    else if (distanceToPlayer > loseTargetRange)
+                    {
+                        // 玩家超出失去目标范围，清除目标并转为空闲
+                        targetPlayer = null;
+                        SetState(AIState.Idle);
                     }
                 }
                 else
                 {
-                    Debug.LogWarning($"敌人 {name} 在追逐状态但没有目标玩家");
-                    currentState = AIState.Idle;
+                    // 没有目标，转为空闲
+                    SetState(AIState.Idle);
                 }
                 break;
 
             case AIState.Attack:
-                // 攻击中，检查玩家是否离开攻击范围
+                // 攻击完成后，检查是否继续移动或返回空闲
+                if (!isAttacking)
+                {
                 if (targetPlayer != null)
                 {
                     float distanceToPlayer = Vector2.Distance(transform.position, targetPlayer.position);
-                    if (distanceToPlayer > attackRange)
+                        if (distanceToPlayer <= loseTargetRange)
                     {
-                        currentState = AIState.Chase;
+                            SetState(AIState.Move);
+                        }
+                        else
+                        {
+                            // 玩家超出范围，清除目标并转为空闲
+                            targetPlayer = null;
+                            SetState(AIState.Idle);
                     }
                 }
                 else
                 {
-                    currentState = AIState.Idle;
+                        SetState(AIState.Idle);
+                    }
                 }
                 break;
-            
+
+            // TakeDamage状态已移除 - 受击时不再切换状态，继续原有行为
+
             case AIState.Dead:
                 // 死亡状态不做处理
                 break;
+        }
+    }
+
+    /// <summary>
+    /// 设置AI状态并触发动画
+    /// </summary>
+    protected virtual void SetState(AIState newState)
+    {
+        if (currentState == newState) return;
+        
+        previousState = currentState;
+        currentState = newState;
+        
+        // 控制移动：只有在Move状态下才允许移动
+        if (newState != AIState.Move && rb != null)
+        {
+            rb.velocity = Vector2.zero;
+        }
+        
+        // 同步动画状态
+        if (animationController != null)
+        {
+            switch (newState)
+            {
+                case AIState.Idle:
+                    animationController.SetIdle();
+                    break;
+                case AIState.Move:
+                    animationController.SetMovement(moveSpeed);
+                    break;
+                case AIState.Attack:
+                    animationController.TriggerAttack();
+                    break;
+                // TakeDamage动画现在在受击时直接触发
+            case AIState.Dead:
+                    animationController.TriggerDeath();
+                break;
+            }
         }
     }
 
@@ -346,24 +470,21 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         switch (currentState)
         {
             case AIState.Idle:
-                // 闲置状态，可能随机移动
+                // 闲置状态
                 break;
 
-            case AIState.Patrol:
-                // 巡逻行为
-                PatrolBehavior();
-                break;
-
-            case AIState.Chase:
-                // 追逐玩家
-                ChaseBehavior();
+            case AIState.Move:
+                // 移动状态，包含追逐和巡逻
+                MoveBehavior();
                 break;
 
             case AIState.Attack:
                 // 攻击玩家
                 AttackBehavior();
                 break;
-                
+
+            // TakeDamage状态已移除 - 受击时继续执行原有AI行为
+
             case AIState.Dead:
                 // 死亡状态不做处理
                 break;
@@ -371,26 +492,55 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     }
 
     /// <summary>
-    /// 巡逻行为
+    /// 移动行为 - 整合了巡逻和追逐
     /// </summary>
-    protected virtual void PatrolBehavior()
+    protected virtual void MoveBehavior()
     {
-        // 基础巡逻行为 - 可在子类中重写
-    }
+        // 只在移动状态下执行移动逻辑
+        if (currentState != AIState.Move)
+        {
+            // 非移动状态下停止移动
+            if (rb != null)
+            {
+                rb.velocity = Vector2.zero;
+            }
+            return;
+        }
 
-    /// <summary>
-    /// 追逐行为
-    /// </summary>
-    protected virtual void ChaseBehavior()
-    {
         if (targetPlayer != null)
         {
-            // 计算方向并移动
+            // 追逐玩家前再次检查距离
+            float distanceToPlayer = Vector2.Distance(transform.position, targetPlayer.position);
+            
+            if (distanceToPlayer <= loseTargetRange)
+            {
+                // 在有效范围内，继续追逐
             Vector2 direction = (targetPlayer.position - transform.position).normalized;
             rb.velocity = direction * moveSpeed;
-
-            // 旋转朝向玩家
-            RotateTowards(targetPlayer.position);
+                FaceTarget(targetPlayer.position);
+            }
+            else
+            {
+                // 超出范围，清除目标并停止移动
+                targetPlayer = null;
+                if (rb != null)
+                {
+                    rb.velocity = Vector2.zero;
+                }
+            }
+        }
+        else
+        {
+            // 没有目标时的巡逻行为
+            if (Random.value < 0.02f) // 2%概率改变方向
+            {
+                Vector2 randomDirection = new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)).normalized;
+                rb.velocity = randomDirection * patrolSpeed;
+            }
+            else if (Random.value < 0.005f) // 更小概率停下来
+            {
+                rb.velocity = Vector2.zero;
+            }
         }
     }
 
@@ -407,13 +557,13 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                 rb.velocity = Vector2.zero;
             }
 
-            // 面向目标玩家
-            RotateTowards(targetPlayer.position);
-
             // 检查攻击冷却时间
             if (Time.time >= lastAttackTime + attackCooldown)
             {
                 Debug.Log($"敌人 {name} 开始攻击玩家 {targetPlayer.name}，攻击类型: {enemyType}");
+
+                // 在攻击开始瞬间转向目标
+                FaceTargetForAttack(targetPlayer.position);
 
                 // 执行攻击
                 PerformAttack();
@@ -423,17 +573,11 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         else
         {
             Debug.LogWarning($"敌人 {name} 在攻击状态但没有目标玩家");
-            currentState = AIState.Idle;
+            SetState(AIState.Idle);
         }
     }
 
-    /// <summary>
-    /// 撤退行为
-    /// </summary>
-    protected virtual void RetreatBehavior()
-    {
-        // 基础撤退行为 - 可在子类中重写
-    }
+
 
     /// <summary>
     /// 执行攻击
@@ -450,7 +594,11 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         Debug.Log($"敌人 {name} 执行 {enemyType} 类型攻击，伤害: {attackDamage}，范围: {attackRange}");
 
         // 播放攻击动画
-        if (animator != null)
+        if (animationController != null)
+        {
+            animationController.TriggerAttack();
+        }
+        else if (animator != null)
         {
             animator.SetTrigger("Attack");
         }
@@ -482,8 +630,8 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void PerformBasicAttack()
     {
-        // 创建攻击触发器
-        StartCoroutine(CreateAttackTrigger("BasicAttack", attackRange, attackDamage, 0.2f));
+        // 基于动画进度触发攻击
+        StartCoroutine(PerformAnimationBasedAttack("BasicAttack", attackRange, attackDamage, 0.5f));
     }
 
     /// <summary>
@@ -495,8 +643,8 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         float fastAttackRange = attackRange * 0.8f;
         float fastAttackDamage = attackDamage * 0.7f;
 
-        // 创建快速攻击触发器，持续时间短
-        StartCoroutine(CreateAttackTrigger("FastAttack", fastAttackRange, fastAttackDamage, 0.15f));
+        // 基于动画进度触发攻击，快速敌人攻击较早触发
+        StartCoroutine(PerformAnimationBasedAttack("FastAttack", fastAttackRange, fastAttackDamage, 0.3f));
     }
 
     /// <summary>
@@ -508,8 +656,8 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         float tankAttackRange = attackRange * 1.5f;
         float tankAttackDamage = attackDamage * 1.5f;
 
-        // 延迟0.3秒再创建攻击触发器，给玩家反应时间
-        StartCoroutine(DelayedTankAttack(tankAttackRange, tankAttackDamage));
+        // 基于动画进度触发攻击，坦克攻击较晚触发给玩家反应时间
+        StartCoroutine(PerformAnimationBasedAttack("TankAttack", tankAttackRange, tankAttackDamage, 0.7f));
     }
 
     /// <summary>
@@ -519,16 +667,204 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     {
         if (targetPlayer != null)
         {
-            // 计算朝向目标的方向
+            // 基于动画进度发射弹射物
+            StartCoroutine(PerformAnimationBasedRangedAttack());
+        }
+    }
+    
+    /// <summary>
+    /// 基于动画进度的远程攻击
+    /// </summary>
+    protected virtual IEnumerator PerformAnimationBasedRangedAttack()
+    {
+        Debug.Log($"开始基于动画的远程攻击");
+        
+        // 攻击期间强制停止移动
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+        }
+        
+        bool projectileFired = false;
+        float timeoutDuration = 3f;
+        float elapsedTime = 0f;
+        float triggerProgress = 0.5f; // 动画中途发射
+        
+        while (elapsedTime < timeoutDuration && targetPlayer != null)
+        {
+            // 持续确保攻击期间不移动
+            if (rb != null && rb.velocity.magnitude > 0.1f)
+            {
+                rb.velocity = Vector2.zero;
+            }
+            // 检查动画控制器是否存在
+            if (animationController != null)
+            {
+                // 基于动画进度发射弹射物
+                if (!projectileFired && animationController.IsAttackAnimationAtProgress(triggerProgress))
+                {
+                    Debug.Log($"动画进度达到 {triggerProgress}，发射弹射物");
+                    Vector2 direction = (targetPlayer.position - transform.position).normalized;
+                    CreateProjectile(direction);
+                    projectileFired = true;
+                }
+                
+                // 检查攻击动画是否完成
+                if (projectileFired && animationController.IsAttackAnimationComplete())
+                {
+                    Debug.Log($"远程攻击动画完成");
+                    break;
+                }
+            }
+            else
+            {
+                // 没有动画控制器，使用时间延迟
+                if (!projectileFired && elapsedTime >= triggerProgress)
+                {
+                    Debug.Log($"基于时间发射弹射物（无动画控制器）");
+                    Vector2 direction = (targetPlayer.position - transform.position).normalized;
+                    CreateProjectile(direction);
+                    projectileFired = true;
+                }
+                
+                if (projectileFired && elapsedTime >= 1f)
+                {
+                    break;
+                }
+            }
+            
+            elapsedTime += Time.deltaTime;
+            yield return null;
+        }
+        
+        if (!projectileFired && targetPlayer != null)
+        {
+            Debug.LogWarning($"远程攻击超时未触发，强制执行");
             Vector2 direction = (targetPlayer.position - transform.position).normalized;
-
-            // 创建弹射物
             CreateProjectile(direction);
         }
     }
 
     /// <summary>
-    /// 创建攻击触发器协程
+    /// 基于动画进度的攻击系统
+    /// </summary>
+    protected virtual IEnumerator PerformAnimationBasedAttack(string attackType, float range, float damage, float triggerProgress)
+    {
+        Debug.Log($"开始基于动画的攻击: {attackType}, 触发进度: {triggerProgress}");
+        
+        // 攻击期间强制停止移动
+        Vector2 originalVelocity = rb != null ? rb.velocity : Vector2.zero;
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+        }
+        
+        bool attackTriggered = false;
+        float timeoutDuration = 3f; // 防止无限等待
+        float elapsedTime = 0f;
+        
+        while (elapsedTime < timeoutDuration)
+        {
+            // 持续确保攻击期间不移动
+            if (rb != null && rb.velocity.magnitude > 0.1f)
+            {
+                rb.velocity = Vector2.zero;
+            }
+            // 检查动画控制器是否存在
+            if (animationController != null)
+            {
+                // 基于动画进度触发攻击
+                if (!attackTriggered && animationController.IsAttackAnimationAtProgress(triggerProgress))
+                {
+                    Debug.Log($"动画进度达到 {triggerProgress}，触发攻击");
+                    CreateInstantAttackTrigger(attackType, range, damage);
+                    attackTriggered = true;
+                }
+                
+                // 检查攻击动画是否完成
+                if (attackTriggered && animationController.IsAttackAnimationComplete())
+                {
+                    Debug.Log($"攻击动画完成: {attackType}");
+                    break;
+                }
+            }
+            else
+            {
+                // 没有动画控制器，使用时间延迟
+                if (!attackTriggered && elapsedTime >= triggerProgress)
+                {
+                    Debug.Log($"基于时间触发攻击（无动画控制器）");
+                    CreateInstantAttackTrigger(attackType, range, damage);
+                    attackTriggered = true;
+                }
+                
+                if (attackTriggered && elapsedTime >= 1f)
+                {
+                    break;
+                }
+            }
+            
+            elapsedTime += Time.deltaTime;
+            yield return null;
+        }
+        
+        if (!attackTriggered)
+        {
+            Debug.LogWarning($"攻击 {attackType} 超时未触发，强制执行");
+            CreateInstantAttackTrigger(attackType, range, damage);
+        }
+    }
+    
+    /// <summary>
+    /// 创建即时攻击触发器（不需要持续时间）
+    /// </summary>
+    protected virtual void CreateInstantAttackTrigger(string attackType, float range, float damage)
+    {
+        Debug.Log($"创建即时攻击触发器: {attackType}, 范围: {range}, 伤害: {damage}");
+
+        // 创建触发器游戏对象
+        GameObject attackTrigger = new GameObject($"{attackType}_Trigger");
+        attackTrigger.transform.position = transform.position;
+        attackTrigger.transform.parent = transform;
+
+        // 添加碰撞器并设置为触发器
+        CircleCollider2D triggerCollider = attackTrigger.AddComponent<CircleCollider2D>();
+        triggerCollider.radius = range;
+        triggerCollider.isTrigger = true;
+
+        // 添加Rigidbody2D（触发器需要）
+        Rigidbody2D triggerRb = attackTrigger.AddComponent<Rigidbody2D>();
+        triggerRb.isKinematic = true;
+
+        // 添加攻击触发器组件
+        AttackTrigger attackTriggerComponent = attackTrigger.AddComponent<AttackTrigger>();
+        attackTriggerComponent.Initialize(damage, photonView.ViewID, playerLayer);
+
+        Debug.Log($"即时攻击触发器初始化完成，玩家层级: {playerLayer.value}");
+
+        // 添加视觉效果
+        CreateAttackWarningEffect(attackTrigger, range);
+
+        // 短暂延迟后销毁触发器
+        StartCoroutine(DestroyAttackTriggerAfterDelay(attackTrigger, 0.1f));
+    }
+    
+    /// <summary>
+    /// 延迟销毁攻击触发器
+    /// </summary>
+    protected virtual IEnumerator DestroyAttackTriggerAfterDelay(GameObject attackTrigger, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        
+        if (attackTrigger != null)
+        {
+            Debug.Log($"销毁攻击触发器: {attackTrigger.name}");
+            Destroy(attackTrigger);
+        }
+    }
+
+    /// <summary>
+    /// 创建攻击触发器协程（旧版本，保留兼容性）
     /// </summary>
     protected virtual IEnumerator CreateAttackTrigger(string attackType, float range, float damage, float duration)
     {
@@ -739,29 +1075,20 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         return texture;
     }
 
-    /// <summary>
-    /// 处理移动
-    /// </summary>
-    protected virtual void ProcessMovement()
-    {
-        // 具体移动逻辑在各AI状态处理函数中实现
-    }
+
 
     /// <summary>
-    /// 旋转朝向目标点
+    /// 旋转朝向目标点（已弃用，使用FaceTarget替代）
     /// </summary>
+    [System.Obsolete("使用FaceTarget方法替代，支持2D翻转和3D旋转")]
     protected void RotateTowards(Vector3 target)
     {
-        Vector2 direction = (target - transform.position).normalized;
-        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
-
-        // 平滑旋转
-        Quaternion targetRotation = Quaternion.Euler(0f, 0f, angle);
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
+        // 转发到新的转向系统
+        FaceTarget(target);
     }
 
     /// <summary>
-    /// 查找最近的玩家
+    /// 查找最近的玩家（只在有效范围内）
     /// </summary>
     protected void FindClosestPlayer()
     {
@@ -769,13 +1096,29 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         float closestDistance = Mathf.Infinity;
         Transform closestPlayer = null;
 
+        // 根据当前状态确定搜索范围
+        float searchRange = currentState == AIState.Idle ? aggroRange : loseTargetRange;
+
         foreach (GameObject player in players)
         {
             float distance = Vector2.Distance(transform.position, player.transform.position);
-            if (distance < closestDistance)
+            
+            // 只考虑在搜索范围内的玩家
+            if (distance <= searchRange && distance < closestDistance)
             {
                 closestDistance = distance;
                 closestPlayer = player.transform;
+            }
+        }
+
+        // 如果当前有目标但新的最近玩家为null，检查当前目标是否仍在范围内
+        if (closestPlayer == null && targetPlayer != null)
+        {
+            float currentTargetDistance = Vector2.Distance(transform.position, targetPlayer.position);
+            if (currentTargetDistance <= searchRange)
+            {
+                // 当前目标仍在范围内，保持追踪
+                return;
             }
         }
 
@@ -800,11 +1143,15 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void SyncMovement()
     {
+        // 只在移动状态时执行位置同步
+        if (currentState == AIState.Move)
+    {
         syncTime += Time.deltaTime;
 
         // 插值同步位置和旋转
         transform.position = Vector3.Lerp(transform.position, networkPosition, syncTime / syncDelay);
         transform.rotation = Quaternion.Lerp(transform.rotation, networkRotation, syncTime / syncDelay);
+        }
     }
 
     /// <summary>
@@ -840,6 +1187,16 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         }
         else
         {
+            // 不切换状态，继续当前行为但应用减速效果
+            // 触发受伤动画（通过动画控制器）
+            if (animationController != null)
+            {
+                animationController.TriggerTakeDamage();
+            }
+            
+            // 应用减速效果
+            ApplySlowDownEffect();
+            
             // 受伤AI反应
             OnHurt(shooterViewID);
         }
@@ -886,12 +1243,24 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         PhotonView attackerView = PhotonView.Find(attackerViewID);
         if (attackerView != null)
         {
+            // 检查攻击者是否在合理范围内
+            float distanceToAttacker = Vector2.Distance(transform.position, attackerView.transform.position);
+            
+            if (distanceToAttacker <= loseTargetRange * 2f) // 扩大一些范围以应对受伤反应
+        {
             // 设置目标为攻击者
             targetPlayer = attackerView.transform;
 
-            // 转为追逐状态
-            currentState = AIState.Chase;
-            aggroRange *= 1.5f;
+                // 转为移动状态，提高警觉
+                SetState(AIState.Move);
+                
+            // 受到攻击后提高索敌范围，但不超过失去目标范围
+            if (aggroRange < loseTargetRange)
+            {
+                    aggroRange = Mathf.Min(aggroRange * 1.2f, loseTargetRange * 0.8f);
+            }
+            }
+            // 如果攻击者距离太远，不设置为目标，避免无限追踪
         }
     }
 
@@ -903,7 +1272,10 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         if (isDead) return;
 
         isDead = true;
-        currentState = AIState.Dead;
+        SetState(AIState.Dead);
+
+        // 清理buff效果
+        ClearAllBuffs();
 
         // 禁用碰撞
         Collider2D col = GetComponent<Collider2D>();
@@ -919,7 +1291,12 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         }
 
         // 播放死亡动画
-        // if (animator != null)
+        if (animationController != null)
+        {
+            animationController.TriggerDeath();
+        }
+        // 兼容旧的动画系统
+        // else if (animator != null)
         // {
         //     animator.SetTrigger("Die");
         // }
@@ -967,14 +1344,19 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void PlayHitEffect()
     {
+        // 播放受击动画
+        if (animationController != null)
+        {
+            animationController.TriggerTakeDamage();
+        }
+        
         // 播放受击音效
         if (AudioManager.Instance != null)
         {
             AudioManager.Instance.PlayRandomEnemyHitSound();
         }
 
-        // 受击闪烁效果
-        StartCoroutine(HitFlash());
+        // 注意：受击视觉效果现在由buff系统处理
     }
 
     /// <summary>
@@ -1043,23 +1425,44 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     {
         if (stream.IsWriting)
         {
-            // 发送数据
+            // 只在移动状态时同步位置，始终同步状态和生命值
+            if (currentState == AIState.Move)
+            {
             stream.SendNext(transform.position);
             stream.SendNext(transform.rotation);
+            }
+            else
+            {
+                // 非移动状态发送当前位置作为静态位置
+                stream.SendNext(transform.position);
+                stream.SendNext(transform.rotation);
+            }
             stream.SendNext(currentHealth);
             stream.SendNext((int)currentState);
         }
         else
         {
             // 接收数据
-            networkPosition = (Vector3)stream.ReceiveNext();
-            networkRotation = (Quaternion)stream.ReceiveNext();
+            Vector3 receivedPosition = (Vector3)stream.ReceiveNext();
+            Quaternion receivedRotation = (Quaternion)stream.ReceiveNext();
             currentHealth = (float)stream.ReceiveNext();
-            currentState = (AIState)stream.ReceiveNext();
+            AIState receivedState = (AIState)stream.ReceiveNext();
 
-            // 计算同步延迟
+            // 只在移动状态时更新位置插值
+            if (receivedState == AIState.Move)
+            {
+                networkPosition = receivedPosition;
+                networkRotation = receivedRotation;
             syncDelay = Mathf.Max(0.1f, Mathf.Abs((float)(PhotonNetwork.Time - info.SentServerTime)) * 2f);
             syncTime = 0f;
+            }
+            // 非移动状态下不同步位置，保持当前位置
+
+            // 如果状态改变，更新本地状态
+            if (currentState != receivedState)
+            {
+                SetState(receivedState);
+            }
         }
     }
 
@@ -1071,4 +1474,408 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         string eliteText = isEliteEnemy ? "[精英]" : "";
         return $"{enemyName} Lv.{enemyLevel} {eliteText}\n{enemyType.ToString()}\nHP: {currentHealth}/{maxHealth}";
     }
+
+    #region 转向系统
+
+    /// <summary>
+    /// 朝向目标位置
+    /// </summary>
+    public void FaceTarget(Vector3 targetPosition)
+    {
+        Vector3 direction = targetPosition - transform.position;
+        FaceDirection(direction);
+    }
+
+    /// <summary>
+    /// 攻击时的专用转向方法（忽略状态限制）
+    /// </summary>
+    private void FaceTargetForAttack(Vector3 targetPosition)
+    {
+        Vector3 direction = targetPosition - transform.position;
+        if (direction.x == 0) return;
+
+        bool shouldFaceRight = direction.x > 0;
+
+        if (useRotation)
+        {
+            // 使用3D风格的整体旋转
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
+        }
+        else if (useFlip)
+        {
+            // 使用2D风格的精灵翻转
+            if (shouldFaceRight != facingRight)
+            {
+                Flip();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 朝向指定方向（仅在允许的状态下执行）
+    /// </summary>
+    public void FaceDirection(Vector3 direction)
+    {
+        // 只在移动状态时允许转向，攻击状态下禁止持续转向
+        if (currentState != AIState.Move) return;
+        
+        if (direction.x == 0) return; // 没有水平方向，不需要转向
+
+        bool shouldFaceRight = direction.x > 0;
+
+        if (useRotation)
+        {
+            // 使用3D风格的整体旋转
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
+        }
+        else if (useFlip)
+        {
+            // 使用2D风格的精灵翻转
+            if (shouldFaceRight != facingRight)
+            {
+                Flip();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 翻转精灵
+    /// </summary>
+    private void Flip()
+    {
+        facingRight = !facingRight;
+        
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.flipX = !facingRight;
+        }
+        else
+        {
+            // 如果没有SpriteRenderer，使用transform缩放
+            Vector3 scale = transform.localScale;
+            scale.x *= -1;
+            transform.localScale = scale;
+        }
+    }
+
+    /// <summary>
+    /// 检查是否面向目标
+    /// </summary>
+    public bool IsFacingTarget(Vector3 targetPosition)
+    {
+        Vector3 direction = targetPosition - transform.position;
+        if (direction.x == 0) return true;
+
+        bool targetIsRight = direction.x > 0;
+        return facingRight == targetIsRight;
+    }
+
+    #endregion
+
+    #region 范围计算辅助方法
+
+    /// <summary>
+    /// 获取当前有效攻击范围（考虑敌人类型修正）
+    /// </summary>
+    public float GetEffectiveAttackRange()
+    {
+        switch (enemyType)
+        {
+            case EnemyType.Fast:
+                return attackRange * 0.8f;
+            case EnemyType.Tank:
+                return attackRange * 1.5f;
+            default:
+                return attackRange;
+        }
+    }
+
+    /// <summary>
+    /// 获取当前有效索敌范围
+    /// </summary>
+    public float GetEffectiveAggroRange()
+    {
+        return aggroRange;
+    }
+
+    /// <summary>
+    /// 获取失去目标范围
+    /// </summary>
+    public float GetLoseTargetRange()
+    {
+        return loseTargetRange;
+    }
+
+    #endregion
+
+    #region Buff系统
+
+    /// <summary>
+    /// 应用减速效果
+    /// </summary>
+    private void ApplySlowDownEffect()
+    {
+        // 设置减速状态
+        isSlowedDown = true;
+        slowDownEndTime = Time.time + slowDownDuration;
+        
+        // 应用减速
+        moveSpeed = originalMoveSpeed * slowDownMultiplier;
+        patrolSpeed = originalPatrolSpeed * slowDownMultiplier;
+        
+        // 停止旧的受击效果协程
+        if (hitEffectCoroutine != null)
+        {
+            StopCoroutine(hitEffectCoroutine);
+        }
+        
+        // 启动新的受击效果
+        hitEffectCoroutine = StartCoroutine(HitSlowDownEffect());
+    }
+
+    /// <summary>
+    /// 受击减速和变红效果
+    /// </summary>
+    private IEnumerator HitSlowDownEffect()
+    {
+        if (spriteRenderer != null)
+        {
+            // 立即变红
+            spriteRenderer.color = Color.red;
+            
+            Debug.Log($"敌人 {name} 受击减速：速度 {originalMoveSpeed} -> {moveSpeed}，持续 {slowDownDuration} 秒");
+            
+            // 等待减速持续时间
+            while (Time.time < slowDownEndTime)
+            {
+                yield return null;
+            }
+            
+            // 恢复速度
+            RestoreOriginalSpeed();
+            
+            // 快速恢复颜色
+            float elapsed = 0f;
+            
+            while (elapsed < colorRestoreSpeed)
+            {
+                elapsed += Time.deltaTime;
+                float t = elapsed / colorRestoreSpeed;
+                spriteRenderer.color = Color.Lerp(Color.red, originalSpriteColor, t);
+                yield return null;
+            }
+            
+            // 确保完全恢复到原始颜色
+            spriteRenderer.color = originalSpriteColor;
+            
+            Debug.Log($"敌人 {name} 受击效果结束，速度恢复到 {moveSpeed}");
+        }
+        else
+        {
+            // 如果没有SpriteRenderer，等待时间后直接恢复速度
+            yield return new WaitForSeconds(slowDownDuration);
+            RestoreOriginalSpeed();
+        }
+        
+        hitEffectCoroutine = null;
+    }
+
+    /// <summary>
+    /// 恢复原始速度
+    /// </summary>
+    private void RestoreOriginalSpeed()
+    {
+        isSlowedDown = false;
+        moveSpeed = originalMoveSpeed;
+        patrolSpeed = originalPatrolSpeed;
+    }
+
+    /// <summary>
+    /// 更新Buff状态（在Update中调用）
+    /// </summary>
+    private void UpdateBuffs()
+    {
+        // 检查减速是否到期
+        if (isSlowedDown && Time.time >= slowDownEndTime)
+        {
+            RestoreOriginalSpeed();
+            
+            // 如果受击效果协程还在运行，让它知道时间到了
+            if (hitEffectCoroutine != null)
+            {
+                StopCoroutine(hitEffectCoroutine);
+                hitEffectCoroutine = null;
+                
+                // 恢复颜色
+                if (spriteRenderer != null)
+                {
+                    spriteRenderer.color = originalSpriteColor;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 清理所有buff效果（用于死亡或重置）
+    /// </summary>
+    private void ClearAllBuffs()
+    {
+        // 停止减速效果
+        if (hitEffectCoroutine != null)
+        {
+            StopCoroutine(hitEffectCoroutine);
+            hitEffectCoroutine = null;
+        }
+        
+        // 恢复原始状态
+        RestoreOriginalSpeed();
+        
+        // 恢复原始颜色
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = originalSpriteColor;
+        }
+    }
+
+    /// <summary>
+    /// 获取当前是否处于减速状态（调试用）
+    /// </summary>
+    public bool IsSlowedDown()
+    {
+        return isSlowedDown;
+    }
+
+    /// <summary>
+    /// 获取当前移动速度倍数（调试用）
+    /// </summary>
+    public float GetCurrentSpeedMultiplier()
+    {
+        if (originalMoveSpeed > 0)
+        {
+            return moveSpeed / originalMoveSpeed;
+        }
+        return 1f;
+    }
+
+    #endregion
+
+    #region 辅助方法
+
+    /// <summary>
+    /// 验证范围设置的合理性
+    /// </summary>
+    private void ValidateRangeSettings()
+    {
+        // 确保攻击范围 < 索敌范围 < 失去目标范围
+        if (attackRange > aggroRange)
+        {
+            Debug.LogWarning($"敌人 {name}: 攻击范围({attackRange}) 大于索敌范围({aggroRange})，自动调整");
+            aggroRange = attackRange * 1.2f;
+        }
+
+        if (aggroRange > loseTargetRange)
+        {
+            Debug.LogWarning($"敌人 {name}: 索敌范围({aggroRange}) 大于失去目标范围({loseTargetRange})，自动调整");
+            loseTargetRange = aggroRange * 1.5f;
+        }
+
+        // 确保最小范围值合理
+        if (attackRange < 1f)
+        {
+            Debug.LogWarning($"敌人 {name}: 攻击范围过小({attackRange})，调整为1.0");
+            attackRange = 1f;
+        }
+
+        if (aggroRange < 2f)
+        {
+            Debug.LogWarning($"敌人 {name}: 索敌范围过小({aggroRange})，调整为2.0");
+            aggroRange = 2f;
+        }
+    }
+
+    /// <summary>
+    /// 强制清除目标（用于调试或特殊情况）
+    /// </summary>
+    public void ClearTarget()
+    {
+        targetPlayer = null;
+        if (currentState == AIState.Move || currentState == AIState.Attack)
+        {
+            SetState(AIState.Idle);
+        }
+    }
+
+    #endregion
+
+    #region Gizmos可视化
+
+    /// <summary>
+    /// 在Scene视图中绘制范围
+    /// </summary>
+    private void OnDrawGizmosSelected()
+    {
+        if (!showRanges) return;
+
+        Vector3 position = transform.position;
+
+        // 攻击范围 - 红色（显示有效攻击范围）
+        if (showAttackRange)
+        {
+            Gizmos.color = Color.red;
+            DrawWireCircle(position, GetEffectiveAttackRange());
+        }
+
+        // 索敌范围 - 黄色
+        if (showAggroRange)
+        {
+            Gizmos.color = Color.yellow;
+            DrawWireCircle(position, aggroRange);
+        }
+
+        // 失去目标范围 - 灰色
+        if (showLoseTargetRange)
+        {
+            Gizmos.color = Color.gray;
+            DrawWireCircle(position, loseTargetRange);
+        }
+    }
+
+    /// <summary>
+    /// 绘制线框圆形
+    /// </summary>
+    private void DrawWireCircle(Vector3 center, float radius)
+    {
+        int segments = 32;
+        float angleStep = 360f / segments;
+        Vector3 prevPoint = center + new Vector3(radius, 0, 0);
+
+        for (int i = 1; i <= segments; i++)
+        {
+            float angle = angleStep * i * Mathf.Deg2Rad;
+            Vector3 newPoint = center + new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, 0);
+            Gizmos.DrawLine(prevPoint, newPoint);
+            prevPoint = newPoint;
+        }
+    }
+
+    /// <summary>
+    /// 运行时显示范围（可选）
+    /// </summary>
+    private void OnDrawGizmos()
+    {
+        if (!showRanges || !Application.isPlaying) return;
+
+        Vector3 position = transform.position;
+
+        // 当有目标时，用更明亮的颜色显示攻击范围
+        if (targetPlayer != null && showAttackRange)
+        {
+            Gizmos.color = new Color(1f, 0f, 0f, 0.3f); // 半透明红色
+            Gizmos.DrawSphere(position, GetEffectiveAttackRange());
+        }
+    }
+
+    #endregion
 }
