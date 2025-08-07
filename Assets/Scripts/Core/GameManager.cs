@@ -530,6 +530,32 @@ public class GameManager : MonoBehaviourPun
     
     #endregion
 
+    #region 群体传送RPC
+    
+    /// <summary>
+    /// RPC: 触发群体传送
+    /// </summary>
+    [PunRPC]
+    void TriggerGroupTeleport(int targetRoomID, float posX, float posY, float posZ)
+    {
+        Vector3 targetPosition = new Vector3(posX, posY, posZ);
+        Debug.Log($"[GameManager RPC] 接收到群体传送指令 - 目标房间: {targetRoomID}, 位置: {targetPosition}");
+        
+        // 查找所有RoomTeleporter并执行传送
+        RoomTeleporter[] teleporters = FindObjectsOfType<RoomTeleporter>();
+        if (teleporters.Length > 0)
+        {
+            // 使用第一个找到的传送器来执行群体传送
+            teleporters[0].StartCoroutine(teleporters[0].ExecuteGroupTeleport(targetRoomID, targetPosition));
+        }
+        else
+        {
+            Debug.LogError("未找到RoomTeleporter组件，无法执行群体传送");
+        }
+    }
+    
+    #endregion
+
     #region 关卡管理
     [PunRPC]
     public void SetLevel(int newLevel)

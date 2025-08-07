@@ -337,8 +337,20 @@ public class WeaponUpgradeSystem : MonoBehaviour
     /// </summary>
     public void AddCoins(int amount)
     {
-        playerCoins += amount;
-        Debug.Log($"💰 获得金币: {amount}, 总计: {playerCoins}");
+        // 应用道具的金币倍数加成
+        float multiplier = ItemManager.Instance?.GetCoinMultiplier() ?? 1f;
+        int finalAmount = Mathf.RoundToInt(amount * multiplier);
+        
+        playerCoins += finalAmount;
+        
+        if (multiplier > 1f)
+        {
+            Debug.Log($"💰 获得金币: {amount} × {multiplier:F2} = {finalAmount}, 总计: {playerCoins}");
+        }
+        else
+        {
+            Debug.Log($"💰 获得金币: {finalAmount}, 总计: {playerCoins}");
+        }
     }
     
     /// <summary>

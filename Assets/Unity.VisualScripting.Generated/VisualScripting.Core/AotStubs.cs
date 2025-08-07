@@ -668,27 +668,18 @@ namespace Unity.VisualScripting.Generated.Aot
 	// RoomDoorConfiguration.op_Implicit
 	// RoomDoorConfiguration.op_Equality
 	// RoomDoorConfiguration.op_Inequality
+	// RoomSystemUsageGuide.op_Implicit
+	// RoomSystemUsageGuide.op_Equality
+	// RoomSystemUsageGuide.op_Inequality
 	// RoomTeleporter.op_Implicit
 	// RoomTeleporter.op_Equality
 	// RoomTeleporter.op_Inequality
-	// EnemyResourcesDebugger.op_Implicit
-	// EnemyResourcesDebugger.op_Equality
-	// EnemyResourcesDebugger.op_Inequality
-	// EnemySystemDeploymentTool.op_Implicit
-	// EnemySystemDeploymentTool.op_Equality
-	// EnemySystemDeploymentTool.op_Inequality
-	// RoomPrefabConfigTool.op_Implicit
-	// RoomPrefabConfigTool.op_Equality
-	// RoomPrefabConfigTool.op_Inequality
-	// RoomTypeConfigTool.op_Implicit
-	// RoomTypeConfigTool.op_Equality
-	// RoomTypeConfigTool.op_Inequality
-	// UnityCleanupHelper.op_Implicit
-	// UnityCleanupHelper.op_Equality
-	// UnityCleanupHelper.op_Inequality
-	// RuntimeCleanupHelper.op_Implicit
-	// RuntimeCleanupHelper.op_Equality
-	// RuntimeCleanupHelper.op_Inequality
+	// SpecialObjectsRequirement.op_Implicit
+	// SpecialObjectsRequirement.op_Equality
+	// SpecialObjectsRequirement.op_Inequality
+	// SpecialRoomObjectManager.op_Implicit
+	// SpecialRoomObjectManager.op_Equality
+	// SpecialRoomObjectManager.op_Inequality
 	// AttackTrigger.op_Implicit
 	// AttackTrigger.op_Equality
 	// AttackTrigger.op_Inequality
@@ -701,24 +692,54 @@ namespace Unity.VisualScripting.Generated.Aot
 	// EnemyDropSystem.op_Implicit
 	// EnemyDropSystem.op_Equality
 	// EnemyDropSystem.op_Inequality
+	// HealthDropItem.op_Implicit
+	// HealthDropItem.op_Equality
+	// HealthDropItem.op_Inequality
 	// UpgradeDropItem.op_Implicit
 	// UpgradeDropItem.op_Equality
 	// UpgradeDropItem.op_Inequality
 	// WeaponDropItem.op_Implicit
 	// WeaponDropItem.op_Equality
 	// WeaponDropItem.op_Inequality
+	// EnemyAnimationConfig.op_Implicit
+	// EnemyAnimationConfig.op_Equality
+	// EnemyAnimationConfig.op_Inequality
+	// EnemyAnimationController.op_Implicit
+	// EnemyAnimationController.op_Equality
+	// EnemyAnimationController.op_Inequality
 	// EnemyDifficultyConfig.op_Implicit
 	// EnemyDifficultyConfig.op_Equality
 	// EnemyDifficultyConfig.op_Inequality
 	// EnemyManager.op_Implicit
 	// EnemyManager.op_Equality
 	// EnemyManager.op_Inequality
+	// EnemySpawnWarningConfig.op_Implicit
+	// EnemySpawnWarningConfig.op_Equality
+	// EnemySpawnWarningConfig.op_Inequality
+	// EnemySpawnWarningSystem.op_Implicit
+	// EnemySpawnWarningSystem.op_Equality
+	// EnemySpawnWarningSystem.op_Inequality
+	// EnemySpawnWarningSystem_Usage.op_Implicit
+	// EnemySpawnWarningSystem_Usage.op_Equality
+	// EnemySpawnWarningSystem_Usage.op_Inequality
 	// NetworkEnemy.op_Implicit
 	// NetworkEnemy.op_Equality
 	// NetworkEnemy.op_Inequality
+	// RoomEnemyConfigHelper.op_Implicit
+	// RoomEnemyConfigHelper.op_Equality
+	// RoomEnemyConfigHelper.op_Inequality
+	// SpawnPointGizmo.op_Implicit
+	// SpawnPointGizmo.op_Equality
+	// SpawnPointGizmo.op_Inequality
 	// RoomEnemyController.op_Implicit
 	// RoomEnemyController.op_Equality
 	// RoomEnemyController.op_Inequality
+	// DestructibleCrate.op_Implicit
+	// DestructibleCrate.op_Equality
+	// DestructibleCrate.op_Inequality
+	// TreasureChest.op_Implicit
+	// TreasureChest.op_Equality
+	// TreasureChest.op_Inequality
 	// ItemConfigAsset.op_Implicit
 	// ItemConfigAsset.op_Equality
 	// ItemConfigAsset.op_Inequality
@@ -743,9 +764,12 @@ namespace Unity.VisualScripting.Generated.Aot
 	// ReviveSystem.op_Implicit
 	// ReviveSystem.op_Equality
 	// ReviveSystem.op_Inequality
-	// WeaponTestConfig.op_Implicit
-	// WeaponTestConfig.op_Equality
-	// WeaponTestConfig.op_Inequality
+	// TurretSpriteUpdateSystem_Summary.op_Implicit
+	// TurretSpriteUpdateSystem_Summary.op_Equality
+	// TurretSpriteUpdateSystem_Summary.op_Inequality
+	// WeaponTurretIntegration_Guide.op_Implicit
+	// WeaponTurretIntegration_Guide.op_Equality
+	// WeaponTurretIntegration_Guide.op_Inequality
 	// HealthBarUI.op_Implicit
 	// HealthBarUI.op_Equality
 	// HealthBarUI.op_Inequality
@@ -761,30 +785,27 @@ namespace Unity.VisualScripting.Generated.Aot
 	// ShopItemUI.op_Implicit
 	// ShopItemUI.op_Equality
 	// ShopItemUI.op_Inequality
+	// ShopTrigger.op_Implicit
+	// ShopTrigger.op_Equality
+	// ShopTrigger.op_Inequality
 	// UIManager.op_Implicit
 	// UIManager.op_Equality
 	// UIManager.op_Inequality
 	// WeaponCellUI.op_Implicit
 	// WeaponCellUI.op_Equality
 	// WeaponCellUI.op_Inequality
+	// WeaponPanel.op_Implicit
+	// WeaponPanel.op_Equality
+	// WeaponPanel.op_Inequality
 	// WeaponShopUIManager.op_Implicit
 	// WeaponShopUIManager.op_Equality
 	// WeaponShopUIManager.op_Inequality
-	// WeaponSwitchHUD.op_Implicit
-	// WeaponSwitchHUD.op_Equality
-	// WeaponSwitchHUD.op_Inequality
-	// WeaponSlotUI.op_Implicit
-	// WeaponSlotUI.op_Equality
-	// WeaponSlotUI.op_Inequality
 	// WeaponSystemDebugUI.op_Implicit
 	// WeaponSystemDebugUI.op_Equality
 	// WeaponSystemDebugUI.op_Inequality
-	// UpgradeManager.op_Implicit
-	// UpgradeManager.op_Equality
-	// UpgradeManager.op_Inequality
-	// UpgradeUIElement.op_Implicit
-	// UpgradeUIElement.op_Equality
-	// UpgradeUIElement.op_Inequality
+	// WeaponUIManager.op_Implicit
+	// WeaponUIManager.op_Equality
+	// WeaponUIManager.op_Inequality
 	// Unity.VisualScripting.Generated.PropertyProviders.PropertyProvider_Cinemachine_CinemachineBrain_BrainEvent.op_Implicit
 	// Unity.VisualScripting.Generated.PropertyProviders.PropertyProvider_Cinemachine_CinemachineBrain_BrainEvent.op_Equality
 	// Unity.VisualScripting.Generated.PropertyProviders.PropertyProvider_Cinemachine_CinemachineBrain_BrainEvent.op_Inequality
@@ -9201,6 +9222,41 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
+		// RoomSystemUsageGuide.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void RoomSystemUsageGuide_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// RoomSystemUsageGuide.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void RoomSystemUsageGuide_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// RoomSystemUsageGuide.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void RoomSystemUsageGuide_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
 		// RoomTeleporter.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void RoomTeleporter_op_Implicit()
@@ -9236,9 +9292,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// EnemyResourcesDebugger.op_Implicit
+		// SpecialObjectsRequirement.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void EnemyResourcesDebugger_op_Implicit()
+		public static void SpecialObjectsRequirement_op_Implicit()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			bool conversion = ((bool)(arg0));
@@ -9247,9 +9303,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// EnemyResourcesDebugger.op_Equality
+		// SpecialObjectsRequirement.op_Equality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void EnemyResourcesDebugger_op_Equality()
+		public static void SpecialObjectsRequirement_op_Equality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -9259,9 +9315,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// EnemyResourcesDebugger.op_Inequality
+		// SpecialObjectsRequirement.op_Inequality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void EnemyResourcesDebugger_op_Inequality()
+		public static void SpecialObjectsRequirement_op_Inequality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -9271,9 +9327,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// EnemySystemDeploymentTool.op_Implicit
+		// SpecialRoomObjectManager.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void EnemySystemDeploymentTool_op_Implicit()
+		public static void SpecialRoomObjectManager_op_Implicit()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			bool conversion = ((bool)(arg0));
@@ -9282,9 +9338,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// EnemySystemDeploymentTool.op_Equality
+		// SpecialRoomObjectManager.op_Equality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void EnemySystemDeploymentTool_op_Equality()
+		public static void SpecialRoomObjectManager_op_Equality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -9294,149 +9350,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// EnemySystemDeploymentTool.op_Inequality
+		// SpecialRoomObjectManager.op_Inequality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void EnemySystemDeploymentTool_op_Inequality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 != arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RoomPrefabConfigTool.op_Implicit
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RoomPrefabConfigTool_op_Implicit()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			bool conversion = ((bool)(arg0));
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RoomPrefabConfigTool.op_Equality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RoomPrefabConfigTool_op_Equality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 == arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RoomPrefabConfigTool.op_Inequality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RoomPrefabConfigTool_op_Inequality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 != arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RoomTypeConfigTool.op_Implicit
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RoomTypeConfigTool_op_Implicit()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			bool conversion = ((bool)(arg0));
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RoomTypeConfigTool.op_Equality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RoomTypeConfigTool_op_Equality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 == arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RoomTypeConfigTool.op_Inequality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RoomTypeConfigTool_op_Inequality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 != arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// UnityCleanupHelper.op_Implicit
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UnityCleanupHelper_op_Implicit()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			bool conversion = ((bool)(arg0));
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// UnityCleanupHelper.op_Equality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UnityCleanupHelper_op_Equality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 == arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// UnityCleanupHelper.op_Inequality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UnityCleanupHelper_op_Inequality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 != arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RuntimeCleanupHelper.op_Implicit
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RuntimeCleanupHelper_op_Implicit()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			bool conversion = ((bool)(arg0));
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RuntimeCleanupHelper.op_Equality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RuntimeCleanupHelper_op_Equality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 == arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// RuntimeCleanupHelper.op_Inequality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void RuntimeCleanupHelper_op_Inequality()
+		public static void SpecialRoomObjectManager_op_Inequality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -9586,6 +9502,41 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
+		// HealthDropItem.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void HealthDropItem_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// HealthDropItem.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void HealthDropItem_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// HealthDropItem.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void HealthDropItem_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
 		// UpgradeDropItem.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void UpgradeDropItem_op_Implicit()
@@ -9647,6 +9598,76 @@ namespace Unity.VisualScripting.Generated.Aot
 		// WeaponDropItem.op_Inequality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void WeaponDropItem_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemyAnimationConfig.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemyAnimationConfig_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemyAnimationConfig.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemyAnimationConfig_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemyAnimationConfig.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemyAnimationConfig_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemyAnimationController.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemyAnimationController_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemyAnimationController.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemyAnimationController_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemyAnimationController.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemyAnimationController_op_Inequality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -9726,6 +9747,111 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
+		// EnemySpawnWarningConfig.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningConfig_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningConfig.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningConfig_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningConfig.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningConfig_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningSystem.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningSystem_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningSystem.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningSystem_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningSystem.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningSystem_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningSystem_Usage.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningSystem_Usage_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningSystem_Usage.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningSystem_Usage_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// EnemySpawnWarningSystem_Usage.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void EnemySpawnWarningSystem_Usage_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
 		// NetworkEnemy.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void NetworkEnemy_op_Implicit()
@@ -9761,6 +9887,76 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
+		// RoomEnemyConfigHelper.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void RoomEnemyConfigHelper_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// RoomEnemyConfigHelper.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void RoomEnemyConfigHelper_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// RoomEnemyConfigHelper.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void RoomEnemyConfigHelper_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// SpawnPointGizmo.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void SpawnPointGizmo_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// SpawnPointGizmo.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void SpawnPointGizmo_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// SpawnPointGizmo.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void SpawnPointGizmo_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
 		// RoomEnemyController.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void RoomEnemyController_op_Implicit()
@@ -9787,6 +9983,76 @@ namespace Unity.VisualScripting.Generated.Aot
 		// RoomEnemyController.op_Inequality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void RoomEnemyController_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// DestructibleCrate.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void DestructibleCrate_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// DestructibleCrate.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void DestructibleCrate_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// DestructibleCrate.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void DestructibleCrate_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// TreasureChest.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void TreasureChest_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// TreasureChest.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void TreasureChest_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// TreasureChest.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void TreasureChest_op_Inequality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -10076,9 +10342,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// WeaponTestConfig.op_Implicit
+		// TurretSpriteUpdateSystem_Summary.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponTestConfig_op_Implicit()
+		public static void TurretSpriteUpdateSystem_Summary_op_Implicit()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			bool conversion = ((bool)(arg0));
@@ -10087,9 +10353,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// WeaponTestConfig.op_Equality
+		// TurretSpriteUpdateSystem_Summary.op_Equality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponTestConfig_op_Equality()
+		public static void TurretSpriteUpdateSystem_Summary_op_Equality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -10099,9 +10365,44 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// WeaponTestConfig.op_Inequality
+		// TurretSpriteUpdateSystem_Summary.op_Inequality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponTestConfig_op_Inequality()
+		public static void TurretSpriteUpdateSystem_Summary_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// WeaponTurretIntegration_Guide.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void WeaponTurretIntegration_Guide_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// WeaponTurretIntegration_Guide.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void WeaponTurretIntegration_Guide_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// WeaponTurretIntegration_Guide.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void WeaponTurretIntegration_Guide_op_Inequality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -10286,6 +10587,41 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
+		// ShopTrigger.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void ShopTrigger_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// ShopTrigger.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void ShopTrigger_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// ShopTrigger.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void ShopTrigger_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
 		// UIManager.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void UIManager_op_Implicit()
@@ -10356,6 +10692,41 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
+		// WeaponPanel.op_Implicit
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void WeaponPanel_op_Implicit()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			bool conversion = ((bool)(arg0));
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// WeaponPanel.op_Equality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void WeaponPanel_op_Equality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 == arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
+		// WeaponPanel.op_Inequality
+		[global::UnityEngine.Scripting.PreserveAttribute()]
+		public static void WeaponPanel_op_Inequality()
+		{
+			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
+			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
+			bool @operator = (arg0 != arg1);
+			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
+			optimized.Invoke(null, arg0, arg1);
+			optimized.Invoke(default(object[]));
+		}
+		
 		// WeaponShopUIManager.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void WeaponShopUIManager_op_Implicit()
@@ -10382,76 +10753,6 @@ namespace Unity.VisualScripting.Generated.Aot
 		// WeaponShopUIManager.op_Inequality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
 		public static void WeaponShopUIManager_op_Inequality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 != arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// WeaponSwitchHUD.op_Implicit
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponSwitchHUD_op_Implicit()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			bool conversion = ((bool)(arg0));
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// WeaponSwitchHUD.op_Equality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponSwitchHUD_op_Equality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 == arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// WeaponSwitchHUD.op_Inequality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponSwitchHUD_op_Inequality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 != arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// WeaponSlotUI.op_Implicit
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponSlotUI_op_Implicit()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			bool conversion = ((bool)(arg0));
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// WeaponSlotUI.op_Equality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponSlotUI_op_Equality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 == arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// WeaponSlotUI.op_Inequality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void WeaponSlotUI_op_Inequality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -10496,9 +10797,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// UpgradeManager.op_Implicit
+		// WeaponUIManager.op_Implicit
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UpgradeManager_op_Implicit()
+		public static void WeaponUIManager_op_Implicit()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			bool conversion = ((bool)(arg0));
@@ -10507,9 +10808,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// UpgradeManager.op_Equality
+		// WeaponUIManager.op_Equality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UpgradeManager_op_Equality()
+		public static void WeaponUIManager_op_Equality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
@@ -10519,44 +10820,9 @@ namespace Unity.VisualScripting.Generated.Aot
 			optimized.Invoke(default(object[]));
 		}
 		
-		// UpgradeManager.op_Inequality
+		// WeaponUIManager.op_Inequality
 		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UpgradeManager_op_Inequality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 != arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// UpgradeUIElement.op_Implicit
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UpgradeUIElement_op_Implicit()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			bool conversion = ((bool)(arg0));
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// UpgradeUIElement.op_Equality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UpgradeUIElement_op_Equality()
-		{
-			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
-			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);
-			bool @operator = (arg0 == arg1);
-			global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool> optimized = new global::Unity.VisualScripting.StaticFunctionInvoker<UnityEngine.Object, UnityEngine.Object, bool>(default(global::System.Reflection.MethodInfo));
-			optimized.Invoke(null, arg0, arg1);
-			optimized.Invoke(default(object[]));
-		}
-		
-		// UpgradeUIElement.op_Inequality
-		[global::UnityEngine.Scripting.PreserveAttribute()]
-		public static void UpgradeUIElement_op_Inequality()
+		public static void WeaponUIManager_op_Inequality()
 		{
 			global::UnityEngine.Object arg0 = default(global::UnityEngine.Object);
 			global::UnityEngine.Object arg1 = default(global::UnityEngine.Object);

@@ -27,6 +27,7 @@ public class DungeonRoom : MonoBehaviourPun
     
     [Header("敌人系统")]
     public RoomEnemyController roomEnemyController;
+    public SpecialRoomObjectManager specialObjectManager; // 新增：特殊房间物体管理器
     public float spawnDelay = 1.0f;
     public bool lockDoorsOnEnter = true;
     public bool unlockDoorsWhenCleared = true;
@@ -38,6 +39,10 @@ public class DungeonRoom : MonoBehaviourPun
     public bool isShopRoom = false;     // 是商店房间
     public bool isTreasureRoom = false; // 是宝藏房间
     
+    [Header("访问跟踪")]
+    public bool hasBeenVisited = false; // 是否已被访问过
+    public int visitCount = 0;          // 访问次数
+    
     private List<GameObject> playersInRoom = new List<GameObject>();
     private bool hasActivated = false;
     
@@ -47,6 +52,12 @@ public class DungeonRoom : MonoBehaviourPun
         if (roomEnemyController == null)
         {
             roomEnemyController = GetComponent<RoomEnemyController>();
+        }
+        
+        // 初始化特殊房间物体管理器
+        if (specialObjectManager == null)
+        {
+            specialObjectManager = GetComponent<SpecialRoomObjectManager>();
         }
         
         // 初始化房间边界
@@ -86,6 +97,12 @@ public class DungeonRoom : MonoBehaviourPun
         if (roomEnemyController == null)
         {
             roomEnemyController = GetComponent<RoomEnemyController>();
+        }
+        
+        // 获取特殊房间物体管理器
+        if (specialObjectManager == null)
+        {
+            specialObjectManager = GetComponent<SpecialRoomObjectManager>();
         }
         
         // 获取门配置
@@ -198,6 +215,14 @@ public class DungeonRoom : MonoBehaviourPun
         {
             playersInRoom.Add(player);
             
+            // 更新访问跟踪
+            if (!hasBeenVisited)
+            {
+                hasBeenVisited = true;
+                Debug.Log($"房间 {roomID} ({roomName}) 首次被访问");
+            }
+            visitCount++;
+            
             // 如果是主机且房间尚未激活，则开始敌人生成
             // 但跳过已经清理的房间（如起始房间）
             if (photonView.IsMine && currentState == RoomState.Waiting && !hasActivated)
@@ -209,6 +234,12 @@ public class DungeonRoom : MonoBehaviourPun
             if (roomEnemyController != null)
             {
                 roomEnemyController.OnPlayerEnterRoom();
+            }
+
+            // 新系统：通知特殊房间物体管理器
+            if (specialObjectManager != null)
+            {
+                specialObjectManager.OnPlayerEnterRoom();
             }
             
             // 通知地牢管理器当前玩家所在房间
@@ -639,4 +670,49 @@ public class DungeonRoom : MonoBehaviourPun
             // 这里不需要显式注销，因为DungeonManager会在场景销毁时自动清理
         }
     }
+    
+    #region 房间访问和类型检查辅助方法
+    
+    /// <summary>
+    /// 检查是否是Normal房间（非特殊房间）
+    /// </summary>
+    public bool IsNormalRoom()
+    {
+        return !isStartRoom && !isEndRoom && !isBossRoom && !isShopRoom && !isTreasureRoom;
+    }
+    
+    /// <summary>
+    /// 检查是否是Boss房间
+    /// </summary>
+    public bool IsBossRoom()
+    {
+        return isBossRoom;
+    }
+    
+    /// <summary>
+    /// 检查房间是否需要群体传送（Normal或Boss房间且未访问过）
+    /// </summary>
+    public bool ShouldTriggerGroupTeleport()
+    {
+        bool isTargetRoomType = IsNormalRoom() || IsBossRoom();
+        bool isFirstVisit = !hasBeenVisited;
+        
+        Debug.Log($"房间 {roomID} 群体传送检查: 类型匹配={isTargetRoomType}, 首次访问={isFirstVisit}");
+        return isTargetRoomType && isFirstVisit;
+    }
+    
+    /// <summary>
+    /// 获取房间类型描述
+    /// </summary>
+    public string GetRoomTypeDescription()
+    {
+        if (isStartRoom) return "Start";
+        if (isBossRoom) return "Boss";
+        if (isEndRoom) return "End";
+        if (isShopRoom) return "Shop";
+        if (isTreasureRoom) return "Treasure";
+        return "Normal";
+    }
+    
+    #endregion
 }

@@ -17,13 +17,6 @@ public class DungeonGenerator : MonoBehaviour
     [Tooltip("16种门配置的房间预制体，按配置ID排序 (0-15)")]
     public GameObject[] roomPrefabs = new GameObject[16];
     
-    [Header("特殊房间预制体")]
-    public GameObject[] startRoomVariants = new GameObject[16];
-    public GameObject[] bossRoomVariants = new GameObject[16];
-    public GameObject[] endRoomVariants = new GameObject[16];
-    public GameObject[] treasureRoomVariants = new GameObject[16];
-    public GameObject[] shopRoomVariants = new GameObject[16];
-    
     [Header("地牢设置")]
     public int roomCount = 8;
     public Vector2 roomSizeDrawGizmos = new Vector2(30f, 16f);
@@ -101,8 +94,7 @@ public class DungeonGenerator : MonoBehaviour
         connections = layoutGenerator.Connections;
         
         // 2. 初始化房间实例化器
-        roomInstantiator.Initialize(roomPrefabs, startRoomVariants, bossRoomVariants,
-                                   endRoomVariants, treasureRoomVariants, shopRoomVariants, dungeonParent);
+        roomInstantiator.Initialize(roomPrefabs, dungeonParent);
         
         // 3. 实例化房间
         roomInstantiator.InstantiateRooms(rooms);
@@ -180,8 +172,7 @@ public class DungeonGenerator : MonoBehaviour
         rooms = new Dictionary<int, DungeonLayoutGenerator.DungeonRoom> { { 0, emergencyRoom } };
         connections = new Dictionary<int, DungeonLayoutGenerator.RoomConnection>();
         
-        roomInstantiator.Initialize(roomPrefabs, startRoomVariants, bossRoomVariants,
-                                   endRoomVariants, treasureRoomVariants, shopRoomVariants, dungeonParent);
+        roomInstantiator.Initialize(roomPrefabs, dungeonParent);
         roomInstantiator.InstantiateRooms(rooms);
     }
     

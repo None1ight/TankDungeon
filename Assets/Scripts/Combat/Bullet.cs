@@ -203,6 +203,17 @@ public class Bullet : MonoBehaviourPun
             return;
         }
         
+        // 处理箱子碰撞
+        DestructibleCrate crate = other.GetComponent<DestructibleCrate>();
+        if (crate != null)
+        {
+            Debug.Log($"[箱子碰撞] 找到箱子组件: {crate.name}, 子弹即将被销毁");
+            // 箱子会在其OnTriggerEnter2D中处理伤害
+            // 子弹击中箱子后应该被销毁
+            DestroyBullet();
+            return;
+        }
+        
         // 处理墙壁碰撞
         if (other.CompareTag("Wall") || other.CompareTag("Obstacle"))
         {

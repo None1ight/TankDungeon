@@ -25,10 +25,6 @@ public class TestScript : MonoBehaviour
             Debug.Log("UIManager 单例正常");
         }
         
-        if (UpgradeManager.Instance != null)
-        {
-            Debug.Log("UpgradeManager 单例正常");
-        }
         
         if (PhotonNetworkManager.Instance != null)
         {

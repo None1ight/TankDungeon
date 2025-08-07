@@ -112,6 +112,12 @@ MonoBehaviour:
   - SyncHealthRestore
   - TeleportAllPlayers
   - OnRoomTeleportTriggered
+  - ClearAllObjectsRPC
+  - SpawnSpecialObjects
+  - TriggerGroupTeleport
+  - UpdateCrateStateRPC
+  - ShowWarningRPC
+  - DestroyCrateRPC
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

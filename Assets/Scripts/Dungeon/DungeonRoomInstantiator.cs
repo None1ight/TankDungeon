@@ -9,23 +9,11 @@ using Photon.Pun;
 public class DungeonRoomInstantiator
 {
     private GameObject[] roomPrefabs;
-    private GameObject[] startRoomVariants;
-    private GameObject[] bossRoomVariants;
-    private GameObject[] endRoomVariants;
-    private GameObject[] treasureRoomVariants;
-    private GameObject[] shopRoomVariants;
     private Transform dungeonParent;
     
-    public void Initialize(GameObject[] roomPrefabs, GameObject[] startRoomVariants, GameObject[] bossRoomVariants,
-                          GameObject[] endRoomVariants, GameObject[] treasureRoomVariants, GameObject[] shopRoomVariants,
-                          Transform dungeonParent)
+    public void Initialize(GameObject[] roomPrefabs, Transform dungeonParent)
     {
         this.roomPrefabs = roomPrefabs;
-        this.startRoomVariants = startRoomVariants;
-        this.bossRoomVariants = bossRoomVariants;
-        this.endRoomVariants = endRoomVariants;
-        this.treasureRoomVariants = treasureRoomVariants;
-        this.shopRoomVariants = shopRoomVariants;
         this.dungeonParent = dungeonParent;
     }
     
@@ -106,6 +94,9 @@ public class DungeonRoomInstantiator
             // 配置RoomEnemyController（如果存在）
             SetupRoomEnemyController(room.roomInstance, room.roomID);
             
+            // 为特殊房间添加SpecialRoomObjectManager组件
+            SetupSpecialRoomManager(room.roomInstance, room.type);
+            
             // Debug.Log($"设置房间 {room.roomID} 类型: {room.type}");
         }
         else
@@ -173,15 +164,8 @@ public class DungeonRoomInstantiator
     
     private GameObject[] GetRoomVariants(DungeonLayoutGenerator.RoomType roomType)
     {
-        switch (roomType)
-        {
-            case DungeonLayoutGenerator.RoomType.Start: return startRoomVariants;
-            case DungeonLayoutGenerator.RoomType.Boss: return bossRoomVariants;
-            case DungeonLayoutGenerator.RoomType.End: return endRoomVariants;
-            case DungeonLayoutGenerator.RoomType.Treasure: return treasureRoomVariants;
-            case DungeonLayoutGenerator.RoomType.Shop: return shopRoomVariants;
-            default: return roomPrefabs;
-        }
+        // 所有房间类型都使用基础房间预制体
+        return roomPrefabs;
     }
     
     /// <summary>
@@ -230,6 +214,26 @@ public class DungeonRoomInstantiator
             }
             
             Debug.Log($"配置房间 {roomID} 的敌人控制器");
+        }
+    }
+
+    /// <summary>
+    /// 为特殊房间添加SpecialRoomObjectManager组件
+    /// </summary>
+    private void SetupSpecialRoomManager(GameObject roomInstance, DungeonLayoutGenerator.RoomType roomType)
+    {
+        // 为需要特殊物体的房间添加组件
+        if (roomType == DungeonLayoutGenerator.RoomType.Boss || 
+            roomType == DungeonLayoutGenerator.RoomType.Treasure || 
+            roomType == DungeonLayoutGenerator.RoomType.Shop || 
+            roomType == DungeonLayoutGenerator.RoomType.End)
+        {
+            SpecialRoomObjectManager specialRoomManager = roomInstance.GetComponent<SpecialRoomObjectManager>();
+            if (specialRoomManager == null)
+            {
+                specialRoomManager = roomInstance.AddComponent<SpecialRoomObjectManager>();
+                Debug.Log($"为 {roomType} 房间 {roomInstance.name} 添加SpecialRoomObjectManager组件");
+            }
         }
     }
 } 

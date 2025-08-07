@@ -991,6 +991,15 @@ public class EnemyDropSystem : MonoBehaviourPun
         }
         
         int coinAmount = Mathf.RoundToInt(Random.Range(minCoin, maxCoin));
+        
+        // 应用道具的掉落率加成
+        float dropMultiplier = ItemManager.Instance?.GetDropRateMultiplier() ?? 1f;
+        if (dropMultiplier > 1f)
+        {
+            coinAmount = Mathf.RoundToInt(coinAmount * dropMultiplier);
+            Debug.Log($"掉落率加成应用: 原始 × {dropMultiplier:F2} = {coinAmount}");
+        }
+        
         return Mathf.Max(coinAmount, 1); // 至少1个金币
     }
     

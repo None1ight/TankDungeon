@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections;
 using Photon.Pun;
+using System.Collections.Generic; // Added for List
 
 /// <summary>
 /// 房间传送器
@@ -14,6 +15,9 @@ public class RoomTeleporter : MonoBehaviour
     private bool canTeleport = true;
     private float teleportCooldown = 2f; // 增加冷却时间
     private bool isTeleporting = false; // 新增：防止重复传送
+    
+    // 全局传送状态（所有传送器共享）
+    private static bool isAnyTeleporting = false;
     
     // 缓存门配置组件以检查门状态
     private RoomDoorConfiguration doorConfiguration;
@@ -91,8 +95,8 @@ public class RoomTeleporter : MonoBehaviour
 
         Debug.Log($"传送触发器被触发: 玩家={other.name}, 是否为本地玩家={pv?.IsMine}, PhotonView存在={pv != null}");
 
-        // 有本地玩家才能触发传送和视角切换！
-        if (pv != null && pv.IsMine && canTeleport && !isTeleporting)
+        // 只有本地玩家才能触发传送，但会传送所有玩家
+        if (pv != null && pv.IsMine && canTeleport && !isTeleporting && !isAnyTeleporting)
         {
             // 强制刷新门配置引用（确保最新状态）
             if (doorConfiguration == null)
@@ -112,15 +116,58 @@ public class RoomTeleporter : MonoBehaviour
                 return;
             }
             
-            Debug.Log($" 本地玩家 {other.name} 成功触发传送门 {gameObject.name}");
-            StartCoroutine(TeleportPlayer(other.gameObject));
+            Debug.Log($"本地玩家 {other.name} 触发群体传送门 {gameObject.name}");
+            
+            // 获取目标房间信息
+            int targetRoomID = isFromRoom ? connection.toRoomID : connection.fromRoomID;
+            Vector3 targetPosition = (isFromRoom ? connection.toSpawnPoint : connection.fromSpawnPoint)?.position ?? Vector3.zero;
+            
+            // 调整传送位置，避免玩家卡在门里
+            targetPosition = AdjustTeleportPosition(targetPosition);
+            
+            // 检查目标房间是否需要群体传送
+            bool shouldGroupTeleport = ShouldTriggerGroupTeleportToRoom(targetRoomID);
+            
+            if (!shouldGroupTeleport)
+            {
+                Debug.Log($"目标房间 {targetRoomID} 不需要群体传送（已访问过或非Normal/Boss房间），使用单人传送");
+                // 使用原有的单人传送逻辑
+                StartCoroutine(TeleportPlayer(other.gameObject));
+                return;
+            }
+            
+            Debug.Log($"目标房间 {targetRoomID} 需要群体传送（未访问的Normal/Boss房间）");
+            
+            // 通过GameManager发送群体传送RPC
+            if (PhotonNetwork.IsConnected && GameManager.Instance != null)
+            {
+                // 使用GameManager的PhotonView来发送RPC
+                GameManager.Instance.photonView.RPC("TriggerGroupTeleport", RpcTarget.All, targetRoomID, targetPosition.x, targetPosition.y, targetPosition.z);
+            }
+            else
+            {
+                // 单机模式：直接执行群体传送
+                StartCoroutine(ExecuteGroupTeleport(targetRoomID, targetPosition));
+            }
         }
         else
         {
-            // 调试非本地玩家的情况
+            // 调试非本地玩家或传送状态的情况
             if (pv != null && !pv.IsMine)
             {
                 Debug.Log($"非本地玩家 {other.name} 触发传送门，被忽略");
+            }
+            else if (!canTeleport)
+            {
+                Debug.Log($"传送器冷却中，玩家 {other.name} 无法触发传送");
+            }
+            else if (isTeleporting)
+            {
+                Debug.Log($"传送器正在执行传送，玩家 {other.name} 无法触发");
+            }
+            else if (isAnyTeleporting)
+            {
+                Debug.Log($"全局传送正在进行中，玩家 {other.name} 无法触发传送");
             }
         }
     }
@@ -161,6 +208,39 @@ public class RoomTeleporter : MonoBehaviour
         }
         
         return isBlocked;
+    }
+    
+    /// <summary>
+    /// 检查是否应该对目标房间触发群体传送
+    /// </summary>
+    /// <param name="targetRoomID">目标房间ID</param>
+    /// <returns>如果是未访问的Normal或Boss房间返回true</returns>
+    private bool ShouldTriggerGroupTeleportToRoom(int targetRoomID)
+    {
+        // 查找目标房间的DungeonRoom组件
+        DungeonRoom[] allRooms = FindObjectsOfType<DungeonRoom>();
+        DungeonRoom targetRoom = null;
+        
+        foreach (var room in allRooms)
+        {
+            if (room.roomID == targetRoomID)
+            {
+                targetRoom = room;
+                break;
+            }
+        }
+        
+        if (targetRoom == null)
+        {
+            Debug.LogWarning($"未找到房间ID为 {targetRoomID} 的DungeonRoom组件，默认允许群体传送");
+            return true; // 默认允许群体传送
+        }
+        
+        // 使用DungeonRoom的ShouldTriggerGroupTeleport方法
+        bool shouldTrigger = targetRoom.ShouldTriggerGroupTeleport();
+        Debug.Log($"目标房间 {targetRoomID} ({targetRoom.GetRoomTypeDescription()}) 群体传送检查结果: {shouldTrigger}");
+        
+        return shouldTrigger;
     }
 
     #region 调试用
@@ -205,10 +285,250 @@ public class RoomTeleporter : MonoBehaviour
         Debug.Log($"传送冷却: canTeleport={canTeleport}, isTeleporting={isTeleporting}");
         Debug.Log("=== 调试完成 ===");
     }
+    
+    /// <summary>
+    /// 根据门的方向调整传送位置，避免玩家卡在门里
+    /// </summary>
+    /// <param name="originalPosition">原始传送位置</param>
+    /// <returns>调整后的传送位置</returns>
+    private Vector3 AdjustTeleportPosition(Vector3 originalPosition)
+    {
+        Vector3 adjustedPosition = originalPosition;
+        
+        // 获取传送的门方向
+        DungeonLayoutGenerator.DoorDirection fromDir = isFromRoom ? connection.fromDoor : connection.toDoor;
+        DungeonLayoutGenerator.DoorDirection toDir = isFromRoom ? connection.toDoor : connection.fromDoor;
+        
+        // 针对从上门传送到下门的情况，向上偏移1个单位避免卡在门里
+        if (fromDir == DungeonLayoutGenerator.DoorDirection.Up && toDir == DungeonLayoutGenerator.DoorDirection.Down)
+        {
+            adjustedPosition += Vector3.up * 1.0f;
+            Debug.Log($"检测到从上门传送到下门，位置向上偏移1个单位: {adjustedPosition}");
+        }
+        
+        return adjustedPosition;
+    }
+    
+    /// <summary>
+    /// 测试群体传送功能
+    /// </summary>
+    [ContextMenu("测试群体传送")]
+    public void TestGroupTeleport()
+    {
+        if (connection == null)
+        {
+            Debug.LogError("传送器连接信息为空，无法测试");
+            return;
+        }
+        
+        Debug.Log("=== 测试群体传送功能 ===");
+        int targetRoomID = isFromRoom ? connection.toRoomID : connection.fromRoomID;
+        Vector3 targetPosition = (isFromRoom ? connection.toSpawnPoint : connection.fromSpawnPoint)?.position ?? Vector3.zero;
+        
+        // 调整传送位置，避免玩家卡在门里
+        targetPosition = AdjustTeleportPosition(targetPosition);
+        
+        Debug.Log($"测试传送 - 目标房间: {targetRoomID}, 位置: {targetPosition}");
+        
+        if (PhotonNetwork.IsConnected && GameManager.Instance != null)
+        {
+            GameManager.Instance.photonView.RPC("TriggerGroupTeleport", RpcTarget.All, targetRoomID, targetPosition.x, targetPosition.y, targetPosition.z);
+        }
+        else
+        {
+            StartCoroutine(ExecuteGroupTeleport(targetRoomID, targetPosition));
+        }
+        Debug.Log("=== 测试完成 ===");
+    }
+    
+    /// <summary>
+    /// 测试房间访问状态检查
+    /// </summary>
+    [ContextMenu("测试房间访问状态")]
+    public void TestRoomVisitStatus()
+    {
+        if (connection == null)
+        {
+            Debug.LogError("传送器连接信息为空，无法测试");
+            return;
+        }
+        
+        Debug.Log("=== 测试房间访问状态 ===");
+        int targetRoomID = isFromRoom ? connection.toRoomID : connection.fromRoomID;
+        
+        bool shouldGroupTeleport = ShouldTriggerGroupTeleportToRoom(targetRoomID);
+        Debug.Log($"目标房间 {targetRoomID} 是否需要群体传送: {shouldGroupTeleport}");
+        
+        // 显示所有房间的访问状态
+        DungeonRoom[] allRooms = FindObjectsOfType<DungeonRoom>();
+        Debug.Log($"场景中共有 {allRooms.Length} 个房间:");
+        foreach (var room in allRooms)
+        {
+            Debug.Log($"  房间 {room.roomID} ({room.GetRoomTypeDescription()}): 已访问={room.hasBeenVisited}, 访问次数={room.visitCount}");
+        }
+        Debug.Log("=== 测试完成 ===");
+    }
     #endregion  
     
     /// <summary>
-    /// 传送玩家
+    /// RPC: 传送所有玩家到指定房间
+    /// </summary>
+    [PunRPC]
+    void TeleportAllPlayers(int targetRoomID, float posX, float posY, float posZ)
+    {
+        Vector3 targetPosition = new Vector3(posX, posY, posZ);
+        Debug.Log($"[RPC] 接收到群体传送指令 - 目标房间: {targetRoomID}, 位置: {targetPosition}");
+        
+        StartCoroutine(ExecuteGroupTeleport(targetRoomID, targetPosition));
+    }
+    
+    /// <summary>
+    /// 本地执行群体传送逻辑
+    /// </summary>
+    public IEnumerator ExecuteGroupTeleport(int targetRoomID, Vector3 targetPosition)
+    {
+        // 防止重复传送（全局锁定）
+        if (isAnyTeleporting)
+        {
+            Debug.LogWarning("已有群体传送正在进行中，跳过此次传送");
+            yield break;
+        }
+        
+        isAnyTeleporting = true;
+        isTeleporting = true;
+        canTeleport = false;
+        
+        Debug.Log($"开始执行群体传送 - 目标房间: {targetRoomID}, 位置: {targetPosition}");
+        
+        // 验证目标位置是否有效
+        if (targetPosition == Vector3.zero)
+        {
+            Debug.LogError("目标传送位置无效，取消群体传送");
+            ResetTeleportState();
+            yield break;
+        }
+        
+        // 查找所有活跃的玩家
+        PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
+        List<GameObject> validPlayers = new List<GameObject>();
+        
+        foreach (var player in allPlayers)
+        {
+            if (player != null && player.gameObject != null && player.gameObject.activeInHierarchy)
+            {
+                // 只传送存活的玩家
+                if (player.isAlive)
+                {
+                    validPlayers.Add(player.gameObject);
+                }
+                else
+                {
+                    Debug.Log($"跳过死亡玩家: {player.name}");
+                }
+            }
+        }
+        
+        Debug.Log($"找到 {validPlayers.Count} 个存活玩家需要传送");
+        
+        if (validPlayers.Count == 0)
+        {
+            Debug.LogWarning("没有找到有效的存活玩家进行传送");
+            ResetTeleportState();
+            yield break;
+        }
+        
+        // 立即禁用所有门触发器，防止重复触发
+        DisableAllDoorTriggers();
+        
+        // 播放传送音效
+        AudioManager.Instance?.PlaySound("UIClick");
+        
+        // 禁用所有玩家控制
+        List<PlayerController> playerControllers = new List<PlayerController>();
+        foreach (var playerObj in validPlayers)
+        {
+            PlayerController pc = playerObj.GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                pc.enabled = false;
+                playerControllers.Add(pc);
+            }
+        }
+        Debug.Log($"已禁用 {playerControllers.Count} 个玩家的控制");
+        
+        // 淡出效果
+        if(DoorNetworkManager.Instance.isFadeActive)
+            UIManager.Instance?.FadeOut(0.3f);
+        
+        yield return new WaitForSeconds(0.3f);
+        
+        // 传送所有玩家
+        foreach (var playerObj in validPlayers)
+        {
+            if (playerObj != null)
+            {
+                Vector3 oldPosition = playerObj.transform.position;
+                playerObj.transform.position = targetPosition;
+                Debug.Log($"玩家 {playerObj.name} 传送: {oldPosition} -> {targetPosition}");
+            }
+        }
+        
+        // 切换摄像头（只对本地玩家的摄像机）
+        yield return new WaitForSeconds(0.1f);
+        
+        // 找到本地玩家的摄像机进行切换
+        Camera localPlayerCamera = null;
+        foreach (var playerObj in validPlayers)
+        {
+            PhotonView pv = playerObj.GetComponent<PhotonView>();
+            if (pv != null && pv.IsMine)
+            {
+                localPlayerCamera = playerObj.GetComponentInChildren<Camera>();
+                break;
+            }
+        }
+        
+        // 如果没有找到本地玩家摄像机（单机模式），使用第一个玩家的摄像机
+        if (localPlayerCamera == null && validPlayers.Count > 0)
+        {
+            localPlayerCamera = validPlayers[0].GetComponentInChildren<Camera>();
+        }
+        
+        if (localPlayerCamera != null && dungeonGenerator != null)
+        {
+            dungeonGenerator.SwitchToRoom(targetRoomID, localPlayerCamera);
+        }
+        
+        // 等待摄像头切换
+        yield return new WaitForSeconds(dungeonGenerator?.cameraTransitionTime ?? 1f);
+        
+        // 淡入效果
+        if(DoorNetworkManager.Instance.isFadeActive)
+            UIManager.Instance?.FadeIn(0.3f);
+        yield return new WaitForSeconds(0.3f);
+        
+        // 重新启用所有玩家控制
+        foreach (var pc in playerControllers)
+        {
+            if (pc != null)
+            {
+                pc.enabled = true;
+            }
+        }
+        Debug.Log($"已重新启用 {playerControllers.Count} 个玩家的控制");
+        
+        Debug.Log($"群体传送到房间 {targetRoomID} 完成");
+        
+        // 延迟重新启用门触发器
+        yield return new WaitForSeconds(teleportCooldown);
+        
+        // 重新启用门触发器
+        EnableAllDoorTriggers();
+        ResetTeleportState();
+    }
+    
+    /// <summary>
+    /// 传送玩家（保留原方法作为备用）
     /// </summary>
     /// <param name="player"> 玩家 </param>
     private IEnumerator TeleportPlayer(GameObject player)
@@ -256,6 +576,9 @@ public class RoomTeleporter : MonoBehaviour
         // 传送玩家
         Vector3 oldPosition = player.transform.position;
         Vector3 newPosition = targetSpawnPoint.position;
+        
+        // 调整传送位置，避免玩家卡在门里
+        newPosition = AdjustTeleportPosition(newPosition);
         
         player.transform.position = newPosition;
         // Debug.Log($"玩家传送: {oldPosition} -> {newPosition}");
@@ -330,6 +653,7 @@ public class RoomTeleporter : MonoBehaviour
     {
         isTeleporting = false;
         canTeleport = true;
+        isAnyTeleporting = false; // 重置全局传送状态
     }
     
     /// <summary>
