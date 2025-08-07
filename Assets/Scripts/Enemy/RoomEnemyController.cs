@@ -43,7 +43,6 @@ public class RoomEnemyController : MonoBehaviourPun
     public enum RoomType
     {
         Normal,     // 普通房间
-        Elite,      // 精英房间
         Boss,       // Boss房间
         Start,      // 起始房间
         End,        // 结束房间
@@ -202,11 +201,6 @@ public class RoomEnemyController : MonoBehaviourPun
     {
         switch (roomType)
         {
-            case RoomType.Elite:
-                maxEnemies = Mathf.RoundToInt(maxEnemies * 1.5f);
-                spawnInterval *= 0.8f; // 生成更快
-                break;
-                
             case RoomType.Boss:
                 maxEnemies = Mathf.Min(maxEnemies, 2); // Boss房间敌人较少
                 spawnInterval *= 2f; // 生成较慢
@@ -545,8 +539,6 @@ public class RoomEnemyController : MonoBehaviourPun
         {
             case RoomType.Boss:
                 return 1f;
-            case RoomType.Elite:
-                return 0.7f;
             case RoomType.Normal:
             default:
                 return 0.5f;
@@ -660,10 +652,6 @@ public class RoomEnemyController : MonoBehaviourPun
         // 根据房间类型设置特殊属性
         switch (roomType)
         {
-            case RoomType.Elite:
-                enemy.isEliteEnemy = true;
-                break;
-                
             case RoomType.Boss:
                 enemy.enemyLevel = Mathf.Max(enemy.enemyLevel, 5);
                 break;
@@ -689,15 +677,6 @@ public class RoomEnemyController : MonoBehaviourPun
         {
             case RoomType.Normal:
                 // 普通房间敌人无特殊设置
-                break;
-                
-            case RoomType.Elite:
-                // 精英房间的敌人有概率成为精英
-                if (config.allowEliteEnemies && UnityEngine.Random.value < 0.7f)
-                {
-                    enemy.isEliteEnemy = true;
-                    enemy.enemyLevel = Mathf.Max(enemy.enemyLevel, 2);
-                }
                 break;
                 
             case RoomType.Boss:
@@ -1001,7 +980,6 @@ public class RoomEnemyController : MonoBehaviourPun
         switch (roomType)
         {
             case RoomType.Normal:
-            case RoomType.Elite:
             case RoomType.Boss:
                 Debug.Log($"房间 {roomID} 类型为 {roomType}，开始生成敌人");
                 return true;
@@ -1045,16 +1023,6 @@ public class RoomEnemyController : MonoBehaviourPun
                     allowEliteEnemies = false,
                     preferredEnemyTypes = null, // 移除限制，使用权重配置
                     useWeightedSelection = true
-                };
-                
-            case RoomType.Elite:
-                return new EnemySpawnConfig
-                {
-                    maxEnemies = Mathf.Max(2, this.maxEnemies - 2), // 精英房间敌人数量稍少但更强
-                    spawnInterval = 3f,
-                    allowEliteEnemies = true,
-                    preferredEnemyTypes = new[] { NetworkEnemy.EnemyType.Tank, NetworkEnemy.EnemyType.Ranged, NetworkEnemy.EnemyType.Fast },
-                    useWeightedSelection = false // 精英房间使用指定类型
                 };
                 
             case RoomType.Boss:

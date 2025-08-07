@@ -17,6 +17,7 @@ public class WeaponSystem : MonoBehaviour
     public bool isAiming = false; // 是否正在瞄准
     
     private PlayerController playerController;
+    private PlayerStats playerStats;
     private float nextFireTime = 0f;
     
     // 获取当前武器数据
@@ -72,6 +73,7 @@ public class WeaponSystem : MonoBehaviour
     private void Awake()
     {
         playerController = GetComponent<PlayerController>();
+        playerStats = GetComponent<PlayerStats>();
         
         // 等待WeaponUpgradeSystem初始化
         if (WeaponUpgradeSystem.Instance == null)
@@ -368,12 +370,19 @@ public class WeaponSystem : MonoBehaviour
         
         if (bullet.TryGetComponent<Bullet>(out Bullet bulletScript))
         {
-            // 使用升级后的属性
-            bulletScript.Initialize(
-                                weapon.GetCurrentSpeed(),
-            weapon.GetCurrentDamage(),
-                shooterID
-            );
+            // 获取基础属性
+            float baseBulletSpeed = weapon.GetCurrentSpeed();
+            float baseDamage = weapon.GetCurrentDamage();
+            
+            // 应用道具加成
+            if (playerStats != null)
+            {
+                baseBulletSpeed = playerStats.GetFinalBulletSpeed(baseBulletSpeed);
+                baseDamage = playerStats.GetFinalDamage(baseDamage);
+            }
+            
+            // 使用最终属性初始化子弹
+            bulletScript.Initialize(baseBulletSpeed, baseDamage, shooterID);
             
             // 设置子弹特性
             bulletScript.SetBulletProperties(
@@ -407,7 +416,13 @@ public class WeaponSystem : MonoBehaviour
                 return;
             }
             
-            nextFireTime = Time.time + weapon.GetCurrentFireRate();
+            // 计算最终射速（包含道具加成）
+            float baseFireRate = weapon.GetCurrentFireRate();
+            if (playerStats != null)
+            {
+                baseFireRate = playerStats.GetFinalFireRate(baseFireRate);
+            }
+            nextFireTime = Time.time + baseFireRate;
         
         // 播放效果
         if (weapon.muzzleFlash != null)

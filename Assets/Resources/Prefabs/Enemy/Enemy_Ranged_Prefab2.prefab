@@ -153,7 +153,7 @@ MonoBehaviour:
   enemyName: "\u57FA\u7840\u8FDC\u7A0B\u654C\u4EBA2"
   enemyLevel: 1
   isEliteEnemy: 0
-  enemyType: 1
+  enemyType: 3
   maxHealth: 100
   currentHealth: 0
   healthBar: {fileID: 5645360981126310407}
@@ -213,7 +213,7 @@ Rigidbody2D:
   m_Interpolate: 0
   m_SleepingMode: 1
   m_CollisionDetection: 0
-  m_Constraints: 7
+  m_Constraints: 4
 --- !u!61 &7900620982423710215
 BoxCollider2D:
   m_ObjectHideFlags: 0

@@ -489,11 +489,6 @@ PrefabInstance:
       propertyPath: m_AnchorMax.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5628066586143683673, guid: a3db190abcfc0496bbf61801a756fbe2,
-        type: 3}
-      propertyPath: m_PresetInfoIsWorld
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 5929612364076471708, guid: a3db190abcfc0496bbf61801a756fbe2,
         type: 3}
       propertyPath: m_AnchorMax.x

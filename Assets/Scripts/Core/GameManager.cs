@@ -138,23 +138,43 @@ public class GameManager : MonoBehaviourPun
                 Time.timeScale = 1f;
                 break;
             case GameState.Paused:
-                Time.timeScale = 0f;
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 break;
             case GameState.GameOver:
-                Debug.Log("GameManager: 进入GameOver状态，暂停游戏时间");
-                Time.timeScale = 0f;
+                Debug.Log("GameManager: 进入GameOver状态");
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 OnGameOver?.Invoke();
                 break;
             case GameState.Victory:
-                Time.timeScale = 0f;
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 OnVictory?.Invoke();
                 break;
             case GameState.Upgrading:
-                Time.timeScale = 0f;
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 OnWeaponUpgradeTime?.Invoke(); // 改为武器升级事件
                 break;
             case GameState.WaitingForHost:
-                Time.timeScale = 0f; // 等待时暂停游戏
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 break;
         }
 
@@ -201,7 +221,7 @@ public class GameManager : MonoBehaviourPun
                 // Debug.Log("[主客户端] 开始生成地牢并同步给所有客户端");
                 
                 // 生成唯一的随机种子
-                int dungeonSeed = UnityEngine.Random.Range(1000, 999999);
+                int dungeonSeed = UnityEngine.Random.Range(1, int.MaxValue);
                 Debug.Log($"[主客户端] 地牢种子: {dungeonSeed}");
                 
                 // 将种子同步给所有客户端（包括自己）
@@ -387,41 +407,224 @@ public class GameManager : MonoBehaviourPun
     /// </summary>
     private void ExecuteLoadNextLevel()
     {
-        // 恢复所有玩家血量
-        RestoreAllPlayersHealth();
+        Debug.Log($"开始执行下一关加载 - 关卡: {currentLevel}");
         
-        // 重新应用武器系统到玩家（确保武器属性保留）
-        ReapplyWeaponSystemToPlayers();
+        // 1. 关闭Victory面板并恢复游戏UI
+        CloseVictoryPanelAndRestoreGameUI();
         
-        // 生成下一关地牢
-        if (dungeonGenerator != null)
+        // 2. 清理EndRoom传送门
+        ClearEndRoomPortals();
+        
+        // 3. 清理当前关卡的敌人
+        ClearAllEnemies();
+        
+        // 4. 重置玩家状态
+        ResetAllPlayers();
+        
+        // 5. 生成新地牢
+        GenerateNewDungeon();
+        
+        // 6. 传送玩家到新地牢起始位置
+        TeleportPlayersToStartRoom();
+        
+        Debug.Log($"下一关加载完成 - 关卡: {currentLevel}");
+    }
+    
+    /// <summary>
+    /// 清理所有敌人
+    /// </summary>
+    private void ClearAllEnemies()
+    {
+        Debug.Log("开始清理所有敌人");
+        
+        // 直接销毁所有Enemy标签的对象
+        GameObject[] enemies = GameObject.FindGameObjectsWithTag("Enemy");
+        foreach (GameObject enemy in enemies)
         {
-            dungeonGenerator.GenerateDungeon(currentLevel);
+            if (enemy != null)
+            {
+                if (isMultiplayer && enemy.GetComponent<PhotonView>() != null)
+                {
+                    PhotonNetwork.Destroy(enemy);
+                }
+                else
+                {
+                    Destroy(enemy);
+                }
+            }
         }
         
-        Debug.Log($"加载下一关完成 - 关卡: {currentLevel}, 玩家血量已恢复, 武器属性已保留");
+        Debug.Log($"已清理 {enemies.Length} 个敌人对象");
     }
-
+    
     /// <summary>
-    /// 恢复所有玩家血量到满血状态
+    /// 重置所有玩家状态
     /// </summary>
-    private void RestoreAllPlayersHealth()
+    private void ResetAllPlayers()
     {
         foreach (var player in activePlayers)
         {
             if (player != null)
             {
+                // 恢复血量（RestoreToFullHealth已经包含复活逻辑）
                 PlayerStats playerStats = player.GetComponent<PlayerStats>();
                 if (playerStats != null)
                 {
-                    // 恢复到满血状态
                     playerStats.RestoreToFullHealth();
-                    Debug.Log($"玩家 {player.playerID} 血量已恢复到满血");
                 }
+                
+                // 重新启用玩家控制（防止被禁用）
+                player.enabled = true;
+                
+                Debug.Log($"玩家 {player.playerID} 状态已重置");
+            }
+        }
+        
+        // 重新应用武器系统
+        ReapplyWeaponSystemToPlayers();
+    }
+    
+    /// <summary>
+    /// 生成新地牢
+    /// </summary>
+    private void GenerateNewDungeon()
+    {
+        if (dungeonGenerator != null)
+        {
+            // 联机模式下进行种子同步
+            if (isMultiplayer)
+            {
+                // 只有主机生成种子并同步
+                if (PhotonNetwork.IsMasterClient)
+                {
+                    // 生成新的随机种子
+                    int dungeonSeed = UnityEngine.Random.Range(1, int.MaxValue);
+                    Debug.Log($"[主机] 生成地牢种子: {dungeonSeed}, 关卡: {currentLevel}");
+                    
+                    // 同步种子到所有客户端
+                    photonView.RPC("SyncDungeonSeed", RpcTarget.All, dungeonSeed, currentLevel);
+                }
+                // 非主机等待种子同步（在SyncDungeonSeed RPC中生成地牢）
+            }
+            else
+            {
+                // 单人模式直接生成
+                dungeonGenerator.GenerateDungeon(currentLevel);
+                Debug.Log($"新地牢已生成 - 关卡: {currentLevel}");
+            }
+        }
+        else
+        {
+            Debug.LogError("DungeonGenerator未找到，无法生成新地牢");
+        }
+    }
+    
+    /// <summary>
+    /// 传送所有玩家到新地牢的起始房间
+    /// </summary>
+    private void TeleportPlayersToStartRoom()
+    {
+        // 查找起始房间的生成点
+        Vector3 spawnPosition = FindStartRoomSpawnPoint();
+        
+        foreach (var player in activePlayers)
+        {
+            if (player != null)
+            {
+                // 传送玩家到起始位置
+                player.transform.position = spawnPosition + GetPlayerOffset(player.playerID);
+                
+                // 重置玩家移动状态
+                Rigidbody2D playerRb = player.GetComponent<Rigidbody2D>();
+                if (playerRb != null)
+                {
+                    playerRb.velocity = Vector2.zero;
+                    playerRb.angularVelocity = 0f;
+                }
+                
+                Debug.Log($"玩家 {player.playerID} 已传送到起始房间: {player.transform.position}");
             }
         }
     }
     
+    /// <summary>
+    /// 查找起始房间的生成点
+    /// </summary>
+    private Vector3 FindStartRoomSpawnPoint()
+    {
+        // 查找起始房间
+        DungeonRoom[] allRooms = FindObjectsOfType<DungeonRoom>();
+        foreach (DungeonRoom room in allRooms)
+        {
+            if (room.isStartRoom)
+            {
+                return room.transform.position;
+            }
+        }
+        
+        // 如果没找到起始房间，返回原点
+        Debug.LogWarning("未找到起始房间，使用原点作为生成位置");
+        return Vector3.zero;
+    }
+    
+    /// <summary>
+    /// 获取玩家偏移位置（避免多人模式下玩家重叠）
+    /// </summary>
+    private Vector3 GetPlayerOffset(int playerID)
+    {
+        float offsetDistance = 2f;
+        int index = playerID % 4; // 支持最多4个玩家
+        
+        Vector3[] offsets = {
+            Vector3.zero,                           // 玩家1：中心
+            Vector3.right * offsetDistance,        // 玩家2：右边
+            Vector3.left * offsetDistance,         // 玩家3：左边
+            Vector3.up * offsetDistance            // 玩家4：上边
+        };
+        
+        return offsets[index];
+    }
+    
+    /// <summary>
+    /// 关闭Victory面板并恢复游戏UI
+    /// </summary>
+    private void CloseVictoryPanelAndRestoreGameUI()
+    {
+        if (UIManager.Instance != null)
+        {
+            // 隐藏所有面板并显示游戏UI
+            UIManager.Instance.ShowGameUI();
+            Debug.Log("Victory面板已关闭，游戏UI已恢复");
+        }
+    }
+    
+    /// <summary>
+    /// 清理所有EndRoom传送门
+    /// </summary>
+    private void ClearEndRoomPortals()
+    {
+        Debug.Log("开始清理EndRoom传送门");
+        
+        // 查找所有EndRoomPortal组件
+        EndRoomPortal[] portals = FindObjectsOfType<EndRoomPortal>();
+        foreach (EndRoomPortal portal in portals)
+        {
+            if (portal != null)
+            {
+                if (isMultiplayer && portal.GetComponent<PhotonView>() != null)
+                {
+                    PhotonNetwork.Destroy(portal.gameObject);
+                }
+                else
+                {
+                    Destroy(portal.gameObject);
+                }
+            }
+        }
+        
+        Debug.Log($"已清理 {portals.Length} 个EndRoom传送门");
+    }
+
     /// <summary>
     /// 重新应用武器系统到所有玩家（确保武器属性保留）
     /// </summary>
@@ -476,19 +679,22 @@ public class GameManager : MonoBehaviourPun
     [PunRPC]
     void SyncDungeonSeed(int seed, int level)
     {
-        Debug.Log($"[客户端] 接收到地牢种子: {seed}, 关卡: {level}");
+        Debug.Log($"[所有客户端] 接收到地牢种子: {seed}, 关卡: {level}, 是否主机: {PhotonNetwork.IsMasterClient}");
+        
+        // 地牢生成器会在GenerateDungeon时自动清理现有地牢
         
         // 使用相同的种子生成地牢
         UnityEngine.Random.InitState(seed);
+        Debug.Log($"[所有客户端] 已设置随机种子: {seed}, 当前Random.value: {UnityEngine.Random.value}");
         
         if (dungeonGenerator != null)
         {
             dungeonGenerator.GenerateDungeon(level);
-            Debug.Log($"[客户端] 使用种子 {seed} 生成地牢完成");
+            Debug.Log($"[所有客户端] 使用种子 {seed} 生成地牢完成, Random.value测试: {UnityEngine.Random.value}");
         }
         else
         {
-            Debug.LogError("[客户端] DungeonGenerator 未找到！");
+            Debug.LogError("[所有客户端] DungeonGenerator 未找到！");
         }
     }
     
@@ -818,23 +1024,43 @@ public class GameManager : MonoBehaviourPun
         switch (newState)
         {
             case GameState.GameOver:
-                Debug.Log("GameManager: 本地GameOver状态，暂停游戏时间");
-                Time.timeScale = 0f;
+                Debug.Log("GameManager: 本地GameOver状态");
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 OnGameOver?.Invoke();
                 break;
             case GameState.Victory:
-                Time.timeScale = 0f;
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 OnVictory?.Invoke();
                 break;
             case GameState.Paused:
-                Time.timeScale = 0f;
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 break;
             case GameState.Upgrading:
-                Time.timeScale = 0f;
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 OnWeaponUpgradeTime?.Invoke();
                 break;
             case GameState.WaitingForHost:
-                Time.timeScale = 0f; // 等待时暂停游戏
+                // 联机模式下不暂停时间
+                if (!isMultiplayer)
+                {
+                    Time.timeScale = 0f;
+                }
                 break;
             default:
                 Time.timeScale = 1f;

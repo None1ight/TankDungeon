@@ -4,11 +4,13 @@ using UnityEngine;
 using Photon.Pun;
 
 /// <summary>
-/// 特殊房间物体生成器 - 根据房间类型动态生成对应的特殊物体
+/// 根据房间类型动态生成对应的特殊物体
+/// 或控制房间内物体的显示/隐藏
 /// Boss房间：生成Boss怪物
 /// Treasure房间：生成宝箱
 /// Shop房间：生成商人
 /// End房间：生成通往下一层的交互物
+/// 支持两种模式：预制体生成模式 和 GameObject控制模式
 /// </summary>
 public class SpecialRoomObjectManager : MonoBehaviourPun
 {
@@ -25,29 +27,168 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
     [Tooltip("结束房间的下一层传送门预制体")]
     public GameObject nextLevelPortalPrefab;
     
+    [Header("GameObject控制模式（隐藏/显示房间内特定物体）")]
+    [Tooltip("Boss房间需要显示的GameObject列表")]
+    public GameObject[] bossRoomObjects;
+    
+    [Tooltip("宝藏房间需要显示的GameObject列表")]
+    public GameObject[] treasureRoomObjects;
+    
+    [Tooltip("商店房间需要显示的GameObject列表")]
+    public GameObject[] shopRoomObjects;
+    
+    [Tooltip("结束房间需要显示的GameObject列表")]
+    public GameObject[] endRoomObjects;
+    
+    [Tooltip("普通房间需要显示的GameObject列表")]
+    public GameObject[] normalRoomObjects;
+    
+    [Tooltip("起始房间需要显示的GameObject列表")]
+    public GameObject[] startRoomObjects;
+    
+    [Header("管理模式")]
+    [Tooltip("选择管理模式：预制体生成 或 GameObject控制")]
+    public RoomObjectMode objectMode = RoomObjectMode.SpawnPrefabs;
+    
     [Header("生成设置")]
     public float spawnDelay = 0.5f;
     
     private bool hasSpawned = false;
+    private bool hasConfiguredObjects = false;
     private List<GameObject> spawnedObjects = new List<GameObject>();
+    
+    public enum RoomObjectMode
+    {
+        SpawnPrefabs,    // 生成预制体模式
+        ControlObjects   // 控制GameObject显示/隐藏模式
+    }
+    
+    private void Start()
+    {
+        // 在Start时就配置GameObject显示状态（如果是控制模式）
+        if (objectMode == RoomObjectMode.ControlObjects)
+        {
+            ConfigureRoomObjects();
+        }
+    }
     
     /// <summary>
     /// 玩家进入房间时触发
     /// </summary>
     public void OnPlayerEnterRoom()
     {
+        if (objectMode == RoomObjectMode.SpawnPrefabs)
+        {
+            // 预制体生成模式
         if (hasSpawned || !PhotonNetwork.IsMasterClient) return;
         
-        // 获取房间类型
-        var dungeonRoom = GetComponent<DungeonRoom>();
-        if (dungeonRoom == null) return;
-        
-        // 根据房间类型生成对应物体
-        StartCoroutine(SpawnRoomObject(dungeonRoom));
+            var dungeonRoom = GetComponent<DungeonRoom>();
+            if (dungeonRoom == null) return;
+            
+            StartCoroutine(SpawnRoomObject(dungeonRoom));
+        }
+        else if (objectMode == RoomObjectMode.ControlObjects)
+        {
+            // GameObject控制模式 - 确保对象配置正确
+            if (!hasConfiguredObjects)
+            {
+                ConfigureRoomObjects();
+            }
+        }
     }
     
     /// <summary>
-    /// 根据房间类型生成特殊物体
+    /// 配置房间内GameObject的显示/隐藏状态
+    /// </summary>
+    private void ConfigureRoomObjects()
+    {
+        if (hasConfiguredObjects) return;
+        
+        var dungeonRoom = GetComponent<DungeonRoom>();
+        if (dungeonRoom == null) return;
+        
+        // 首先隐藏所有特殊房间对象
+        HideAllRoomObjects();
+        
+        // 根据房间类型显示对应的对象
+        if (dungeonRoom.isBossRoom)
+        {
+            ShowObjects(bossRoomObjects, "Boss房间");
+        }
+        else if (dungeonRoom.isTreasureRoom)
+        {
+            ShowObjects(treasureRoomObjects, "宝藏房间");
+        }
+        else if (dungeonRoom.isShopRoom)
+        {
+            ShowObjects(shopRoomObjects, "商店房间");
+        }
+        else if (dungeonRoom.isEndRoom)
+        {
+            ShowObjects(endRoomObjects, "结束房间");
+        }
+        else if (dungeonRoom.isStartRoom)
+        {
+            ShowObjects(startRoomObjects, "起始房间");
+        }
+        else
+        {
+            // 普通房间
+            ShowObjects(normalRoomObjects, "普通房间");
+        }
+        
+        hasConfiguredObjects = true;
+        Debug.Log($"房间 {dungeonRoom.roomID} GameObject配置完成");
+    }
+    
+    /// <summary>
+    /// 隐藏所有房间特殊对象
+    /// </summary>
+    private void HideAllRoomObjects()
+    {
+        HideObjects(bossRoomObjects);
+        HideObjects(treasureRoomObjects);
+        HideObjects(shopRoomObjects);
+        HideObjects(endRoomObjects);
+        HideObjects(normalRoomObjects);
+        HideObjects(startRoomObjects);
+    }
+    
+    /// <summary>
+    /// 隐藏指定的GameObject数组
+    /// </summary>
+    private void HideObjects(GameObject[] objects)
+    {
+        if (objects == null) return;
+        
+        foreach (var obj in objects)
+        {
+            if (obj != null)
+            {
+                obj.SetActive(false);
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 显示指定的GameObject数组
+    /// </summary>
+    private void ShowObjects(GameObject[] objects, string roomTypeName)
+    {
+        if (objects == null || objects.Length == 0) return;
+        
+        foreach (var obj in objects)
+        {
+            if (obj != null)
+            {
+                obj.SetActive(true);
+                Debug.Log($"{roomTypeName} 显示对象: {obj.name}");
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 根据房间类型生成特殊物体（预制体生成模式）
     /// </summary>
     private IEnumerator SpawnRoomObject(DungeonRoom room)
     {
@@ -62,7 +203,7 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         // 根据房间类型获取预制体（优先使用拖入的，否则使用Resources）
         if (room.isBossRoom)
         {
-            prefabToSpawn = GetPrefab(bossPrefab, "Prefabs/Boss/BossEnemy");
+            prefabToSpawn = GetPrefab(bossPrefab, "Prefabs/Enemy/Boss");
             roomTypeName = "Boss";
         }
         else if (room.isTreasureRoom)
@@ -72,7 +213,7 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         }
         else if (room.isShopRoom)
         {
-            prefabToSpawn = GetPrefab(merchantPrefab, "Prefabs/Objects/Merchant");
+            prefabToSpawn = GetPrefab(merchantPrefab, "Prefabs/Objects/ShopTrigger");
             roomTypeName = "Shop";
         }
         else if (room.isEndRoom)
@@ -197,6 +338,9 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
     /// </summary>
     public void ClearAllObjects()
     {
+        if (objectMode == RoomObjectMode.SpawnPrefabs)
+        {
+            // 清理生成的预制体
         if (!PhotonNetwork.IsMasterClient) return;
         
         foreach (var obj in spawnedObjects)
@@ -209,6 +353,57 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         
         spawnedObjects.Clear();
         hasSpawned = false;
+        }
+        else if (objectMode == RoomObjectMode.ControlObjects)
+        {
+            // 重置GameObject状态
+            HideAllRoomObjects();
+            hasConfiguredObjects = false;
+        }
+    }
+    
+    /// <summary>
+    /// 切换到指定的管理模式
+    /// </summary>
+    public void SetObjectMode(RoomObjectMode mode)
+    {
+        if (objectMode != mode)
+        {
+            // 清理当前模式的状态
+            ClearAllObjects();
+            
+            objectMode = mode;
+            
+            // 如果切换到控制模式，立即配置对象
+            if (mode == RoomObjectMode.ControlObjects)
+            {
+                ConfigureRoomObjects();
+            }
+            
+            Debug.Log($"特殊房间管理器切换到模式: {mode}");
+        }
+    }
+    
+    /// <summary>
+    /// 强制重新配置房间对象
+    /// </summary>
+    [ContextMenu("重新配置房间对象")]
+    public void ReconfigureRoomObjects()
+    {
+        if (objectMode == RoomObjectMode.ControlObjects)
+        {
+            hasConfiguredObjects = false;
+            ConfigureRoomObjects();
+        }
+        else
+        {
+            hasSpawned = false;
+            var dungeonRoom = GetComponent<DungeonRoom>();
+            if (dungeonRoom != null && PhotonNetwork.IsMasterClient)
+            {
+                StartCoroutine(SpawnRoomObject(dungeonRoom));
+            }
+        }
     }
     
     /// <summary>
@@ -217,6 +412,8 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
     [ContextMenu("强制生成特殊物体")]
     public void ForceSpawn()
     {
+        if (objectMode == RoomObjectMode.SpawnPrefabs)
+    {
         if (!PhotonNetwork.IsMasterClient) return;
         
         var dungeonRoom = GetComponent<DungeonRoom>();
@@ -224,6 +421,11 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         {
             hasSpawned = false;
             StartCoroutine(SpawnRoomObject(dungeonRoom));
+            }
+        }
+        else
+        {
+            ReconfigureRoomObjects();
         }
     }
     
@@ -241,11 +443,55 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         }
         
         Debug.Log($"=== 房间 {dungeonRoom.roomID} 配置 ===");
+        Debug.Log($"管理模式: {objectMode}");
+        
+        if (objectMode == RoomObjectMode.SpawnPrefabs)
+        {
         Debug.Log($"是否Boss房间: {dungeonRoom.isBossRoom} | 预制体: {(bossPrefab != null ? bossPrefab.name : "未拖入，将使用Resources")}");
         Debug.Log($"是否宝藏房间: {dungeonRoom.isTreasureRoom} | 预制体: {(treasureChestPrefab != null ? treasureChestPrefab.name : "未拖入，将使用Resources")}");
         Debug.Log($"是否商店房间: {dungeonRoom.isShopRoom} | 预制体: {(merchantPrefab != null ? merchantPrefab.name : "未拖入，将使用Resources")}");
         Debug.Log($"是否结束房间: {dungeonRoom.isEndRoom} | 预制体: {(nextLevelPortalPrefab != null ? nextLevelPortalPrefab.name : "未拖入，将使用Resources")}");
         Debug.Log($"已生成物体数量: {spawnedObjects.Count}");
         Debug.Log($"已生成标记: {hasSpawned}");
+        }
+        else
+        {
+            Debug.Log($"是否Boss房间: {dungeonRoom.isBossRoom} | 对象数量: {(bossRoomObjects != null ? bossRoomObjects.Length : 0)}");
+            Debug.Log($"是否宝藏房间: {dungeonRoom.isTreasureRoom} | 对象数量: {(treasureRoomObjects != null ? treasureRoomObjects.Length : 0)}");
+            Debug.Log($"是否商店房间: {dungeonRoom.isShopRoom} | 对象数量: {(shopRoomObjects != null ? shopRoomObjects.Length : 0)}");
+            Debug.Log($"是否结束房间: {dungeonRoom.isEndRoom} | 对象数量: {(endRoomObjects != null ? endRoomObjects.Length : 0)}");
+            Debug.Log($"是否起始房间: {dungeonRoom.isStartRoom} | 对象数量: {(startRoomObjects != null ? startRoomObjects.Length : 0)}");
+            Debug.Log($"普通房间对象数量: {(normalRoomObjects != null ? normalRoomObjects.Length : 0)}");
+            Debug.Log($"已配置对象标记: {hasConfiguredObjects}");
+        }
+    }
+    
+    /// <summary>
+    /// 测试显示所有对象（调试用）
+    /// </summary>
+    [ContextMenu("测试显示所有对象")]
+    public void TestShowAllObjects()
+    {
+        if (objectMode == RoomObjectMode.ControlObjects)
+        {
+            ShowObjects(bossRoomObjects, "Boss房间测试");
+            ShowObjects(treasureRoomObjects, "宝藏房间测试");
+            ShowObjects(shopRoomObjects, "商店房间测试");
+            ShowObjects(endRoomObjects, "结束房间测试");
+            ShowObjects(startRoomObjects, "起始房间测试");
+            ShowObjects(normalRoomObjects, "普通房间测试");
+        }
+    }
+    
+    /// <summary>
+    /// 测试隐藏所有对象（调试用）
+    /// </summary>
+    [ContextMenu("测试隐藏所有对象")]
+    public void TestHideAllObjects()
+    {
+        if (objectMode == RoomObjectMode.ControlObjects)
+        {
+            HideAllRoomObjects();
+        }
     }
 } 

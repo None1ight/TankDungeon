@@ -54,20 +54,18 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         }
     }
 
-    // ✅ 新增：网络性能优化配置
+    // ✅ 优化：网络性能配置（专为PhotonTransformView同步优化）
     private void ConfigureNetworkSettings()
     {
-        // 设置发送频率（降低发送频率以减少网络拥塞）
-        PhotonNetwork.SendRate = 15; // 从默认20降低到15
-        PhotonNetwork.SerializationRate = 10; // 从默认20降低到10
+        // 🚀 为PhotonTransformView优化的网络频率设置
+        PhotonNetwork.SendRate = 30; // 提升到30Hz，确保位置同步流畅
+        PhotonNetwork.SerializationRate = 25; // 提升到25Hz，匹配位置同步需求
         
-        // 启用数据压缩
+        // 启用数据压缩和缓存优化
         PhotonNetwork.UseRpcMonoBehaviourCache = true;
         
         // 设置网络延迟模拟（仅用于测试，生产环境应注释掉）
         // PhotonNetwork.IsMessageQueueRunning = true;
-        
-        Debug.Log("网络优化配置已应用 - SendRate: 15, SerializationRate: 10");
     }
 
     private void Start()
@@ -86,8 +84,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         isConnecting = true;
         PhotonNetwork.GameVersion = gameVersion;
         PhotonNetwork.ConnectUsingSettings();
-
-        Debug.Log("正在连接到Photon服务器...");
     }
 
     public void DisconnectFromPhoton()
@@ -112,7 +108,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         };
 
         PhotonNetwork.CreateRoom(roomName, roomOptions);
-        Debug.Log($"正在创建房间: {roomName}");
     }
 
     public void JoinRoom(string roomName)
@@ -120,7 +115,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         if (!PhotonNetwork.IsConnectedAndReady) return;
 
         PhotonNetwork.JoinRoom(roomName);
-        Debug.Log($"正在加入房间: {roomName}");
     }
 
     public void JoinRandomRoom()
@@ -128,7 +122,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         if (!PhotonNetwork.IsConnectedAndReady) return;
 
         PhotonNetwork.JoinRandomRoom();
-        Debug.Log("正在加入随机房间...");
     }
 
     public void LeaveRoom()
@@ -144,8 +137,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     // 修改SpawnPlayer方法，让每个玩家都生成自己的坦克
     public void SpawnPlayer()
     {
-        Debug.Log("PhotonNetworkManager: 开始生成玩家");
-        
         if (!PhotonNetwork.InRoom)
         {
             Debug.LogError("不在房间中，无法生成玩家");
@@ -161,22 +152,13 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         // 检查是否已经生成过
         if (hasSpawnedInThisSession)
         {
-            Debug.Log("本次会话已经生成过玩家，跳过重复生成");
             return;
         }
-
-        // 每个客户端都生成自己的玩家，不限制只有主机生成
-        Debug.Log($"玩家 {PhotonNetwork.LocalPlayer.ActorNumber} 开始生成自己的坦克");
 
         // 获取预制体名称和路径
         string prefabName = playerPrefab.name.Trim();
         string resourcePath = GetResourcePath(playerPrefab);
-        
-        Debug.Log($"生成预制体: '{prefabName}'");
-        Debug.Log($"资源路径: '{resourcePath}'");
-
         Vector3 spawnPosition = GetRandomSpawnPosition();
-        Debug.Log($"生成位置: {spawnPosition}");
         
         try
         {
@@ -234,13 +216,11 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     #region Photon回调接口实现
     public void OnConnected()
     {
-        Debug.Log("已连接到Photon服务器");
     }
 
     public void OnConnectedToMaster()
     {
         isConnecting = false;
-        Debug.Log("已连接到Photon主服务器");
         OnConnectedToMasterEvent?.Invoke();
 
         // 自动加入大厅
@@ -250,18 +230,15 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     public void OnDisconnected(DisconnectCause cause)
     {
         isConnecting = false;
-        Debug.Log($"与Photon服务器断开连接: {cause}");
         OnDisconnectedFromMasterEvent?.Invoke();
     }
 
     public void OnRegionListReceived(RegionHandler regionHandler)
     {
-        Debug.Log("接收到区域列表");
     }
 
     public void OnCustomAuthenticationResponse(Dictionary<string, object> data)
     {
-        Debug.Log("收到自定义认证响应");
     }
 
     public void OnCustomAuthenticationFailed(string debugMessage)
@@ -271,15 +248,11 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
 
     public void OnCreatedRoom()
     {
-        Debug.Log("房间创建成功");
     }
 
     // 修改OnJoinedRoom方法，移除自动生成
     public void OnJoinedRoom()
     {
-        Debug.Log($"加入房间成功: {PhotonNetwork.CurrentRoom.Name}");
-        Debug.Log($"当前房间玩家数: {PhotonNetwork.CurrentRoom.PlayerCount}/{PhotonNetwork.CurrentRoom.MaxPlayers}");
-        
         OnJoinedRoomEvent?.Invoke();
 
         // 移除自动生成，改为在游戏开始时生成
@@ -291,7 +264,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
 
     public void OnLeftRoom()
     {
-        Debug.Log("离开房间");
         OnLeftRoomEvent?.Invoke();
         
         // 重置生成标记
@@ -316,8 +288,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
 
     public void OnJoinRandomFailed(short returnCode, string message)
     {
-        Debug.Log($"加入随机房间失败: {message}，正在创建新房间...");
-        
         // 创建新房间
         CreateRoom();
     }
@@ -325,7 +295,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     // 修改OnPlayerEnteredRoom方法，新玩家加入时由主机生成
     public void OnPlayerEnteredRoom(Player newPlayer)
     {
-        Debug.Log($"玩家 {newPlayer.NickName} 加入了房间");
         OnPlayerEnteredRoomEvent?.Invoke(newPlayer);
         
         // 移除为新玩家生成的逻辑，让每个玩家自己生成
@@ -337,7 +306,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
 
     public void OnPlayerLeftRoom(Player otherPlayer)
     {
-        Debug.Log($"玩家 {otherPlayer.NickName} 离开了房间");
         OnPlayerLeftRoomEvent?.Invoke(otherPlayer);
     }
 
@@ -353,12 +321,10 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
 
     public void OnJoinedLobby()
     {
-        Debug.Log("已加入大厅");
     }
 
     public void OnLeftLobby()
     {
-        Debug.Log("已离开大厅");
     }
 
     public void OnFriendListUpdate(List<FriendInfo> friendList)
@@ -368,7 +334,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
 
     public void OnMasterClientSwitched(Player newMasterClient)
     {
-        Debug.Log($"主客户端切换为: {newMasterClient.NickName}");
     }
 
     public void OnPlayerPropertiesUpdate(Player targetPlayer, ExitGames.Client.Photon.Hashtable changedProps)
@@ -429,20 +394,12 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     {
         if (playerPrefab != null)
         {
-            string prefabName = playerPrefab.name.Trim();
-            Debug.Log($"注册玩家预制体: {prefabName}");
-            
             // 检查预制体是否在Resources文件夹中
             string resourcePath = GetResourcePath(playerPrefab);
-            Debug.Log($"预制体资源路径: {resourcePath}");
             
             // 验证预制体是否可以加载
             GameObject testPrefab = Resources.Load<GameObject>(resourcePath);
-            if (testPrefab != null)
-            {
-                Debug.Log($"预制体加载成功: {resourcePath}");
-            }
-            else
+            if (testPrefab == null)
             {
                 Debug.LogError($"无法从Resources加载预制体: {resourcePath}");
             }
@@ -480,7 +437,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         }
 #else
         // 运行时使用预制体名称作为备用方案
-        Debug.Log($"运行时使用预制体名称: {prefab.name}");
         return prefab.name;
 #endif
     }
@@ -488,15 +444,12 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     // 修改备用生成方法
     private void TryAlternativeSpawnMethod(string prefabName, Vector3 spawnPosition)
     {
-        Debug.Log("尝试备用生成方法...");
-        
         try
         {
             // 方法1：直接使用预制体名称
             GameObject player = PhotonNetwork.Instantiate(prefabName, spawnPosition, Quaternion.identity);
             if (player != null)
             {
-                Debug.Log("备用方法1成功");
                 hasSpawnedInThisSession = true;
                 SetupPlayer(player);
                 return;
@@ -504,7 +457,7 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         }
         catch (System.Exception e)
         {
-            Debug.LogError($"备用方法1失败: {e.Message}");
+            Debug.LogError($"备用生成方法失败: {e.Message}");
         }
         
         Debug.LogError("所有生成方法都失败了");
@@ -520,7 +473,6 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         if (playerController != null)
         {
             playerController.playerID = PhotonNetwork.LocalPlayer.ActorNumber;
-            Debug.Log($"玩家设置成功，ID: {PhotonNetwork.LocalPlayer.ActorNumber}");
         }
         
         OnPlayerSpawned?.Invoke(player.transform.position);

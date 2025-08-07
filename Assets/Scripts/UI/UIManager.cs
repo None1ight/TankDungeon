@@ -461,7 +461,6 @@ public partial class UIManager : MonoBehaviour
         }
         
         GameManager.Instance?.LoadNextLevel();
-        ShowGameUI();
     }
 
     // GameOver面板按钮事件处理
@@ -469,8 +468,11 @@ public partial class UIManager : MonoBehaviour
     {
         Debug.Log("GameOver: 退出游戏");
         
-        // 恢复时间缩放
-        Time.timeScale = 1f;
+        // 只在单人模式下恢复时间缩放
+        if (GameManager.Instance == null || !GameManager.Instance.isMultiplayer)
+        {
+            Time.timeScale = 1f;
+        }
         
         // 如果是多人游戏，先离开房间
         if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
@@ -493,8 +495,11 @@ public partial class UIManager : MonoBehaviour
     {
         Debug.Log("返回主菜单");
         
-        // 恢复时间缩放
-        Time.timeScale = 1f;
+        // 只在单人模式下恢复时间缩放
+        if (GameManager.Instance == null || !GameManager.Instance.isMultiplayer)
+        {
+            Time.timeScale = 1f;
+        }
         
         // 如果是多人游戏，需要正确处理房间退出
         if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)

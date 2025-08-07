@@ -470,7 +470,15 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         if (moveInput.magnitude > 0.1f)
         {
             Vector2 moveDirection = moveInput.normalized;
-            float actualSpeed = moveSpeed * weaponSpeedMultiplier;
+            
+            // 获取最终移动速度（包含道具加成）
+            float finalMoveSpeed = moveSpeed;
+            if (playerStats != null)
+            {
+                finalMoveSpeed = playerStats.GetFinalMoveSpeed(moveSpeed);
+            }
+            
+            float actualSpeed = finalMoveSpeed * weaponSpeedMultiplier;
             
             // 应用死亡状态的移动速度限制
             if (!isAlive)
@@ -1228,6 +1236,11 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     // 修改网络同步方法，添加空值检查
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
+        // ✅ 位置同步现在完全由PhotonTransformView + NetworkPlayerController处理
+        // 这里不再进行任何同步，避免冲突
+        
+        // 注释掉原有的同步逻辑，防止与PhotonTransformView冲突
+        /*
         // 只在多人模式下进行网络同步
         if (!isMultiplayerGame()) return;
         
@@ -1251,6 +1264,12 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             if (turret != null)
                 turret.rotation = (Quaternion)stream.ReceiveNext();
         }
+        */
+        
+        // 🚀 简化说明：位置同步架构
+        // PhotonTransformView -> 自动处理 transform.position 和 transform.rotation
+        // NetworkPlayerController -> 处理炮塔旋转和状态同步
+        // PlayerController -> 专注于本地输入和游戏逻辑
     }
 
     /// <summary>

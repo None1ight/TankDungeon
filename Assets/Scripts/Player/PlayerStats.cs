@@ -22,6 +22,36 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     public bool isInvulnerable = false;        // 是否无敌
     public float invulnerabilityTime = 0.5f;   // 受伤后的无敌时间
 
+    [Header("道具属性加成")]
+    [Space(5)]
+    [Tooltip("基础属性加成")]
+    public float maxHealthBonus = 0f;          // 最大生命值加成
+    public float healthRegenBonus = 0f;        // 生命回复加成
+    public float moveSpeedMultiplier = 1f;     // 移动速度倍数
+    public float damageReductionBonus = 0f;    // 伤害减免加成
+    
+    [Space(5)]
+    [Tooltip("武器属性加成")]
+    public float damageMultiplier = 1f;        // 伤害倍数
+    public float fireRateMultiplier = 1f;      // 射速倍数
+    public float bulletSpeedMultiplier = 1f;   // 子弹速度倍数
+    public float ammoCapacityMultiplier = 1f;  // 弹药容量倍数
+    public float reloadSpeedMultiplier = 1f;   // 装弹速度倍数
+    
+    [Space(5)]
+    [Tooltip("特殊效果加成")]
+    public float criticalChanceBonus = 0f;     // 暴击率加成
+    public float criticalDamageMultiplier = 1f;// 暴击伤害倍数
+    public float pierceChanceBonus = 0f;       // 穿透概率加成
+    public int bounceCountBonus = 0;           // 弹跳次数加成
+    public float explosionRadiusMultiplier = 1f;// 爆炸半径倍数
+    
+    [Space(5)]
+    [Tooltip("经济属性加成")]
+    public float coinMultiplier = 1f;          // 金币倍数
+    public float dropRateMultiplier = 1f;      // 掉落率倍数
+    public float shopDiscountBonus = 0f;       // 商店折扣加成
+
     
     // 内部状态
     private float lastDamageTime = -999f;      // 上次受伤时间
@@ -70,11 +100,12 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void RegenerateHealth()
     {
-        if (healthRegenRate <= 0) return;
+        float finalRegenRate = healthRegenRate + healthRegenBonus;
+        if (finalRegenRate <= 0) return;
         
         if (Time.time > lastDamageTime + healthRegenDelay && currentHealth < maxHealth)
         {
-            currentHealth += healthRegenRate * Time.deltaTime;
+            currentHealth += finalRegenRate * Time.deltaTime;
             currentHealth = Mathf.Min(currentHealth, maxHealth);
         }
     }
@@ -119,8 +150,8 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 记录受伤时间
         lastDamageTime = Time.time;
         
-        // 计算实际伤害
-        float actualDamage = damage;
+        // 计算实际伤害（包含伤害减免）
+        float actualDamage = CalculateFinalDamageReceived(damage);
         
         // 扣除生命值
         if (actualDamage > 0)
@@ -774,6 +805,174 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     
     #endregion
     
+    #region 道具属性管理
+    
+    /// <summary>
+    /// 设置基础属性加成
+    /// </summary>
+    public void SetBasicBonuses(float maxHealthBonus, float healthRegenBonus, float moveSpeedMult, float damageReductionBonus)
+    {
+        this.maxHealthBonus = maxHealthBonus;
+        this.healthRegenBonus = healthRegenBonus;
+        this.moveSpeedMultiplier = moveSpeedMult;
+        this.damageReductionBonus = damageReductionBonus;
+        
+        // 应用最大生命值变化
+        ApplyMaxHealthChange();
+        
+        Debug.Log($"基础属性已更新 - 最大生命值: +{maxHealthBonus}, 生命回复: +{healthRegenBonus}/s, 移动速度: x{moveSpeedMult}, 伤害减免: +{damageReductionBonus * 100}%");
+    }
+    
+    /// <summary>
+    /// 设置武器属性加成
+    /// </summary>
+    public void SetWeaponBonuses(float damageMult, float fireRateMult, float bulletSpeedMult, float ammoCapacityMult, float reloadSpeedMult)
+    {
+        this.damageMultiplier = damageMult;
+        this.fireRateMultiplier = fireRateMult;
+        this.bulletSpeedMultiplier = bulletSpeedMult;
+        this.ammoCapacityMultiplier = ammoCapacityMult;
+        this.reloadSpeedMultiplier = reloadSpeedMult;
+        
+        Debug.Log($"武器属性已更新 - 伤害: x{damageMult}, 射速: x{fireRateMult}, 子弹速度: x{bulletSpeedMult}, 弹药容量: x{ammoCapacityMult}, 装弹速度: x{reloadSpeedMult}");
+    }
+    
+    /// <summary>
+    /// 设置特殊效果加成
+    /// </summary>
+    public void SetSpecialEffectBonuses(float critChanceBonus, float critDamageMult, float pierceChanceBonus, int bounceCountBonus, float explosionRadiusMult)
+    {
+        this.criticalChanceBonus = critChanceBonus;
+        this.criticalDamageMultiplier = critDamageMult;
+        this.pierceChanceBonus = pierceChanceBonus;
+        this.bounceCountBonus = bounceCountBonus;
+        this.explosionRadiusMultiplier = explosionRadiusMult;
+        
+        Debug.Log($"特殊效果已更新 - 暴击率: +{critChanceBonus * 100}%, 暴击伤害: x{critDamageMult}, 穿透: +{pierceChanceBonus * 100}%, 弹跳: +{bounceCountBonus}, 爆炸半径: x{explosionRadiusMult}");
+    }
+    
+    /// <summary>
+    /// 设置经济属性加成
+    /// </summary>
+    public void SetEconomicBonuses(float coinMult, float dropRateMult, float shopDiscountBonus)
+    {
+        this.coinMultiplier = coinMult;
+        this.dropRateMultiplier = dropRateMult;
+        this.shopDiscountBonus = shopDiscountBonus;
+        
+        Debug.Log($"经济属性已更新 - 金币: x{coinMult}, 掉落率: x{dropRateMult}, 商店折扣: {shopDiscountBonus * 100}%");
+    }
+    
+    /// <summary>
+    /// 应用最大生命值变化
+    /// </summary>
+    private void ApplyMaxHealthChange()
+    {
+        float oldMaxHealth = maxHealth;
+        float newMaxHealth = 100f + maxHealthBonus; // 假设基础生命值是100
+        
+        if (Mathf.Abs(newMaxHealth - oldMaxHealth) > 0.1f)
+        {
+            // 保持当前血量比例
+            float healthRatio = currentHealth / oldMaxHealth;
+            maxHealth = newMaxHealth;
+            currentHealth = maxHealth * healthRatio;
+            
+            Debug.Log($"最大生命值从 {oldMaxHealth} 变更为 {maxHealth}，当前生命值调整为 {currentHealth}");
+        }
+    }
+    
+    /// <summary>
+    /// 获取最终移动速度（包含道具加成）
+    /// </summary>
+    public float GetFinalMoveSpeed(float baseMoveSpeed)
+    {
+        return baseMoveSpeed * moveSpeedMultiplier;
+    }
+    
+    /// <summary>
+    /// 获取最终伤害（包含道具加成）
+    /// </summary>
+    public float GetFinalDamage(float baseDamage)
+    {
+        return baseDamage * damageMultiplier;
+    }
+    
+    /// <summary>
+    /// 获取最终射速（包含道具加成）
+    /// </summary>
+    public float GetFinalFireRate(float baseFireRate)
+    {
+        return baseFireRate / fireRateMultiplier; // 射速倍数越高，间隔时间越短
+    }
+    
+    /// <summary>
+    /// 获取最终子弹速度（包含道具加成）
+    /// </summary>
+    public float GetFinalBulletSpeed(float baseBulletSpeed)
+    {
+        return baseBulletSpeed * bulletSpeedMultiplier;
+    }
+    
+    /// <summary>
+    /// 获取最终弹药容量（包含道具加成）
+    /// </summary>
+    public int GetFinalAmmoCapacity(int baseAmmoCapacity)
+    {
+        return Mathf.RoundToInt(baseAmmoCapacity * ammoCapacityMultiplier);
+    }
+    
+    /// <summary>
+    /// 获取最终装弹速度（包含道具加成）
+    /// </summary>
+    public float GetFinalReloadSpeed(float baseReloadTime)
+    {
+        return baseReloadTime / reloadSpeedMultiplier; // 速度倍数越高，时间越短
+    }
+    
+    /// <summary>
+    /// 计算暴击伤害
+    /// </summary>
+    public float CalculateCriticalDamage(float baseDamage)
+    {
+        return baseDamage * criticalDamageMultiplier;
+    }
+    
+    /// <summary>
+    /// 检查是否暴击
+    /// </summary>
+    public bool RollCriticalHit()
+    {
+        return UnityEngine.Random.Range(0f, 1f) < criticalChanceBonus;
+    }
+    
+    /// <summary>
+    /// 检查是否穿透
+    /// </summary>
+    public bool RollPierceHit()
+    {
+        return UnityEngine.Random.Range(0f, 1f) < pierceChanceBonus;
+    }
+    
+    /// <summary>
+    /// 计算最终受到的伤害（包含伤害减免）
+    /// </summary>
+    public float CalculateFinalDamageReceived(float incomingDamage)
+    {
+        float damageReduction = Mathf.Clamp01(damageReductionBonus);
+        return incomingDamage * (1f - damageReduction);
+    }
+    
+    /// <summary>
+    /// 获取最终金币数量（包含金币倍数）
+    /// </summary>
+    public int GetFinalCoinAmount(int baseCoinAmount)
+    {
+        return Mathf.RoundToInt(baseCoinAmount * coinMultiplier);
+    }
+    
+    #endregion
+
     #region 网络同步
     
     /// <summary>

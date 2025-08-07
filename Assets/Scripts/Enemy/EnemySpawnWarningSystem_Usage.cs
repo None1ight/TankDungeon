@@ -47,7 +47,7 @@ using UnityEngine;
 /// 
 /// 7. 房间类型特定设置：
 ///    - roomTypeSettings: 不同房间类型的特殊配置
-///    - 可为 Normal、Elite、Boss 房间设置不同的警示效果
+///    - 可为 Normal、Boss 房间设置不同的警示效果
 /// 
 /// === 网络同步 ===
 /// 系统自动处理PUN2网络同步：

@@ -102,27 +102,29 @@ public class DungeonConnectionManager
         
         Transform spawnPoint = null;
 
-        // 传送点和触发传送点的位置相同
-        // 锁门后会被卡住
-        // 向内收拢
-        float offset = -1f;
+        // 传送点位置向房间内部偏移，避免玩家卡在门的碰撞器里
+        float offsetTowardsRoom = 1.5f; // 向房间内部偏移的距离
         switch (direction)
         {
             case DungeonLayoutGenerator.DoorDirection.Up: 
                 spawnPoint = doorConfig.upDoorSpawn;
-                spawnPoint.position += Vector3.up * offset;
+                // 上门的传送点向下偏移（进入房间内部）
+                spawnPoint.position += Vector3.down * offsetTowardsRoom;
                 break;
             case DungeonLayoutGenerator.DoorDirection.Down: 
                 spawnPoint = doorConfig.downDoorSpawn;
-                spawnPoint.position += Vector3.down * offset;
+                // 下门的传送点向上偏移（进入房间内部）
+                spawnPoint.position += Vector3.up * offsetTowardsRoom;
                 break;
             case DungeonLayoutGenerator.DoorDirection.Left: 
                 spawnPoint = doorConfig.leftDoorSpawn;
-                spawnPoint.position += Vector3.left * offset;
+                // 左门的传送点向右偏移（进入房间内部）
+                spawnPoint.position += Vector3.right * offsetTowardsRoom;
                 break;
             case DungeonLayoutGenerator.DoorDirection.Right: 
                 spawnPoint = doorConfig.rightDoorSpawn;
-                spawnPoint.position += Vector3.right * offset;
+                // 右门的传送点向左偏移（进入房间内部）
+                spawnPoint.position += Vector3.left * offsetTowardsRoom;
                 break;
             default: 
                 spawnPoint = doorConfig.roomCenter;

@@ -230,10 +230,15 @@ public class DungeonRoom : MonoBehaviourPun
                 ActivateRoom();
             }
             
-            // 新系统：通知房间敌人控制器
-            if (roomEnemyController != null)
+            // 新系统：通知房间敌人控制器（只有需要战斗的房间才通知）
+            if (roomEnemyController != null && ShouldRoomHaveCombat())
             {
                 roomEnemyController.OnPlayerEnterRoom();
+                Debug.Log($"房间 {roomID} 需要战斗，通知敌人控制器");
+            }
+            else if (roomEnemyController != null)
+            {
+                Debug.Log($"房间 {roomID} 不需要战斗，跳过敌人控制器通知");
             }
 
             // 新系统：通知特殊房间物体管理器
@@ -712,8 +717,7 @@ public class DungeonRoom : MonoBehaviourPun
         if (isTreasureRoom) return "Treasure";
         return "Normal";
     }
-    
-    #endregion
+       #endregion
 
     /// <summary>
     /// 检查当前实例是否为拥有者（主机）或者是单机模式

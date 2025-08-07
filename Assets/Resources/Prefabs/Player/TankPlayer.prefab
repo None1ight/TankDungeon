@@ -114,10 +114,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerCamera: {fileID: 7337535986107807299}
   playerBrain: {fileID: 9021567428839272932}
-  usePhotonTransformView: 1
-  useEnhancedPhotoTransform: 1
-  smoothTime: 0.05
-  maxSpeed: 20
+  turretSmoothTime: 0.1
+  maxSyncSpeed: 20
+  collisionMode: 0
   networkPlayerID: -1
 --- !u!114 &1440207275602372943
 MonoBehaviour:
@@ -211,6 +210,23 @@ MonoBehaviour:
   healthRegenDelay: 5
   isInvulnerable: 0
   invulnerabilityTime: 0.5
+  maxHealthBonus: 0
+  healthRegenBonus: 0
+  moveSpeedMultiplier: 1
+  damageReductionBonus: 0
+  damageMultiplier: 1
+  fireRateMultiplier: 1
+  bulletSpeedMultiplier: 1
+  ammoCapacityMultiplier: 1
+  reloadSpeedMultiplier: 1
+  criticalChanceBonus: 0
+  criticalDamageMultiplier: 1
+  pierceChanceBonus: 0
+  bounceCountBonus: 0
+  explosionRadiusMultiplier: 1
+  coinMultiplier: 1
+  dropRateMultiplier: 1
+  shopDiscountBonus: 0
 --- !u!114 &7909137868081762591
 MonoBehaviour:
   m_ObjectHideFlags: 0

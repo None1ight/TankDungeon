@@ -299,12 +299,38 @@ public class RoomTeleporter : MonoBehaviour
         DungeonLayoutGenerator.DoorDirection fromDir = isFromRoom ? connection.fromDoor : connection.toDoor;
         DungeonLayoutGenerator.DoorDirection toDir = isFromRoom ? connection.toDoor : connection.fromDoor;
         
-        // 针对从上门传送到下门的情况，向上偏移1个单位避免卡在门里
-        if (fromDir == DungeonLayoutGenerator.DoorDirection.Up && toDir == DungeonLayoutGenerator.DoorDirection.Down)
+        // 额外的安全偏移距离（在DungeonConnectionManager基础偏移之上的补充）
+        float extraSafetyOffset = 0.5f;
+        
+        // 根据目标门的方向，进一步向房间内部偏移
+        switch (toDir)
         {
-            adjustedPosition += Vector3.up * 1.0f;
-            Debug.Log($"检测到从上门传送到下门，位置向上偏移1个单位: {adjustedPosition}");
+            case DungeonLayoutGenerator.DoorDirection.Up:
+                // 传送到上门时，额外向下偏移（进入房间内部）
+                adjustedPosition += Vector3.down * extraSafetyOffset;
+                Debug.Log($"传送到上门，额外向下偏移{extraSafetyOffset}个单位");
+                break;
+                
+            case DungeonLayoutGenerator.DoorDirection.Down:
+                // 传送到下门时，额外向上偏移（进入房间内部）
+                adjustedPosition += Vector3.up * extraSafetyOffset;
+                Debug.Log($"传送到下门，额外向上偏移{extraSafetyOffset}个单位");
+                break;
+                
+            case DungeonLayoutGenerator.DoorDirection.Left:
+                // 传送到左门时，额外向右偏移（进入房间内部）
+                adjustedPosition += Vector3.right * extraSafetyOffset;
+                Debug.Log($"传送到左门，额外向右偏移{extraSafetyOffset}个单位");
+                break;
+                
+            case DungeonLayoutGenerator.DoorDirection.Right:
+                // 传送到右门时，额外向左偏移（进入房间内部）
+                adjustedPosition += Vector3.left * extraSafetyOffset;
+                Debug.Log($"传送到右门，额外向左偏移{extraSafetyOffset}个单位");
+                break;
         }
+        
+        Debug.Log($"传送位置最终调整: 从{fromDir}门到{toDir}门，原始位置: {originalPosition} -> 最终位置: {adjustedPosition}");
         
         return adjustedPosition;
     }

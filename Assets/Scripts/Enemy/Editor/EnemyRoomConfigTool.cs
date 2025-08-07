@@ -782,15 +782,7 @@ public class EnemyRoomConfigTool : EditorWindow
             spawnInterval = 3f
         });
         
-        spawnTemplates.Add(new EnemySpawnTemplate
-        {
-            templateName = "精英房间",
-            description = "适用于精英战斗房间",
-            roomType = RoomEnemyController.RoomType.Elite,
-            maxEnemies = 3,
-            spawnDelay = 2f,
-            spawnInterval = 5f
-        });
+
     }
 
     private void CreateNewTemplate()

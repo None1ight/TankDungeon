@@ -169,13 +169,6 @@ public class EnemySpawnWarningConfig : ScriptableObject
             },
             new RoomTypeWarningSettings
             {
-                roomType = RoomEnemyController.RoomType.Elite,
-                roomWarningColor = new Color(1f, 0.5f, 0f), // 橙色
-                roomWarningDuration = 0.7f,
-                enableExtraEffects = true
-            },
-            new RoomTypeWarningSettings
-            {
                 roomType = RoomEnemyController.RoomType.Boss,
                 roomWarningColor = Color.red,
                 roomWarningDuration = 1f,

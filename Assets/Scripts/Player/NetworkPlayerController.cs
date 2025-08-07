@@ -105,7 +105,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     {
         if (photonTransformView != null)
         {
-            // 🚀 启用PhotonTransformView并优化配置
+            // 启用PhotonTransformView并优化配置
             ConfigurePhotonTransformView(photonTransformView);
         }
         else
@@ -113,7 +113,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
             Debug.LogError($"PhotonTransformView组件未找到 - 玩家 {networkPlayerID}，请添加该组件！");
         }
         
-        // 🔧 配置远程玩家的物理属性，避免碰撞震动
+        // 配置远程玩家的物理属性，避免碰撞震动
         ConfigureRemotePlayerPhysics();
         
         // 初始化数据
@@ -210,14 +210,14 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     {
         if (ptv == null) return;
         
-        // 🎯 基础同步设置
+        // 基础同步设置
         ptv.enabled = true;
         ptv.m_SynchronizePosition = true;
         ptv.m_SynchronizeRotation = true;
         ptv.m_SynchronizeScale = false;
         ptv.m_UseLocal = false;
         
-        // 🚀 性能优化设置（如果使用PhotonTransformViewClassic）
+        // 性能优化设置（如果使用PhotonTransformViewClassic）
         var classic = ptv.GetComponent<PhotonTransformViewClassic>();
         if (classic != null)
         {
@@ -235,38 +235,22 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         }
     }
 
-    /// <summary>
-    /// 编辑器辅助方法：为当前对象配置PhotonTransformView
-    /// </summary>
-    [ContextMenu("配置PhotonTransformView最佳设置")]
-    public void ConfigureMyPhotonTransformView()
-    {
-        var ptv = GetComponent<PhotonTransformView>();
-        if (ptv != null)
-        {
-            ConfigurePhotonTransformView(ptv);
-        }
-        else
-        {
-            Debug.LogError("未找到PhotonTransformView组件，请先添加该组件");
-        }
-    }
 
     /// <summary>
-    /// 远程玩家炮塔同步处理 - 简化版本
+    /// 远程玩家炮塔同步处理
     /// </summary>
     private void HandleRemoteTurretSync()
     {
-        // 🎯 处理炮塔同步（PhotonTransformView处理位置旋转）
+        // 处理炮塔同步（PhotonTransformView处理位置旋转）
         if (playerController.turret != null && Time.time - lastReceiveTime < 0.5f)
         {
             float currentTurretAngle = playerController.turret.rotation.eulerAngles.z;
             float angleDiff = Mathf.DeltaAngle(currentTurretAngle, networkTurretRotation);
             
-            // 🚀 自适应插值速度：角度差越大，插值越快
+            // 自适应插值速度 角度差越大，插值越快
             float adaptiveSpeed = Mathf.Lerp(8f, 18f, Mathf.Abs(angleDiff) / 180f);
             
-            // 🎯 平滑插值到目标角度
+            // 平滑插值到目标角度
             float targetAngle = Mathf.LerpAngle(currentTurretAngle, networkTurretRotation, 
                 Time.deltaTime * adaptiveSpeed);
             playerController.turret.rotation = Quaternion.Euler(0, 0, targetAngle);
@@ -295,7 +279,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     }
 
     /// <summary>
-    /// 更新网络数据 - 简化版本
+    /// 更新网络数据 
     /// </summary>
     private void UpdateNetworkData(float turretRotation, bool isAlive)
     {

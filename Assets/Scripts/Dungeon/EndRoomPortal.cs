@@ -5,13 +5,15 @@ using UnityEngine.UI;
 using Photon.Pun;
 
 /// <summary>
-/// EndRoom传送门交互物 - 触发游戏胜利
+/// EndRoom传送门交互物 - 显示下一关选择面板
 /// 
 /// 功能说明：
-/// - 玩家进入范围时显示UI按钮
+/// - 玩家进入范围时显示UI按钮和状态文本
 /// - 多人模式下需要所有玩家都在范围内才显示按钮
-/// - 点击按钮触发游戏胜利状态
-/// - 使用UIManager的victoryPanel显示下一关/退出选择
+/// - 多人模式下只有房主可以看到和点击按钮
+/// - 非房主会看到"等待房主操作传送门..."的提示
+/// - 点击按钮显示victoryPanel（包含nextLevelButton和winQuitButton）
+/// - victoryPanel中的nextLevelButton也只有房主可以操作
 /// 
 /// 预制体设置：
 /// 1. 添加BoxCollider2D/CircleCollider2D，勾选Is Trigger
@@ -23,7 +25,7 @@ using Photon.Pun;
 ///    - 添加GraphicRaycaster组件（接收点击事件必需）
 ///    └── StatusPanel (背景Image)
 ///        ├── StatusText (状态提示文本)
-///        └── Button (进入下一关按钮)
+///        └── Button (显示下一关选择面板按钮)
 /// 4. 配置nextLevelUIButton、statusText、statusPanel和uiCanvas引用
 /// 5. 预制体路径：Resources/Prefabs/Objects/EndRoomPortal.prefab
 /// 
@@ -32,6 +34,7 @@ using Photon.Pun;
 /// - PhotonView的ViewID必须有效（非0）才能正常发送RPC
 /// - WorldSpace Canvas需要相机才能接收点击事件，脚本会自动分配
 /// - 确保Canvas有GraphicRaycaster组件
+/// - 多人模式下严格限制房主权限，确保游戏流程控制
 /// 
 /// UI设置建议：
 /// - WorldSpace模式：UI在世界坐标中，方便预制体管理（推荐）
@@ -69,6 +72,9 @@ public class EndRoomPortal : MonoBehaviourPun
     [Tooltip("单人模式的提示文本")]
     public string singlePlayerText = "点击按钮进入下一关！";
     
+    [Tooltip("非房主等待提示文本")]
+    public string waitingForMasterText = "等待房主操作传送门...";
+    
     private bool hasTriggered = false;
     private HashSet<int> playersInRange = new HashSet<int>(); // 记录在范围内的玩家ID
     private bool isUIVisible = false;
@@ -96,7 +102,7 @@ public class EndRoomPortal : MonoBehaviourPun
         // 初始化UI按钮
         if (nextLevelUIButton != null)
         {
-            nextLevelUIButton.onClick.AddListener(TriggerVictory);
+            nextLevelUIButton.onClick.AddListener(TriggerNextLevel);
             nextLevelUIButton.gameObject.SetActive(false); // 初始隐藏
         }
         
@@ -364,8 +370,12 @@ public class EndRoomPortal : MonoBehaviourPun
     {
         if (GameManager.Instance == null) return false;
         
+        // 多人模式下只有房主可以看到按钮
         if (GameManager.Instance.isMultiplayer)
         {
+            // 非房主不显示按钮
+            if (!PhotonNetwork.IsMasterClient) return false;
+            
             if (!requireAllPlayersInRange)
             {
                 // 如果不需要所有玩家在范围内，只要有玩家在范围内就显示
@@ -396,14 +406,20 @@ public class EndRoomPortal : MonoBehaviourPun
         
         if (GameManager.Instance.isMultiplayer)
         {
-            if (requireAllPlayersInRange)
+            // 检查是否为房主
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                // 非房主显示等待房主的提示
+                textToShow = waitingForMasterText;
+            }
+            else if (requireAllPlayersInRange)
             {
                 int totalActivePlayers = GameManager.Instance.activePlayers.Count;
                 int playersInRangeCount = playersInRange.Count;
                 
                 if (playersInRangeCount >= totalActivePlayers && totalActivePlayers > 0)
                 {
-                    // 所有玩家都在范围内
+                    // 所有玩家都在范围内，房主可以操作
                     textToShow = readyToNextLevelText;
                 }
                 else
@@ -414,7 +430,7 @@ public class EndRoomPortal : MonoBehaviourPun
             }
             else
             {
-                // 不需要所有玩家都在范围内
+                // 不需要所有玩家都在范围内，房主可以操作
                 textToShow = readyToNextLevelText;
             }
         }
@@ -446,104 +462,64 @@ public class EndRoomPortal : MonoBehaviourPun
     // UI方法已移除，直接使用GameManager的胜利状态来触发UIManager的ShowVictory
     
     /// <summary>
-    /// 触发游戏胜利 - 显示胜利面板让玩家选择
+    /// 触发下一关选择面板显示
     /// </summary>
-    public void TriggerVictory()
+    public void TriggerNextLevel()
     {
         if (hasTriggered) return;
         
         hasTriggered = true;
         
-        Debug.Log("EndRoom传送门被激活，显示胜利选择面板");
+        Debug.Log("EndRoom传送门被激活，显示下一关选择面板");
         
-        // 隐藏UI按钮和文本
-        if (nextLevelUIButton != null)
-        {
-            nextLevelUIButton.gameObject.SetActive(false);
-        }
+        // 隐藏传送门UI
+        HideAllUI();
         
-        if (statusText != null)
-        {
-            statusText.gameObject.SetActive(false);
-        }
-        
-        if (statusPanel != null)
-        {
-            statusPanel.gameObject.SetActive(false);
-        }
-        
-        // 使用GameManager现有的胜利逻辑
+        // 检查权限
         if (GameManager.Instance != null)
         {
+            // 多人模式权限检查
+            if (GameManager.Instance.isMultiplayer && masterClientOnly && !PhotonNetwork.IsMasterClient)
+            {
+                Debug.LogWarning("只有主机可以显示下一关选择面板");
+                hasTriggered = false;
+                UpdateUIVisibility();
+                return;
+            }
+            
+            // 设置胜利状态，触发UIManager显示victoryPanel（下一关选择面板）
             if (GameManager.Instance.isMultiplayer)
             {
-                // 多人模式：检查主机权限
-                if (masterClientOnly && !PhotonNetwork.IsMasterClient)
-                {
-                    Debug.LogWarning("只有主机可以触发游戏胜利");
-                    hasTriggered = false; // 重置状态
-                    UpdateUIVisibility(); // 重新显示UI
-                    return;
-                }
-                
-                // 使用GameManager的RPC系统设置胜利状态并禁用控制
                 GameManager.Instance.photonView.RPC("SetGameState", RpcTarget.All, (int)GameManager.GameState.Victory);
-                
-                if (isPhotonViewValid)
-                {
-                    photonView.RPC("DisableAllPlayerControlsRPC", RpcTarget.All);
-                }
-                else
-                {
-                    // 如果PhotonView无效，直接本地禁用控制
-                    Debug.LogWarning("EndRoomPortal: PhotonView无效，仅本地禁用玩家控制");
-                    DisableAllPlayerControls();
-                }
             }
             else
             {
-                // 单人模式：直接设置胜利状态并禁用控制
                 GameManager.Instance.SetGameState(GameManager.GameState.Victory);
-                DisableAllPlayerControls();
             }
+            
+            Debug.Log("下一关选择面板已显示，玩家可以选择进入下一关或退出游戏");
         }
-    }
-    
-    /// <summary>
-    /// RPC：禁用所有玩家控制
-    /// </summary>
-    [PunRPC]
-    private void DisableAllPlayerControlsRPC()
-    {
-        DisableAllPlayerControls();
-    }
-    
-    /// <summary>
-    /// 禁用所有玩家控制
-    /// </summary>
-    private void DisableAllPlayerControls()
-    {
-        if (GameManager.Instance != null)
+        else
         {
-            foreach (var player in GameManager.Instance.activePlayers)
-            {
-                if (player != null)
-                {
-                    // 禁用玩家输入控制
-                    player.enabled = false;
-                    
-                    // 停止玩家移动
-                    Rigidbody2D playerRb = player.GetComponent<Rigidbody2D>();
-                    if (playerRb != null)
-                    {
-                        playerRb.velocity = Vector2.zero;
-                        playerRb.angularVelocity = 0f;
-                    }
-                    
-                    Debug.Log($"已禁用玩家 {player.playerID} 的控制");
-                }
-            }
+            Debug.LogError("GameManager实例未找到");
+            hasTriggered = false;
+            UpdateUIVisibility();
         }
+    }
+    
+    /// <summary>
+    /// 隐藏所有UI元素
+    /// </summary>
+    private void HideAllUI()
+    {
+        if (nextLevelUIButton != null)
+            nextLevelUIButton.gameObject.SetActive(false);
+        
+        if (statusText != null)
+            statusText.gameObject.SetActive(false);
+        
+        if (statusPanel != null)
+            statusPanel.gameObject.SetActive(false);
     }
     
     /// <summary>

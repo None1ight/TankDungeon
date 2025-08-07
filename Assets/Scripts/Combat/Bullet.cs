@@ -40,6 +40,7 @@ public class Bullet : MonoBehaviourPun
     private int ownerID = -1;
     private Vector2 direction;
     private float timeAlive = 0f;
+    private PlayerStats ownerStats; // 射击者的PlayerStats引用
     
     // 网络状态标记
     private bool isNetworkBullet = false;
@@ -82,6 +83,20 @@ public class Bullet : MonoBehaviourPun
         if (shooterID > 0)
         {
             bulletSource = BulletSource.Player;
+            
+            // 获取射击者的PlayerStats引用
+            if (bulletSource == BulletSource.Player)
+            {
+                PlayerController[] players = FindObjectsOfType<PlayerController>();
+                foreach (var player in players)
+                {
+                    if (player.playerID == shooterID)
+                    {
+                        ownerStats = player.GetComponent<PlayerStats>();
+                        break;
+                    }
+                }
+            }
         }
         else
         {
@@ -303,7 +318,22 @@ public class Bullet : MonoBehaviourPun
     
     private void HandleEnemyCollision(NetworkEnemy enemy)
     {
-        Debug.Log($"[敌人伤害] 开始处理敌人 {enemy.name} 的伤害，伤害值: {damage}");
+        // 计算最终伤害（包含暴击）
+        float finalDamage = damage;
+        bool isCritical = false;
+        
+        if (ownerStats != null && bulletSource == BulletSource.Player)
+        {
+            // 检查暴击
+            if (ownerStats.RollCriticalHit())
+            {
+                finalDamage = ownerStats.CalculateCriticalDamage(damage);
+                isCritical = true;
+                Debug.Log($"[暴击] 子弹造成暴击伤害: {finalDamage} (基础伤害: {damage})");
+            }
+        }
+        
+        Debug.Log($"[敌人伤害] 开始处理敌人 {enemy.name} 的伤害，伤害值: {finalDamage}");
         
         // 造成伤害 - 修复多倍伤害bug（简化策略：只有主机处理伤害）
         if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom)
@@ -312,7 +342,7 @@ public class Bullet : MonoBehaviourPun
             if (PhotonNetwork.IsMasterClient)
             {
                 Debug.Log($"[敌人伤害] 主机模式 - 处理伤害");
-                enemy.TakeDamage(damage, ownerID);
+                enemy.TakeDamage(finalDamage, ownerID);
             }
             else
             {
@@ -322,15 +352,26 @@ public class Bullet : MonoBehaviourPun
         else
         {
             Debug.Log($"[敌人伤害] 单机模式 - 直接造成伤害");
-            enemy.TakeDamage(damage, ownerID);
+            enemy.TakeDamage(finalDamage, ownerID);
         }
         
         // 所有客户端都显示本地视觉效果
-        ShowLocalHitEffects(enemy.transform.position);
+        ShowLocalHitEffects(enemy.transform.position, isCritical);
         
-        // 修复穿透bug：所有客户端的子弹都按相同逻辑处理销毁
-        // 不再只有拥有者处理，确保行为一致
-        if (canPenetrate && currentPenetrations < maxPenetrations)
+        // 检查穿透（包含道具加成）
+        bool shouldPenetrate = canPenetrate && currentPenetrations < maxPenetrations;
+        
+        // 检查道具的穿透概率加成
+        if (!shouldPenetrate && ownerStats != null && bulletSource == BulletSource.Player)
+        {
+            if (ownerStats.RollPierceHit())
+            {
+                shouldPenetrate = true;
+                Debug.Log($"[道具穿透] 子弹通过道具加成获得穿透机会!");
+            }
+        }
+        
+        if (shouldPenetrate)
         {
             currentPenetrations++;
             Debug.Log($"[子弹穿透] 子弹穿透! 穿透次数: {currentPenetrations}/{maxPenetrations}");
@@ -345,12 +386,11 @@ public class Bullet : MonoBehaviourPun
     /// <summary>
     /// 显示本地命中特效（不涉及伤害计算）
     /// </summary>
-    private void ShowLocalHitEffects(Vector3 hitPosition)
+    private void ShowLocalHitEffects(Vector3 hitPosition, bool isCritical = false)
     {
         // 显示伤害数字（如果UI管理器可用）
         if (UIManager.Instance != null)
         {
-            bool isCritical = Random.Range(0f, 1f) < 0.1f; // 10%暴击率示例
             UIManager.Instance.CreateDamageNumberUI(hitPosition, damage, isCritical);
         }
         

@@ -121,6 +121,9 @@ public class ItemManager : MonoBehaviourPun
                 // 应用即时效果
                 ApplyInstantEffects(newItem);
                 
+                // 立即刷新并应用所有道具效果
+                RefreshEffectsCache();
+                
                 return true;
             }
             else
@@ -149,6 +152,9 @@ public class ItemManager : MonoBehaviourPun
         
         // 应用即时效果
         ApplyInstantEffects(newItem);
+        
+        // 立即刷新并应用所有道具效果
+        RefreshEffectsCache();
         
         return true;
     }
@@ -187,6 +193,10 @@ public class ItemManager : MonoBehaviourPun
         }
 
         Debug.Log($"移除道具: {item.itemName}");
+        
+        // 立即刷新并应用所有道具效果
+        RefreshEffectsCache();
+        
         return true;
     }
 
@@ -279,18 +289,26 @@ public class ItemManager : MonoBehaviourPun
     {
         if (componentsInitialized) return;
         
-        // 查找玩家组件
-        playerStats = FindObjectOfType<PlayerStats>();
-        playerController = FindObjectOfType<PlayerController>();
-        
-        if (playerStats != null && playerController != null)
+        // 使用LocalPlayerHelper查找本地玩家组件
+        PlayerController localPlayer = LocalPlayerHelper.GetLocalPlayer();
+        if (localPlayer != null)
         {
-            componentsInitialized = true;
-            Debug.Log("ItemManager: 玩家组件初始化完成");
+            playerController = localPlayer;
+            playerStats = localPlayer.GetComponent<PlayerStats>();
+            
+            if (playerStats != null)
+            {
+                componentsInitialized = true;
+                Debug.Log($"ItemManager: 本地玩家组件初始化完成 - 玩家ID: {playerController.playerID}");
+            }
+            else
+            {
+                Debug.LogWarning($"ItemManager: 本地玩家 {playerController.playerID} 缺少PlayerStats组件");
+            }
         }
         else
         {
-            Debug.LogWarning("ItemManager: 未找到完整的玩家组件");
+            Debug.LogWarning("ItemManager: 未找到本地玩家");
         }
     }
 
@@ -308,151 +326,72 @@ public class ItemManager : MonoBehaviourPun
             return;
         }
 
-        ApplyHealthEffects();
-        ApplyMovementEffects(); 
-        ApplyWeaponEffects();
-        ApplyShieldEffects();
-        ApplyEconomicEffects();
+        ApplyAllEffectsToPlayerStats();
         
         Debug.Log("道具效果已应用到玩家");
     }
     
     /// <summary>
-    /// 应用生命值相关效果
+    /// 将所有道具效果统一应用到PlayerStats
     /// </summary>
-    private void ApplyHealthEffects()
+    private void ApplyAllEffectsToPlayerStats()
     {
         if (playerStats == null) return;
         
-        // 最大生命值加成
+        // 基础属性
         float maxHealthBonus = GetEffectValue(ItemEffectType.MaxHealth);
-        if (maxHealthBonus != 0)
-        {
-            float originalMaxHealth = playerStats.maxHealth;
-            playerStats.maxHealth = originalMaxHealth + maxHealthBonus;
-            
-            // 如果当前血量比例保持不变
-            float healthRatio = playerStats.currentHealth / originalMaxHealth;
-            playerStats.currentHealth = playerStats.maxHealth * healthRatio;
-            
-            Debug.Log($"应用最大生命值加成: +{maxHealthBonus}, 新最大生命值: {playerStats.maxHealth}");
-        }
-        
-        // 生命恢复加成
         float healthRegenBonus = GetEffectValue(ItemEffectType.HealthRegen);
-        if (healthRegenBonus != 0)
-        {
-            playerStats.healthRegenRate += healthRegenBonus;
-            Debug.Log($"应用生命恢复加成: +{healthRegenBonus}/s");
-        }
-    }
-    
-    /// <summary>
-    /// 应用移动效果
-    /// </summary>
-    private void ApplyMovementEffects()
-    {
-        if (playerController == null) return;
-        
-        // 移动速度加成 - 直接使用SetWeaponSpeedMultiplier方法
         float moveSpeedBonus = GetEffectValue(ItemEffectType.MoveSpeed);
-        if (moveSpeedBonus != 0)
-        {
-            float speedMultiplier = 1f + moveSpeedBonus;
-            playerController.SetWeaponSpeedMultiplier(speedMultiplier);
-            Debug.Log($"应用移动速度加成: +{moveSpeedBonus * 100}%, 新速度倍数: {speedMultiplier}");
-        }
+        float damageReductionBonus = GetEffectValue(ItemEffectType.DamageReduction);
         
-        // 旋转速度加成
-        float rotationSpeedBonus = GetEffectValue(ItemEffectType.RotationSpeed);
-        if (rotationSpeedBonus != 0)
-        {
-            // 如果PlayerController有旋转速度属性，在这里应用
-            Debug.Log($"应用旋转速度加成: +{rotationSpeedBonus}");
-        }
-    }
-    
-    /// <summary>
-    /// 应用武器效果
-    /// </summary>
-    private void ApplyWeaponEffects()
-    {
-        if (playerController == null) return;
-        
-        // 伤害加成 - 注意：由于武器系统独立管理升级，道具的伤害加成需要通过其他方式实现
+        // 武器属性
         float damageBonus = GetEffectValue(ItemEffectType.Damage);
-        if (damageBonus != 0)
-        {
-            // TODO: 需要实现道具伤害加成的机制，可能需要在WeaponSystem中添加支持
-            Debug.Log($"道具伤害加成: +{damageBonus * 100}% (注意：当前未实现，需要修改武器系统)");
-        }
-        
-        // 射速加成 - 注意：由于武器系统独立管理升级，道具的射速加成需要通过其他方式实现
         float fireRateBonus = GetEffectValue(ItemEffectType.FireRate);
-        if (fireRateBonus != 0)
-        {
-            // TODO: 需要实现道具射速加成的机制，可能需要在WeaponSystem中添加支持
-            Debug.Log($"道具射速加成: +{fireRateBonus * 100}% (注意：当前未实现，需要修改武器系统)");
-        }
+        float bulletSpeedBonus = GetEffectValue(ItemEffectType.BulletSpeed);
+        float ammoCapacityBonus = GetEffectValue(ItemEffectType.AmmoCapacity);
+        float reloadSpeedBonus = GetEffectValue(ItemEffectType.ReloadSpeed);
         
-        // 其他武器效果可以通过WeaponUpgradeSystem应用
-        ApplyWeaponUpgradeEffects();
-    }
-    
-    /// <summary>
-    /// 应用武器升级系统效果
-    /// </summary>
-    private void ApplyWeaponUpgradeEffects()
-    {
-        if (WeaponUpgradeSystem.Instance == null) return;
+        // 特殊效果
+        float criticalChanceBonus = GetEffectValue(ItemEffectType.CriticalChance);
+        float criticalDamageBonus = GetEffectValue(ItemEffectType.CriticalDamage);
+        float pierceChanceBonus = GetEffectValue(ItemEffectType.PierceChance);
+        float bounceCountBonus = GetEffectValue(ItemEffectType.BounceCount);
+        float explosionRadiusBonus = GetEffectValue(ItemEffectType.ExplosionRadius);
         
-        // 暴击率
-        float critChance = GetEffectValue(ItemEffectType.CriticalChance);
-        // 暴击伤害
-        float critDamage = GetEffectValue(ItemEffectType.CriticalDamage);
-        // 穿透
-        float pierceChance = GetEffectValue(ItemEffectType.PierceChance);
-        
-        // 这些效果需要通过WeaponUpgradeSystem或其他系统应用
-        Debug.Log($"武器升级效果 - 暴击率: +{critChance}, 暴击伤害: +{critDamage}, 穿透: +{pierceChance}");
-    }
-    
-    /// <summary>
-    /// 应用护盾效果
-    /// </summary>
-    private void ApplyShieldEffects()
-    {
-        if (playerStats == null) return;
-        
-        // 伤害减免
-        float damageReduction = GetEffectValue(ItemEffectType.DamageReduction);
-        if (damageReduction != 0)
-        {
-            // 这里可以修改PlayerStats的伤害减免属性
-            Debug.Log($"应用伤害减免: +{damageReduction * 100}%");
-        }
-    }
-    
-    /// <summary>
-    /// 应用经济效果
-    /// </summary>
-    private void ApplyEconomicEffects()
-    {
-        // 金币倍数
+        // 经济属性
         float coinMultiplier = GetEffectValue(ItemEffectType.CoinMultiplier);
-        if (coinMultiplier != 0)
-        {
-            // 这个效果需要在获得金币时应用
-            Debug.Log($"金币倍数加成: +{coinMultiplier * 100}%");
-        }
-        
-        // 掉落率加成
         float dropRateBonus = GetEffectValue(ItemEffectType.DropRateBonus);
-        if (dropRateBonus != 0)
-        {
-            // 这个效果需要在敌人掉落时应用
-            Debug.Log($"掉落率加成: +{dropRateBonus * 100}%");
-        }
+        float shopDiscountBonus = GetEffectValue(ItemEffectType.ShopDiscount);
+        
+        // 应用到PlayerStats
+        playerStats.SetBasicBonuses(
+            maxHealthBonus, 
+            healthRegenBonus, 
+            1f + moveSpeedBonus, 
+            damageReductionBonus
+        );
+        
+        playerStats.SetWeaponBonuses(
+            1f + damageBonus, 
+            1f + fireRateBonus, 
+            1f + bulletSpeedBonus, 
+            1f + ammoCapacityBonus, 
+            1f + reloadSpeedBonus
+        );
+        
+        playerStats.SetSpecialEffectBonuses(
+            criticalChanceBonus, 
+            1f + criticalDamageBonus, 
+            pierceChanceBonus, 
+            Mathf.RoundToInt(bounceCountBonus),
+            1f + explosionRadiusBonus
+        );
+        
+        playerStats.SetEconomicBonuses(
+            1f + coinMultiplier, 
+            1f + dropRateBonus, 
+            shopDiscountBonus
+        );
     }
     
     /// <summary>
@@ -491,6 +430,10 @@ public class ItemManager : MonoBehaviourPun
     /// </summary>
     public float GetCoinMultiplier()
     {
+        if (playerStats != null)
+        {
+            return playerStats.coinMultiplier;
+        }
         return 1f + GetEffectValue(ItemEffectType.CoinMultiplier);
     }
     
@@ -499,6 +442,10 @@ public class ItemManager : MonoBehaviourPun
     /// </summary>
     public float GetDropRateMultiplier()
     {
+        if (playerStats != null)
+        {
+            return playerStats.dropRateMultiplier;
+        }
         return 1f + GetEffectValue(ItemEffectType.DropRateBonus);
     }
     
@@ -507,6 +454,10 @@ public class ItemManager : MonoBehaviourPun
     /// </summary>
     public float GetShopDiscount()
     {
+        if (playerStats != null)
+        {
+            return playerStats.shopDiscountBonus;
+        }
         return GetEffectValue(ItemEffectType.ShopDiscount);
     }
     #endregion
@@ -652,12 +603,63 @@ public class ItemManager : MonoBehaviourPun
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("=== 当前道具效果 ===");
         
-        foreach (var effect in cachedEffects)
+        if (effectsCacheDirty)
         {
-            sb.AppendLine($"{effect.Key}: {effect.Value}");
+            sb.AppendLine("⚠️ 效果缓存需要刷新");
+            RefreshEffectsCache();
+        }
+        
+        if (cachedEffects.Count == 0)
+        {
+            sb.AppendLine("没有任何道具效果");
+        }
+        else
+        {
+            foreach (var effect in cachedEffects)
+            {
+                sb.AppendLine($"{effect.Key}: {effect.Value}");
+            }
+        }
+        
+        sb.AppendLine($"\n玩家组件初始化状态: {componentsInitialized}");
+        if (playerStats != null)
+        {
+            sb.AppendLine($"PlayerStats存在: ✅");
+            sb.AppendLine($"伤害倍数: {playerStats.damageMultiplier}");
+            sb.AppendLine($"射速倍数: {playerStats.fireRateMultiplier}");
+            sb.AppendLine($"移动速度倍数: {playerStats.moveSpeedMultiplier}");
+        }
+        else
+        {
+            sb.AppendLine("PlayerStats: ❌");
         }
         
         Debug.Log(sb.ToString());
+    }
+    
+    [ContextMenu("强制刷新道具效果")]
+    public void ForceRefreshAndApplyEffects()
+    {
+        Debug.Log("强制刷新道具效果...");
+        RefreshEffectsCache();
+        Debug.Log("道具效果刷新完成！");
+    }
+    
+    [ContextMenu("显示玩家组件状态")]
+    public void ShowPlayerComponentStatus()
+    {
+        Debug.Log(LocalPlayerHelper.GetDebugInfo());
+        
+        Debug.Log($"ItemManager组件初始化状态: {componentsInitialized}");
+        Debug.Log($"PlayerController: {(playerController != null ? "✅" : "❌")}");
+        Debug.Log($"PlayerStats: {(playerStats != null ? "✅" : "❌")}");
+        
+        if (!componentsInitialized)
+        {
+            Debug.Log("尝试重新初始化玩家组件...");
+            componentsInitialized = false; // 重置状态
+            InitializePlayerComponents();
+        }
     }
     #endregion
 } 
