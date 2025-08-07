@@ -692,11 +692,7 @@ public class EnemyDropSystem : MonoBehaviourPun
                 AudioManager.Instance.PlaySound("Coin");
             }
             
-            // 如果是主机，则销毁掉落物
-            if (PhotonNetwork.IsMasterClient && pickupObject != null && pickupObject.GetComponent<PhotonView>() != null)
-            {
-                PhotonNetwork.Destroy(pickupObject);
-            }
+            // 掉落物对象会自己处理销毁逻辑，这里不再重复销毁
             
             Debug.Log($"拾取金币: {amount}");
         }
@@ -718,11 +714,7 @@ public class EnemyDropSystem : MonoBehaviourPun
                 AudioManager.Instance.PlaySound("Health");
             }
             
-            // 如果是主机，则销毁掉落物
-            if (PhotonNetwork.IsMasterClient && pickupObject != null && pickupObject.GetComponent<PhotonView>() != null)
-            {
-                PhotonNetwork.Destroy(pickupObject);
-            }
+            // 掉落物对象会自己处理销毁逻辑，这里不再重复销毁
             
             Debug.Log($"拾取生命: {amount}");
         }

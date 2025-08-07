@@ -114,7 +114,7 @@ GameObject:
   - component: {fileID: 5066883652873153125}
   - component: {fileID: 8645087086621714177}
   m_Layer: 13
-  m_Name: Enemy_Basic_Prefab
+  m_Name: Enemy_Ranged_Prefab2
   m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -150,10 +150,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4ac6672eab5e492ea7e68307ea89f86, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemyName: "\u57FA\u7840\u654C\u4EBA"
+  enemyName: "\u57FA\u7840\u8FDC\u7A0B\u654C\u4EBA2"
   enemyLevel: 1
   isEliteEnemy: 0
-  enemyType: 0
+  enemyType: 1
   maxHealth: 100
   currentHealth: 0
   healthBar: {fileID: 5645360981126310407}
@@ -176,6 +176,7 @@ MonoBehaviour:
   wanderRadius: 5
   patrolSpeed: 1.5
   dropRateModifier: 1
+  difficultyConfig: {fileID: 0}
   difficultySettings:
     healthMultiplier: 1
     damageMultiplier: 1

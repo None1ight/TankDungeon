@@ -18,20 +18,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     public float healthRegenRate = 0f;         // 每秒恢复量
     public float healthRegenDelay = 5f;        // 受伤后多久开始恢复
     
-    [Header("护盾设置")]
-    public bool hasShield = false;             // 是否有护盾
-    public float maxShield = 50f;              // 最大护盾值
-    public float currentShield = 0f;           // 当前护盾值
-    public float shieldRegenRate = 5f;         // 护盾每秒恢复量
-    public float shieldRegenDelay = 3f;        // 护盾破裂后多久开始恢复
-    public float shieldDamageReduction = 0.7f; // 护盾伤害减免 (70%)
-    
-    [Header("能量设置")]
-    public float maxEnergy = 100f;
-    public float currentEnergy = 100f;
-    public float energyRegenRate = 10f;        // 每秒恢复量
-    public float energyRegenDelay = 1f;        // 使用能量后多久开始恢复
-    
     [Header("状态效果")]
     public bool isInvulnerable = false;        // 是否无敌
     public float invulnerabilityTime = 0.5f;   // 受伤后的无敌时间
@@ -39,8 +25,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     
     // 内部状态
     private float lastDamageTime = -999f;      // 上次受伤时间
-    private float lastShieldBreakTime = -999f; // 上次护盾破裂时间
-    private float lastEnergyUseTime = -999f;   // 上次使用能量的时间
     private bool isDead = false;               // 是否已死亡
     
     // 公共属性用于外部访问
@@ -55,12 +39,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         
         // 初始化状态
         currentHealth = maxHealth;
-        currentEnergy = maxEnergy;
-        
-        if (hasShield)
-        {
-            currentShield = maxShield;
-        }
     }
     
     private void Update()
@@ -71,22 +49,16 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         bool needsUIUpdate = false;
         
         float oldHealth = currentHealth;
-        float oldShield = currentShield;
-        float oldEnergy = currentEnergy;
         
         RegenerateHealth();
-        RegenerateShield();
-        RegenerateEnergy();
         
-        // 检查是否有任何数值发生变化
-        if (Mathf.Abs(currentHealth - oldHealth) > 0.01f ||
-            Mathf.Abs(currentShield - oldShield) > 0.01f ||
-            Mathf.Abs(currentEnergy - oldEnergy) > 0.01f)
+        // 检查是否有数值发生变化
+        if (Mathf.Abs(currentHealth - oldHealth) > 0.01f)
         {
             needsUIUpdate = true;
         }
         
-        // 只有在数值发生变化时才更新Ui
+        // 只有在数值发生变化时才更新UI
         if (needsUIUpdate)
         {
             UpdateUI();
@@ -108,34 +80,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
-    /// 自然恢复护盾
-    /// </summary>
-    private void RegenerateShield()
-    {
-        if (!hasShield || shieldRegenRate <= 0) return;
-        
-        if (Time.time > lastShieldBreakTime + shieldRegenDelay && currentShield < maxShield)
-        {
-            currentShield += shieldRegenRate * Time.deltaTime;
-            currentShield = Mathf.Min(currentShield, maxShield);
-        }
-    }
-    
-    /// <summary>
-    /// 自然恢复能量
-    /// </summary>
-    private void RegenerateEnergy()
-    {
-        if (energyRegenRate <= 0) return;
-        
-        if (Time.time > lastEnergyUseTime + energyRegenDelay && currentEnergy < maxEnergy)
-        {
-            currentEnergy += energyRegenRate * Time.deltaTime;
-            currentEnergy = Mathf.Min(currentEnergy, maxEnergy);
-        }
-    }
-    
-    /// <summary>
     /// 更新UI显示
     /// </summary>
     private void UpdateUI()
@@ -147,7 +91,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
             {
                 UIManager.Instance.UpdateHealthBar(currentHealth, maxHealth);
             }
-             // TODO: 其他条的更新
         }
     }
     
@@ -179,27 +122,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 计算实际伤害
         float actualDamage = damage;
         
-        // 如果有护盾，先扣除护盾值
-        if (hasShield && currentShield > 0)
-        {
-            float reducedDamage = damage * shieldDamageReduction;
-            float shieldDamage = Mathf.Min(reducedDamage, currentShield);
-            
-            currentShield -= shieldDamage;
-            actualDamage -= shieldDamage / shieldDamageReduction;
-            
-            if (currentShield <= 0)
-            {
-                // 护盾破裂
-                lastShieldBreakTime = Time.time;
-                PlayShieldBreakEffect();
-            }
-            else
-            {
-                PlayShieldHitEffect();
-            }
-        }
-        
         // 扣除生命值
         if (actualDamage > 0)
         {
@@ -228,7 +150,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 同步到其他客户端
         if (photonView.IsMine)
         {
-            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth);
         }
     }
     
@@ -266,7 +188,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 同步到其他客户端
         if (photonView.IsMine)
         {
-            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
+            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth);
         }
     }
     
@@ -305,85 +227,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         currentHealth = newHealth;
         UpdateUI();
         Debug.Log($"[网络同步] 玩家 {playerController?.playerID} 血量恢复到: {currentHealth}");
-    }
-    
-    /// <summary>
-    /// 恢复护盾
-    /// </summary>
-    public void RestoreShield(float amount)
-    {
-        if (isDead || !hasShield) return;
-        
-        float oldShield = currentShield;
-        currentShield += amount;
-        currentShield = Mathf.Min(currentShield, maxShield);
-        
-        Debug.Log($"玩家恢复护盾 - 原护盾值: {oldShield}, 恢复量: {amount}, 新护盾值: {currentShield}");
-        
-        // 立即更新UI
-        UpdateUI();
-        
-        // 播放护盾恢复特效
-        PlayShieldRechargeEffect(amount);
-        
-        // 同步到其他客户端
-        if (photonView.IsMine)
-        {
-            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
-        }
-    }
-    
-    /// <summary>
-    /// 消耗能量
-    /// </summary>
-    public bool UseEnergy(float amount)
-    {
-        if (isDead) return false;
-        
-        if (currentEnergy >= amount)
-        {
-            float oldEnergy = currentEnergy;
-            currentEnergy -= amount;
-            lastEnergyUseTime = Time.time;
-            
-            Debug.Log($"玩家消耗能量 - 原能量值: {oldEnergy}, 消耗量: {amount}, 新能量值: {currentEnergy}");
-            
-            // 立即更新UI
-            UpdateUI();
-            
-            // 同步到其他客户端
-            if (photonView.IsMine)
-            {
-                photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
-            }
-            
-            return true;
-        }
-        
-        return false;
-    }
-    
-    /// <summary>
-    /// 恢复能量
-    /// </summary>
-    public void RestoreEnergy(float amount)
-    {
-        if (isDead) return;
-        
-        float oldEnergy = currentEnergy;
-        currentEnergy += amount;
-        currentEnergy = Mathf.Min(currentEnergy, maxEnergy);
-        
-        Debug.Log($"玩家恢复能量 - 原能量值: {oldEnergy}, 恢复量: {amount}, 新能量值: {currentEnergy}");
-        
-        // 立即更新UI
-        UpdateUI();
-        
-        // 同步到其他客户端
-        if (photonView.IsMine)
-        {
-            photonView.RPC("SyncStats", RpcTarget.Others, currentHealth, currentShield, currentEnergy);
-        }
     }
     
     /// <summary>
@@ -614,12 +457,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 重置状态
         isDead = false;
         currentHealth = Mathf.RoundToInt(maxHealth * 0.7f); // 复活时恢复70%血量
-        currentEnergy = maxEnergy;
-        
-        if (hasShield)
-        {
-            currentShield = maxShield;
-        }
         
         // 恢复玩家标签为Player，使敌人能够重新追踪
         gameObject.tag = "Player";
@@ -928,30 +765,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
-    /// 播放护盾受击特效
-    /// </summary>
-    private void PlayShieldHitEffect()
-    {
-        // 可以在这里添加护盾受击特效
-    }
-    
-    /// <summary>
-    /// 播放护盾破裂特效
-    /// </summary>
-    private void PlayShieldBreakEffect()
-    {
-        // 可以在这里添加护盾破裂特效
-    }
-    
-    /// <summary>
-    /// 播放护盾充能特效
-    /// </summary>
-    private void PlayShieldRechargeEffect(float amount)
-    {
-        // 可以在这里添加护盾充能特效
-    }
-    
-    /// <summary>
     /// 播放重生特效
     /// </summary>
     private void PlayRespawnEffect()
@@ -967,11 +780,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     /// 同步状态
     /// </summary>
     [PunRPC]
-    private void SyncStats(float health, float shield, float energy)
+    private void SyncStats(float health)
     {
         currentHealth = health;
-        currentShield = shield;
-        currentEnergy = energy;
         
         // 更新UI
         UpdateUI();
@@ -1014,12 +825,6 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         // 重置状态
         isDead = false;
         currentHealth = Mathf.RoundToInt(maxHealth * 0.7f); // 复活时恢复70%血量
-        currentEnergy = maxEnergy;
-        
-        if (hasShield)
-        {
-            currentShield = maxShield;
-        }
         
         // 恢复玩家标签为Player，使敌人能够重新追踪
         gameObject.tag = "Player";
@@ -1106,17 +911,11 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         {
             // 发送数据到其他客户端
             stream.SendNext(currentHealth);
-            stream.SendNext(currentShield);
-            stream.SendNext(currentEnergy);
-            stream.SendNext(hasShield);
         }
         else
         {
             // 从其他客户端接收数据
             currentHealth = (float)stream.ReceiveNext();
-            currentShield = (float)stream.ReceiveNext();
-            currentEnergy = (float)stream.ReceiveNext();
-            hasShield = (bool)stream.ReceiveNext();
         }
     }
     

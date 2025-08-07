@@ -77,6 +77,7 @@ MonoBehaviour:
   wanderRadius: 5
   patrolSpeed: 1.5
   dropRateModifier: 1
+  difficultyConfig: {fileID: 0}
   difficultySettings:
     healthMultiplier: 1
     damageMultiplier: 1

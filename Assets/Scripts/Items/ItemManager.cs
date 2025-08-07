@@ -354,12 +354,13 @@ public class ItemManager : MonoBehaviourPun
     {
         if (playerController == null) return;
         
-        // 移动速度加成
+        // 移动速度加成 - 直接使用SetWeaponSpeedMultiplier方法
         float moveSpeedBonus = GetEffectValue(ItemEffectType.MoveSpeed);
         if (moveSpeedBonus != 0)
         {
-            playerController.upgrades.speedMultiplier = 1f + moveSpeedBonus;
-            Debug.Log($"应用移动速度加成: +{moveSpeedBonus * 100}%, 新速度倍数: {playerController.upgrades.speedMultiplier}");
+            float speedMultiplier = 1f + moveSpeedBonus;
+            playerController.SetWeaponSpeedMultiplier(speedMultiplier);
+            Debug.Log($"应用移动速度加成: +{moveSpeedBonus * 100}%, 新速度倍数: {speedMultiplier}");
         }
         
         // 旋转速度加成
@@ -378,20 +379,20 @@ public class ItemManager : MonoBehaviourPun
     {
         if (playerController == null) return;
         
-        // 伤害加成
+        // 伤害加成 - 注意：由于武器系统独立管理升级，道具的伤害加成需要通过其他方式实现
         float damageBonus = GetEffectValue(ItemEffectType.Damage);
         if (damageBonus != 0)
         {
-            playerController.upgrades.damageMultiplier = 1f + damageBonus;
-            Debug.Log($"应用伤害加成: +{damageBonus * 100}%, 新伤害倍数: {playerController.upgrades.damageMultiplier}");
+            // TODO: 需要实现道具伤害加成的机制，可能需要在WeaponSystem中添加支持
+            Debug.Log($"道具伤害加成: +{damageBonus * 100}% (注意：当前未实现，需要修改武器系统)");
         }
         
-        // 射速加成
+        // 射速加成 - 注意：由于武器系统独立管理升级，道具的射速加成需要通过其他方式实现
         float fireRateBonus = GetEffectValue(ItemEffectType.FireRate);
         if (fireRateBonus != 0)
         {
-            playerController.upgrades.fireRateMultiplier = 1f + fireRateBonus;
-            Debug.Log($"应用射速加成: +{fireRateBonus * 100}%, 新射速倍数: {playerController.upgrades.fireRateMultiplier}");
+            // TODO: 需要实现道具射速加成的机制，可能需要在WeaponSystem中添加支持
+            Debug.Log($"道具射速加成: +{fireRateBonus * 100}% (注意：当前未实现，需要修改武器系统)");
         }
         
         // 其他武器效果可以通过WeaponUpgradeSystem应用

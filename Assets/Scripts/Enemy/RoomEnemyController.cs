@@ -28,6 +28,9 @@ public class RoomEnemyController : MonoBehaviourPun
     [Header("难度配置")]
     public EnemyDifficultyConfig difficultyConfig;
     
+    [Header("警示特效配置")]
+    public EnemySpawnWarningConfig warningConfig;
+    
     // 私有状态
     private List<NetworkEnemy> activeEnemies = new List<NetworkEnemy>();
     private Coroutine spawnCoroutine;
@@ -289,22 +292,10 @@ public class RoomEnemyController : MonoBehaviourPun
             return;
         }
         
-        // 检查房间类型 - Start类型房间也不应该生成敌人
-        if (roomType == RoomType.Start)
+        // 检查房间类型是否应该生成敌人
+        if (!ShouldSpawnEnemiesForRoomType())
         {
-            Debug.Log($"房间 {roomID} 是Start类型，跳过敌人生成");
-            return;
-        }else if(roomType == RoomType.Boss){
-            Debug.Log($"房间 {roomID} 是Boss类型，跳过敌人生成");
-            return;
-        }else if(roomType == RoomType.Shop){
-            Debug.Log($"房间 {roomID} 是Shop类型，跳过敌人生成");
-            return;
-        }else if(roomType == RoomType.Treasure){
-            Debug.Log($"房间 {roomID} 是Treasure类型，跳过敌人生成");
-            return;
-        }else if(roomType == RoomType.End){
-            Debug.Log($"房间 {roomID} 是End类型，跳过敌人生成");
+            Debug.Log($"房间 {roomID} 类型为 {roomType}，跳过敌人生成");
             return;
         }
         
@@ -396,7 +387,31 @@ public class RoomEnemyController : MonoBehaviourPun
             return;
         }
         
-        // 网络实例化
+        // 显示生成警示特效，然后生成敌人
+        StartCoroutine(SpawnEnemyWithWarningLegacy(resourcePath, spawnPoint, enemyPrefab));
+    }
+    
+    /// <summary>
+    /// 带警示特效的敌人生成协程（旧版本方法）
+    /// </summary>
+    private IEnumerator SpawnEnemyWithWarningLegacy(string resourcePath, Transform spawnPoint, GameObject enemyPrefab)
+    {
+        // 显示警示特效并等待
+        float waitTime = GetWarningTimeForRoomType();
+        
+        if (EnemySpawnWarningSystem.Instance != null)
+        {
+            // 应用房间类型特定的警示配置
+            ApplyRoomSpecificWarningSettings();
+            
+            // 显示警示特效（不使用回调，直接等待时间）
+            EnemySpawnWarningSystem.Instance.ShowSpawnWarning(spawnPoint.position);
+        }
+        
+        // 等待警示时间
+        yield return new WaitForSeconds(waitTime);
+        
+        // 现在生成敌人
         GameObject enemyObj = PhotonNetwork.Instantiate(
             resourcePath, 
             spawnPoint.position, 
@@ -411,7 +426,7 @@ public class RoomEnemyController : MonoBehaviourPun
             RegisterEnemy(enemy);
         }
         
-        Debug.Log($"房间 {roomID} 生成敌人: {enemyPrefab.name}");
+        Debug.Log($"房间 {roomID} 生成敌人: {enemyPrefab.name}，位置: {spawnPoint.position}");
     }
     
     /// <summary>
@@ -443,7 +458,31 @@ public class RoomEnemyController : MonoBehaviourPun
             return;
         }
         
-        // 网络实例化
+        // 显示生成警示特效，然后生成敌人
+        StartCoroutine(SpawnEnemyWithWarning(resourcePath, spawnPoint, enemyPrefab, config));
+    }
+    
+    /// <summary>
+    /// 带警示特效的敌人生成协程
+    /// </summary>
+    private IEnumerator SpawnEnemyWithWarning(string resourcePath, Transform spawnPoint, GameObject enemyPrefab, EnemySpawnConfig config)
+    {
+        // 显示警示特效并等待
+        float waitTime = GetWarningTimeForRoomType();
+        
+        if (EnemySpawnWarningSystem.Instance != null)
+        {
+            // 应用房间类型特定的警示配置
+            ApplyRoomSpecificWarningSettings();
+            
+            // 显示警示特效（不使用回调，直接等待时间）
+            EnemySpawnWarningSystem.Instance.ShowSpawnWarning(spawnPoint.position);
+        }
+        
+        // 等待警示时间
+        yield return new WaitForSeconds(waitTime);
+        
+        // 现在生成敌人
         GameObject enemyObj = PhotonNetwork.Instantiate(
             resourcePath, 
             spawnPoint.position, 
@@ -458,7 +497,60 @@ public class RoomEnemyController : MonoBehaviourPun
             RegisterEnemy(enemy);
         }
         
-        Debug.Log($"房间 {roomID} ({roomType}) 生成敌人: {enemyPrefab.name}");
+        Debug.Log($"房间 {roomID} ({roomType}) 生成敌人: {enemyPrefab.name}，位置: {spawnPoint.position}");
+    }
+    
+    /// <summary>
+    /// 应用房间类型特定的警示设置
+    /// </summary>
+    private void ApplyRoomSpecificWarningSettings()
+    {
+        if (warningConfig != null && EnemySpawnWarningSystem.Instance != null)
+        {
+            var roomSettings = warningConfig.GetRoomTypeSettings(roomType);
+            if (roomSettings != null)
+            {
+                // 应用房间特定的警示设置
+                EnemySpawnWarningSystem.Instance.SetWarningDuration(roomSettings.roomWarningDuration);
+                EnemySpawnWarningSystem.Instance.SetWarningColor(roomSettings.roomWarningColor);
+                
+                Debug.Log($"房间 {roomID} 应用特定警示配置: 颜色={roomSettings.roomWarningColor}, 持续时间={roomSettings.roomWarningDuration}s");
+            }
+            else
+            {
+                // 使用默认配置
+                warningConfig.ApplyToWarningSystem();
+                Debug.Log($"房间 {roomID} 使用默认警示配置");
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 根据房间类型获取警示等待时间
+    /// </summary>
+    private float GetWarningTimeForRoomType()
+    {
+        if (warningConfig != null)
+        {
+            var roomSettings = warningConfig.GetRoomTypeSettings(roomType);
+            if (roomSettings != null)
+            {
+                return roomSettings.roomWarningDuration;
+            }
+            return warningConfig.warningDuration;
+        }
+        
+        // 默认根据房间类型返回不同的等待时间
+        switch (roomType)
+        {
+            case RoomType.Boss:
+                return 1f;
+            case RoomType.Elite:
+                return 0.7f;
+            case RoomType.Normal:
+            default:
+                return 0.5f;
+        }
     }
     
     /// <summary>
@@ -898,39 +990,31 @@ public class RoomEnemyController : MonoBehaviourPun
             return false;
         }
         
-        // 根据房间类型判断
+        return ShouldSpawnEnemiesForRoomType();
+    }
+    
+    /// <summary>
+    /// 根据房间类型判断是否应该生成敌人
+    /// </summary>
+    private bool ShouldSpawnEnemiesForRoomType()
+    {
         switch (roomType)
         {
-            case RoomType.Start:
-                Debug.Log($"房间 {roomID} 是起始房间，不生成敌人");
-                return false;
-                
-            case RoomType.End:
-                Debug.Log($"房间 {roomID} 是结束房间，不生成敌人");
-                return false;
-                
-            case RoomType.Shop:
-                Debug.Log($"房间 {roomID} 是商店房间，不生成敌人");
-                return false;
-                
-            case RoomType.Treasure:
-                Debug.Log($"房间 {roomID} 是宝藏房间，不生成敌人");
-                return false;
-                
-            case RoomType.Boss:
-                Debug.Log($"房间 {roomID} 是Boss房间，暂时不生成小怪（等待后续配置）");
-                return false; // Boss房间暂时不生成小怪，等待后续专门配置
-                
             case RoomType.Normal:
-                Debug.Log($"房间 {roomID} 是普通房间，开始生成敌人");
+            case RoomType.Elite:
+            case RoomType.Boss:
+                Debug.Log($"房间 {roomID} 类型为 {roomType}，开始生成敌人");
                 return true;
                 
-            case RoomType.Elite:
-                Debug.Log($"房间 {roomID} 是精英房间，开始生成精英敌人");
-                return true;
+            case RoomType.Start:
+            case RoomType.End:
+            case RoomType.Shop:
+            case RoomType.Treasure:
+                Debug.Log($"房间 {roomID} 类型为 {roomType}，不生成敌人");
+                return false;
                 
             default:
-                Debug.LogWarning($"房间 {roomID} 类型未识别: {roomType}，默认不生成敌人");
+                Debug.Log($"房间 {roomID} 未知类型 {roomType}，不生成敌人");
                 return false;
         }
     }

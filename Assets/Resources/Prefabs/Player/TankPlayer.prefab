@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 7655197564905818954}
   - component: {fileID: 7431675897218955231}
   - component: {fileID: 7909137868081762591}
+  - component: {fileID: 4254354456825812873}
   m_Layer: 10
   m_Name: TankPlayer
   m_TagString: Player
@@ -84,11 +85,6 @@ MonoBehaviour:
   debugInput: 0
   debugRotation: 0
   weaponSystem: {fileID: 2985425165418191753}
-  upgrades:
-    damageMultiplier: 1
-    speedMultiplier: 1
-    fireRateMultiplier: 1
-    healthMultiplier: 1
 --- !u!114 &2985425165418191753
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -118,19 +114,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerCamera: {fileID: 7337535986107807299}
   playerBrain: {fileID: 9021567428839272932}
-  syncInterval: 0.05
-  positionThreshold: 0.02
-  rotationThreshold: 0.5
-  turretThreshold: 1
-  interpolationSpeed: 35
-  enableClientPrediction: 1
-  predictionTime: 0.1
-  positionAnimDuration: 0.1
-  rotationAnimDuration: 0.08
-  turretAnimDuration: 0.06
-  positionEase: 12
-  rotationEase: 3
-  turretEase: 9
+  usePhotonTransformView: 1
+  useEnhancedPhotoTransform: 1
+  smoothTime: 0.05
+  maxSpeed: 20
+  networkPlayerID: -1
 --- !u!114 &1440207275602372943
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -153,6 +141,8 @@ MonoBehaviour:
   - {fileID: 6227711875090077262}
   - {fileID: 5310939928243939748}
   - {fileID: 7431675897218955231}
+  - {fileID: 4254354456825812873}
+  - {fileID: 1042752164632225640}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
@@ -219,16 +209,6 @@ MonoBehaviour:
   currentHealth: 100
   healthRegenRate: 0
   healthRegenDelay: 5
-  hasShield: 0
-  maxShield: 50
-  currentShield: 0
-  shieldRegenRate: 5
-  shieldRegenDelay: 3
-  shieldDamageReduction: 0.7
-  maxEnergy: 100
-  currentEnergy: 100
-  energyRegenRate: 10
-  energyRegenDelay: 1
   isInvulnerable: 0
   invulnerabilityTime: 0.5
 --- !u!114 &7909137868081762591
@@ -249,6 +229,22 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1024
   useUIManager: 1
+--- !u!114 &4254354456825812873
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 22330886017092050}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 627855c7f81362d41938ffe0b1475957, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_SynchronizePosition: 1
+  m_SynchronizeRotation: 1
+  m_SynchronizeScale: 0
+  m_UseLocal: 1
 --- !u!1 &41813130288332193
 GameObject:
   m_ObjectHideFlags: 0
@@ -260,6 +256,7 @@ GameObject:
   - component: {fileID: 41813130288332204}
   - component: {fileID: 41813130288332207}
   - component: {fileID: 41813130288332206}
+  - component: {fileID: 1042752164632225640}
   m_Layer: 10
   m_Name: TankBody
   m_TagString: Untagged
@@ -355,6 +352,22 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1042752164632225640
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 41813130288332193}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 627855c7f81362d41938ffe0b1475957, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_SynchronizePosition: 1
+  m_SynchronizeRotation: 1
+  m_SynchronizeScale: 0
+  m_UseLocal: 1
 --- !u!1 &913398677840693857
 GameObject:
   m_ObjectHideFlags: 0

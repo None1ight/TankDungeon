@@ -111,8 +111,8 @@ public class DungeonRoom : MonoBehaviourPun
             doorConfiguration = GetComponent<RoomDoorConfiguration>();
         }
         
-        // 注册自己到地牢管理器（如果是主机）
-        if (photonView.IsMine && DungeonManager.Instance != null)
+        // 注册自己到地牢管理器（如果是主机或单机模式）
+        if (IsOwnerOrSinglePlayer() && DungeonManager.Instance != null)
         {
             DungeonManager.Instance.RegisterRoom(this);
         }
@@ -180,7 +180,7 @@ public class DungeonRoom : MonoBehaviourPun
     private void OnRoomEnemyControllerCleared(int clearedRoomID)
     {
         // 只处理当前房间的清理事件
-        if (clearedRoomID == roomID && photonView.IsMine)
+        if (clearedRoomID == roomID && IsOwnerOrSinglePlayer())
         {
             Debug.Log($"接收到房间 {roomID} 敌人控制器清理事件，检查房间状态");
             CheckRoomCleared();
@@ -225,7 +225,7 @@ public class DungeonRoom : MonoBehaviourPun
             
             // 如果是主机且房间尚未激活，则开始敌人生成
             // 但跳过已经清理的房间（如起始房间）
-            if (photonView.IsMine && currentState == RoomState.Waiting && !hasActivated)
+            if (IsOwnerOrSinglePlayer() && currentState == RoomState.Waiting && !hasActivated)
             {
                 ActivateRoom();
             }
@@ -336,8 +336,8 @@ public class DungeonRoom : MonoBehaviourPun
     /// </summary>
     public void CheckRoomCleared()
     {
-        // 只有主机执行检查
-        if (!photonView.IsMine) return;
+        // 只有主机执行检查（如果没有PhotonView，则单机模式直接执行）
+        if (!IsOwnerOrSinglePlayer()) return;
         
         bool roomIsCleared = false;
         
@@ -412,7 +412,7 @@ public class DungeonRoom : MonoBehaviourPun
         if (isStartRoom)
             return false;
             
-        // 结束房间通常不需要战斗（除非特别设计）
+        // 结束房间不需要战斗
         if (isEndRoom)
             return false;
             
@@ -430,10 +430,9 @@ public class DungeonRoom : MonoBehaviourPun
             // 检查是否有敌人预制体配置
             if (roomEnemyController.enemyPrefabs != null && roomEnemyController.enemyPrefabs.Length > 0)
             {
-                // 检查房间类型，只有特定类型的房间需要战斗
+                // 检查房间类型，只有Normal房间和Boss房间需要战斗
                 RoomEnemyController.RoomType roomType = roomEnemyController.roomType;
                 return roomType == RoomEnemyController.RoomType.Normal || 
-                       roomType == RoomEnemyController.RoomType.Elite || 
                        roomType == RoomEnemyController.RoomType.Boss;
             }
         }
@@ -715,4 +714,26 @@ public class DungeonRoom : MonoBehaviourPun
     }
     
     #endregion
+
+    /// <summary>
+    /// 检查当前实例是否为拥有者（主机）或者是单机模式
+    /// </summary>
+    /// <returns>如果是拥有者或单机模式返回true</returns>
+    private bool IsOwnerOrSinglePlayer()
+    {
+        // 如果没有PhotonView组件，则认为是单机模式
+        if (photonView == null)
+        {
+            return true;
+        }
+        
+        // 如果没有连接到Photon网络，则认为是单机模式
+        if (!PhotonNetwork.IsConnected)
+        {
+            return true;
+        }
+        
+        // 如果连接了，则检查是否为拥有者
+        return photonView.IsMine;
+    }
 }

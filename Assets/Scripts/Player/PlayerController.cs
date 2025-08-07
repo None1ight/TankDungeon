@@ -91,17 +91,6 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     [Header("武器系统")]
     public WeaponSystem weaponSystem;
     
-    [System.Serializable]
-    public class TankUpgrades // 坦克升级
-    {
-        public float damageMultiplier = 1f;
-        public float speedMultiplier = 1f;
-        public float fireRateMultiplier = 1f;
-        public float healthMultiplier = 1f;
-    }
-    
-    public TankUpgrades upgrades = new TankUpgrades();
-    
     //统一的控制检查方法
     private bool CanPlayerControl()
     {
@@ -481,7 +470,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         if (moveInput.magnitude > 0.1f)
         {
             Vector2 moveDirection = moveInput.normalized;
-            float actualSpeed = moveSpeed * upgrades.speedMultiplier * weaponSpeedMultiplier;
+            float actualSpeed = moveSpeed * weaponSpeedMultiplier;
             
             // 应用死亡状态的移动速度限制
             if (!isAlive)

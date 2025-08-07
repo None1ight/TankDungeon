@@ -174,25 +174,37 @@ public class DungeonRoomInstantiator
     private void SetupRoomPhotonView(GameObject roomInstance)
     {
         PhotonView photonView = roomInstance.GetComponent<PhotonView>();
+        
+        // 如果连接到Photon网络但房间没有PhotonView组件，则添加一个
+        if (photonView == null && PhotonNetwork.IsConnected)
+        {
+            photonView = roomInstance.AddComponent<PhotonView>();
+            Debug.Log($"为房间 {roomInstance.name} 自动添加PhotonView组件");
+        }
+        
         if (photonView != null && PhotonNetwork.IsConnected)
         {
             // 为运行时生成的房间分配动态ViewID
             if (photonView.ViewID == 0)
             {
-                bool success = PhotonNetwork.AllocateSceneViewID(photonView);
+                bool success = PhotonNetwork.AllocateRoomViewID(photonView);
                 if (success)
                 {
                     Debug.Log($"为房间 {roomInstance.name} 成功分配PhotonView ID: {photonView.ViewID}");
                 }
                 else
                 {
-                    // Debug.LogWarning($"为房间 {roomInstance.name} 分配PhotonView ID失败");
+                    Debug.LogWarning($"为房间 {roomInstance.name} 分配PhotonView ID失败");
                 }
             }
             
             // 确保PhotonView配置正确
             photonView.Synchronization = ViewSynchronization.UnreliableOnChange;
             photonView.enabled = true;
+        }
+        else if (photonView == null)
+        {
+            Debug.Log($"房间 {roomInstance.name} 在单机模式下运行，无需PhotonView组件");
         }
     }
     

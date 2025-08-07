@@ -18,7 +18,7 @@ public class WeaponSystemManager : MonoBehaviour
     public bool enableTestMode = false;
     public int startingCoins = 100;
     public bool unlockStartingWeapons = true;
-    public List<string> startingWeaponIDs = new List<string> { "pistol_standard" };
+    public List<string> startingWeaponIDs = new List<string> { "assault_rifle" };
     
     [Header("武器数据配置")]
     public bool autoCreateWeaponData = true;

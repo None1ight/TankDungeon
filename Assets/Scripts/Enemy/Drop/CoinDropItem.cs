@@ -333,20 +333,16 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
         }
         
         Debug.Log("[金币掉落] 检测到玩家标签匹配");
-        // 简化逻辑：金币数量>0就能拾取，或者是网络物体且属于自己
+        
+        // 新逻辑：任何玩家都可以拾取掉落物
         if (coinAmount > 0)
         {
-            Debug.Log("[金币掉落] 有金币数量，开始处理拾取");
-            HandlePickup(other.gameObject);
-        }
-        else if (photonView != null && photonView.IsMine)
-        {
-            Debug.Log("[金币掉落] 网络掉落物主机，开始处理拾取");
+            Debug.Log($"[金币掉落] 金币可拾取，数量: {coinAmount}，开始处理拾取");
             HandlePickup(other.gameObject);
         }
         else
         {
-            Debug.Log($"[金币掉落] 不可拾取 - 无金币且非主机: coinAmount={coinAmount}, photonView={photonView != null}, IsMine={photonView?.IsMine}");
+            Debug.Log($"[金币掉落] 金币已被拾取或无效: coinAmount={coinAmount}");
         }
     }
 
@@ -357,19 +353,30 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
     {
         if (!canBePickedUp) return;
 
-        // 检查是否是有效的网络对象（有PhotonView且有ViewID）
-        if (photonView != null && photonView.ViewID != 0 && photonView.IsMine)
+        // 检查是否是网络对象
+        if (photonView != null && photonView.ViewID != 0)
         {
-            // 网络模式：通过RPC调用拾取函数
+            // 网络模式：任何玩家都可以拾取，但需要通过网络同步
             PhotonView playerPhotonView = player.GetComponent<PhotonView>();
+            
+            Debug.Log($"[金币掉落] 网络拾取检查：玩家 {player.name}, 是否主机: {PhotonNetwork.IsMasterClient}, 玩家PhotonView: {playerPhotonView != null}");
+            
             if (playerPhotonView != null)
             {
+                Debug.Log($"[金币掉落] 玩家PhotonView ID: {playerPhotonView.ViewID}, IsMine: {playerPhotonView.IsMine}");
+                
+                // 通过RPC通知所有客户端拾取
                 photonView.RPC("PickupRPC", RpcTarget.All, playerPhotonView.ViewID);
+                Debug.Log($"[金币掉落] 网络拾取RPC已发送：玩家 {player.name} (ViewID: {playerPhotonView.ViewID})");
             }
             else
             {
-                Debug.LogWarning("玩家没有PhotonView组件，使用本地拾取");
-                HandleLocalPickup(player);
+                Debug.LogWarning($"[金币掉落] 玩家 {player.name} 没有PhotonView组件");
+                
+                // 即使玩家没有PhotonView，但掉落物是网络对象，我们仍需要通过网络同步
+                // 使用临时的RPC调用，传递玩家名称而不是ViewID
+                photonView.RPC("PickupRPCByName", RpcTarget.All, player.name);
+                Debug.Log($"[金币掉落] 使用玩家名称发送网络拾取RPC：{player.name}");
             }
         }
         else
@@ -419,11 +426,107 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
     [PunRPC]
     private void PickupRPC(int playerViewID)
     {
+        // 防止重复拾取
+        if (!canBePickedUp || coinAmount <= 0)
+        {
+            Debug.Log($"[金币掉落] RPC拾取被阻止：canBePickedUp={canBePickedUp}, coinAmount={coinAmount}");
+            return;
+        }
+
+        // 立即设置为不可拾取，防止重复拾取
+        canBePickedUp = false;
+        
         // 获取玩家对象
         PhotonView playerView = PhotonView.Find(playerViewID);
-        if (playerView == null) return;
+        if (playerView == null) 
+        {
+            Debug.LogWarning($"[金币掉落] 找不到玩家视图ID: {playerViewID}");
+            return;
+        }
 
         GameObject player = playerView.gameObject;
+        Debug.Log($"[金币掉落] 处理拾取RPC：玩家 {player.name} 拾取 {coinAmount} 金币");
+
+        // 播放拾取音效
+        if (pickupSound != null)
+        {
+            AudioSource.PlayClipAtPoint(pickupSound, transform.position);
+        }
+
+        // 播放拾取特效
+        if (pickupEffect != null)
+        {
+            GameObject effect = Instantiate(pickupEffect, transform.position, Quaternion.identity);
+            Destroy(effect, 1f);
+        }
+
+        // 调用掉落系统处理拾取（不传递gameObject避免在RPC中被销毁）
+        if (EnemyDropSystem.Instance != null)
+        {
+            EnemyDropSystem.Instance.HandleCoinPickupLocal(coinAmount);
+        }
+
+        // 清空金币数量，防止再次拾取
+        coinAmount = 0;
+
+        // 禁用视觉效果
+        if (coinSprite != null)
+        {
+            coinSprite.enabled = false;
+        }
+
+        // 禁用碰撞
+        if (coinCollider != null)
+        {
+            coinCollider.enabled = false;
+        }
+
+        // 禁用拖尾效果
+        if (trailEffect != null)
+        {
+            trailEffect.Stop();
+        }
+
+        // 确保对象仍然激活后再启动协程
+        if (gameObject.activeInHierarchy)
+        {
+            // 主机负责销毁网络对象
+            if (photonView != null && photonView.IsMine)
+            {
+                Debug.Log("[金币掉落] 主机销毁网络对象");
+                StartCoroutine(DelayedDestroy());
+            }
+            else if (photonView == null)
+            {
+                Debug.Log("[金币掉落] 本地对象直接销毁");
+                SafeDestroy();
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[金币掉落] 对象已不活跃，跳过销毁协程");
+            // 对象已不活跃，直接尝试销毁
+            SafeDestroy();
+        }
+    }
+
+    /// <summary>
+    /// 通过玩家名称处理拾取RPC（用于没有PhotonView的玩家）
+    /// </summary>
+    [PunRPC]
+    private void PickupRPCByName(string playerName)
+    {
+        // 防止重复拾取
+        if (!canBePickedUp || coinAmount <= 0)
+        {
+            Debug.Log($"[金币掉落] 名称RPC拾取被阻止：canBePickedUp={canBePickedUp}, coinAmount={coinAmount}");
+            return;
+        }
+
+        // 立即设置为不可拾取，防止重复拾取
+        canBePickedUp = false;
+        
+        Debug.Log($"[金币掉落] 处理名称拾取RPC：玩家 {playerName} 拾取 {coinAmount} 金币");
 
         // 播放拾取音效
         if (pickupSound != null)
@@ -444,6 +547,9 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
             EnemyDropSystem.Instance.HandleCoinPickup(coinAmount, gameObject);
         }
 
+        // 清空金币数量，防止再次拾取
+        coinAmount = 0;
+
         // 禁用视觉效果
         if (coinSprite != null)
         {
@@ -462,11 +568,16 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
             trailEffect.Stop();
         }
 
-        // 主机负责销毁
-        if (photonView.IsMine)
+        // 主机负责销毁网络对象
+        if (photonView != null && photonView.IsMine)
         {
-            // 延迟一小段时间再销毁，让特效和音效有时间播放
+            Debug.Log("[金币掉落] 主机销毁网络对象（名称RPC）");
             StartCoroutine(DelayedDestroy());
+        }
+        else if (photonView == null)
+        {
+            Debug.Log("[金币掉落] 本地对象直接销毁（名称RPC）");
+            SafeDestroy();
         }
     }
 

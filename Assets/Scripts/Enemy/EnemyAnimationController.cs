@@ -44,7 +44,6 @@ public class EnemyAnimationController : MonoBehaviourPun
     
     // 动画状态缓存
     private AnimatorStateInfo currentStateInfo;
-    private int lastStateHash = 0;
     
     private void Awake()
     {

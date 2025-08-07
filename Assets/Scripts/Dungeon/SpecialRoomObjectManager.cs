@@ -77,7 +77,7 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         }
         else if (room.isEndRoom)
         {
-            prefabToSpawn = GetPrefab(nextLevelPortalPrefab, "Prefabs/Objects/NextLevelPortal");
+            prefabToSpawn = GetPrefab(nextLevelPortalPrefab, "Prefabs/Objects/EndRoomPortal");
             roomTypeName = "End";
         }
         

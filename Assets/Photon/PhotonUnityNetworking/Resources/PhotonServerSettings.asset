@@ -118,6 +118,13 @@ MonoBehaviour:
   - UpdateCrateStateRPC
   - ShowWarningRPC
   - DestroyCrateRPC
+  - SyncPlayerStateWithVelocity
+  - PickupRPCByName
+  - RequestDestroyCrateRPC
+  - DestroyCrateVisualRPC
+  - DisableAllPlayerControlsRPC
+  - PlayerEnteredRange
+  - PlayerLeftRange
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

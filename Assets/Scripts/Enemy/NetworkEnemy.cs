@@ -72,6 +72,12 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         public float dropRateMultiplier = 1f;
     }
 
+    [Header("新难度配置系统 (推荐)")]
+    public EnemyDifficultyConfig difficultyConfig;
+    
+    // 保留旧字段用于向后兼容，但隐藏在Inspector中
+    [System.Obsolete("使用 difficultyConfig 替代")]
+    [HideInInspector]
     public DifficultySettings difficultySettings;
 
     // 状态标记
@@ -275,10 +281,15 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             moveSpeed *= EnemyManager.Instance.globalDifficulty.globalSpeedMultiplier;
         }
 
-        // 兼容旧难度系统
-#pragma warning disable CS0618 // 类型或成员已过时，但保留用于向后兼容
-        if (difficultySettings != null)
+        // 优先使用新的难度配置系统
+        if (difficultyConfig != null)
         {
+            ApplyDifficultyConfig(difficultyConfig);
+        }
+        // 保留旧难度系统的兼容性
+        else if (difficultySettings != null)
+        {
+#pragma warning disable CS0618 // 类型或成员已过时，但保留用于向后兼容
             maxHealth *= difficultySettings.healthMultiplier;
             attackDamage *= difficultySettings.damageMultiplier;
             moveSpeed *= difficultySettings.speedMultiplier;
@@ -288,8 +299,8 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
 
             useAdvancedAI = difficultySettings.enableAdvancedAI;
             dropRateModifier *= difficultySettings.dropRateMultiplier;
-        }
 #pragma warning restore CS0618
+        }
 
         // 确保生命值更新
         currentHealth = maxHealth;
@@ -1439,6 +1450,12 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             }
             stream.SendNext(currentHealth);
             stream.SendNext((int)currentState);
+            
+            // 同步精灵朝向状态（仅在使用翻转模式时）
+            if (useFlip)
+            {
+                stream.SendNext(facingRight);
+            }
         }
         else
         {
@@ -1462,6 +1479,17 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             if (currentState != receivedState)
             {
                 SetState(receivedState);
+            }
+            
+            // 同步精灵朝向状态（仅在使用翻转模式时）
+            if (useFlip)
+            {
+                bool receivedFacingRight = (bool)stream.ReceiveNext();
+                if (facingRight != receivedFacingRight)
+                {
+                    facingRight = receivedFacingRight;
+                    ApplyFacingDirection();
+                }
             }
         }
     }
@@ -1546,7 +1574,14 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     private void Flip()
     {
         facingRight = !facingRight;
-        
+        ApplyFacingDirection();
+    }
+    
+    /// <summary>
+    /// 应用朝向方向到精灵渲染器（不触发网络同步）
+    /// </summary>
+    private void ApplyFacingDirection()
+    {
         if (spriteRenderer != null)
         {
             spriteRenderer.flipX = !facingRight;
@@ -1555,7 +1590,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         {
             // 如果没有SpriteRenderer，使用transform缩放
             Vector3 scale = transform.localScale;
-            scale.x *= -1;
+            scale.x = Mathf.Abs(scale.x) * (facingRight ? 1 : -1);
             transform.localScale = scale;
         }
     }

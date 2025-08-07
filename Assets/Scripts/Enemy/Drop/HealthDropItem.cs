@@ -250,23 +250,25 @@ public class HealthDropItem : MonoBehaviourPun, IPunObservable
         // 只处理玩家
         if (!other.CompareTag("Player")) return;
         
-        if (!canBePickedUp) return;
+        Debug.Log($"[生命掉落] 触发检测: {other.name}, Tag: {other.tag}, canBePickedUp={canBePickedUp}");
         
-        // 检查玩家是否需要治疗
-        PlayerStats playerStats = other.GetComponent<PlayerStats>();
-        if (playerStats != null && playerStats.currentHealth >= playerStats.maxHealth)
+        if (!canBePickedUp) 
         {
-            // 玩家生命值已满，不拾取
+            Debug.Log("[生命掉落] 不可拾取状态，跳过");
             return;
         }
 
-        // 本地掉落物直接处理，网络掉落物检查权限
-        if (photonView == null)
+        Debug.Log("[生命掉落] 开始处理拾取");
+        
+        // 新逻辑：任何玩家都可以拾取
+        if (photonView == null || photonView.ViewID == 0)
         {
+            Debug.Log("[生命掉落] 本地掉落物，直接处理拾取");
             HandleLocalPickup(other.gameObject);
         }
-        else if (photonView.IsMine)
+        else
         {
+            Debug.Log("[生命掉落] 网络掉落物，任何人都可以拾取");
             HandlePickup(other.gameObject);
         }
     }
@@ -278,24 +280,28 @@ public class HealthDropItem : MonoBehaviourPun, IPunObservable
     {
         if (!canBePickedUp) return;
 
-        // 检查是否是有效的网络对象
-        if (photonView != null && photonView.ViewID != 0 && photonView.IsMine)
+        Debug.Log($"[生命拾取] 网络拾取处理，玩家: {player.name}");
+
+        // 网络模式：通过RPC调用拾取函数
+        PhotonView playerPhotonView = player.GetComponent<PhotonView>();
+        
+        Debug.Log($"[生命掉落] 网络拾取检查：玩家 {player.name}, 是否主机: {PhotonNetwork.IsMasterClient}, 玩家PhotonView: {playerPhotonView != null}");
+        
+        if (playerPhotonView != null)
         {
-            // 网络模式：通过RPC调用拾取函数
-            PhotonView playerPhotonView = player.GetComponent<PhotonView>();
-            if (playerPhotonView != null)
-            {
-                photonView.RPC("PickupRPC", RpcTarget.All, playerPhotonView.ViewID);
-            }
-            else
-            {
-                HandleLocalPickup(player);
-            }
+            Debug.Log($"[生命掉落] 玩家PhotonView ID: {playerPhotonView.ViewID}, IsMine: {playerPhotonView.IsMine}");
+            
+            photonView.RPC("PickupRPC", RpcTarget.All, playerPhotonView.ViewID);
+            Debug.Log($"[生命掉落] 网络拾取RPC已发送：玩家 {player.name} (ViewID: {playerPhotonView.ViewID})");
         }
         else
         {
-            // 本地模式：直接处理拾取
-            HandleLocalPickup(player);
+            Debug.LogWarning($"[生命拾取] 玩家 {player.name} 没有PhotonView组件");
+            
+            // 即使玩家没有PhotonView，但掉落物是网络对象，我们仍需要通过网络同步
+            // 使用临时的RPC调用，传递玩家名称而不是ViewID
+            photonView.RPC("PickupRPCByName", RpcTarget.All, player.name);
+            Debug.Log($"[生命掉落] 使用玩家名称发送网络拾取RPC：{player.name}");
         }
     }
 
@@ -309,10 +315,43 @@ public class HealthDropItem : MonoBehaviourPun, IPunObservable
         // 防止重复拾取
         canBePickedUp = false;
 
+        Debug.Log($"[生命拾取] 开始本地拾取处理，玩家: {player.name}");
+
+        // 直接处理玩家生命值恢复
+        PlayerStats playerStats = player.GetComponent<PlayerStats>();
+        if (playerStats != null)
+        {
+            // 计算实际可以恢复的生命值（不超过上限）
+            float currentHealth = playerStats.currentHealth;
+            float maxHealth = playerStats.maxHealth;
+            float actualHeal = Mathf.Min(healthAmount, maxHealth - currentHealth);
+            
+            if (actualHeal > 0)
+            {
+                playerStats.RestoreHealth(actualHeal);
+                Debug.Log($"[生命拾取] 恢复生命: {actualHeal}，玩家生命值: {playerStats.currentHealth}/{playerStats.maxHealth}");
+            }
+            else
+            {
+                Debug.Log("[生命拾取] 玩家生命值已满，无需恢复");
+                // 即使生命值已满也播放拾取效果
+            }
+        }
+        else
+        {
+            Debug.LogError("[生命拾取] 玩家缺少PlayerStats组件");
+        }
+
         // 播放拾取音效
         if (pickupSound != null)
         {
             AudioSource.PlayClipAtPoint(pickupSound, transform.position, 0.8f);
+        }
+        
+        // 播放拾取音效（通过AudioManager）
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySound("Health");
         }
 
         // 播放拾取特效
@@ -320,12 +359,6 @@ public class HealthDropItem : MonoBehaviourPun, IPunObservable
         {
             GameObject effect = Instantiate(pickupEffect, transform.position, Quaternion.identity);
             Destroy(effect, 1.5f);
-        }
-
-        // 调用掉落系统处理拾取（本地版本）
-        if (EnemyDropSystem.Instance != null)
-        {
-            EnemyDropSystem.Instance.HandleHealthPickupLocal(healthAmount);
         }
 
         // 安全销毁
@@ -338,11 +371,26 @@ public class HealthDropItem : MonoBehaviourPun, IPunObservable
     [PunRPC]
     private void PickupRPC(int playerViewID)
     {
+        // 防止重复拾取
+        if (!canBePickedUp)
+        {
+            Debug.Log($"[生命掉落] RPC拾取被阻止：canBePickedUp={canBePickedUp}");
+            return;
+        }
+
+        // 立即设置为不可拾取，防止重复拾取
+        canBePickedUp = false;
+        
         // 获取玩家对象
         PhotonView playerView = PhotonView.Find(playerViewID);
-        if (playerView == null) return;
+        if (playerView == null) 
+        {
+            Debug.LogWarning($"[生命掉落] 找不到玩家视图ID: {playerViewID}");
+            return;
+        }
 
         GameObject player = playerView.gameObject;
+        Debug.Log($"[生命掉落] 处理拾取RPC：玩家 {player.name} 拾取生命");
 
         // 播放拾取音效
         if (pickupSound != null)
@@ -357,10 +405,24 @@ public class HealthDropItem : MonoBehaviourPun, IPunObservable
             Destroy(effect, 1.5f);
         }
 
-        // 调用掉落系统处理拾取
-        if (EnemyDropSystem.Instance != null)
+        // 直接处理玩家生命值恢复（网络模式）
+        PlayerStats playerStats = player.GetComponent<PlayerStats>();
+        if (playerStats != null)
         {
-            EnemyDropSystem.Instance.HandleHealthPickup(healthAmount, gameObject, player);
+            // 计算实际可以恢复的生命值（不超过上限）
+            float currentHealth = playerStats.currentHealth;
+            float maxHealth = playerStats.maxHealth;
+            float actualHeal = Mathf.Min(healthAmount, maxHealth - currentHealth);
+            
+            if (actualHeal > 0)
+            {
+                playerStats.RestoreHealth(actualHeal);
+                Debug.Log($"[生命拾取RPC] 恢复生命: {actualHeal}，玩家生命值: {playerStats.currentHealth}/{playerStats.maxHealth}");
+            }
+            else
+            {
+                Debug.Log("[生命拾取RPC] 玩家生命值已满，无需恢复");
+            }
         }
 
         // 禁用视觉效果
@@ -381,10 +443,126 @@ public class HealthDropItem : MonoBehaviourPun, IPunObservable
             healingEffect.Stop();
         }
 
-        // 主机负责销毁
-        if (photonView.IsMine)
+        // 确保对象仍然激活后再启动协程
+        if (gameObject.activeInHierarchy)
         {
-            StartCoroutine(DelayedDestroy());
+            // 主机负责销毁网络对象
+            if (photonView != null && photonView.IsMine)
+            {
+                Debug.Log("[生命掉落] 主机销毁网络对象");
+                StartCoroutine(DelayedDestroy());
+            }
+            else if (photonView == null)
+            {
+                Debug.Log("[生命掉落] 本地对象直接销毁");
+                SafeDestroy();
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[生命掉落] 对象已不活跃，跳过销毁协程");
+            // 对象已不活跃，直接尝试销毁
+            SafeDestroy();
+        }
+    }
+
+    /// <summary>
+    /// 通过玩家名称处理拾取RPC（用于没有PhotonView的玩家）
+    /// </summary>
+    [PunRPC]
+    private void PickupRPCByName(string playerName)
+    {
+        // 防止重复拾取
+        if (!canBePickedUp)
+        {
+            Debug.Log($"[生命掉落] 名称RPC拾取被阻止：canBePickedUp={canBePickedUp}");
+            return;
+        }
+
+        // 立即设置为不可拾取，防止重复拾取
+        canBePickedUp = false;
+        
+        Debug.Log($"[生命掉落] 处理名称拾取RPC：玩家 {playerName} 拾取生命");
+
+        // 播放拾取音效
+        if (pickupSound != null)
+        {
+            AudioSource.PlayClipAtPoint(pickupSound, transform.position, 0.8f);
+        }
+
+        // 播放拾取特效
+        if (pickupEffect != null)
+        {
+            GameObject effect = Instantiate(pickupEffect, transform.position, Quaternion.identity);
+            Destroy(effect, 1.5f);
+        }
+
+        // 查找玩家对象并恢复生命（通过名称）
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject player in players)
+        {
+            if (player.name == playerName)
+            {
+                PlayerStats playerStats = player.GetComponent<PlayerStats>();
+                if (playerStats != null)
+                {
+                    // 计算实际可以恢复的生命值（不超过上限）
+                    float currentHealth = playerStats.currentHealth;
+                    float maxHealth = playerStats.maxHealth;
+                    float actualHeal = Mathf.Min(healthAmount, maxHealth - currentHealth);
+                    
+                    if (actualHeal > 0)
+                    {
+                        playerStats.RestoreHealth(actualHeal);
+                        Debug.Log($"[生命拾取名称RPC] 恢复生命: {actualHeal}，玩家生命值: {playerStats.currentHealth}/{playerStats.maxHealth}");
+                    }
+                    else
+                    {
+                        Debug.Log("[生命拾取名称RPC] 玩家生命值已满，无需恢复");
+                    }
+                    break;
+                }
+            }
+        }
+
+        // 禁用视觉效果
+        if (healthSprite != null)
+        {
+            healthSprite.enabled = false;
+        }
+
+        // 禁用碰撞
+        if (healthCollider != null)
+        {
+            healthCollider.enabled = false;
+        }
+
+        // 禁用治疗效果
+        if (healingEffect != null)
+        {
+            healingEffect.Stop();
+        }
+
+        // 确保对象仍然激活后再启动协程
+        if (gameObject.activeInHierarchy)
+        {
+            // 主机负责销毁网络对象
+            if (photonView != null && photonView.IsMine)
+            {
+                Debug.Log("[生命掉落] 主机销毁网络对象（名称RPC）");
+                StartCoroutine(DelayedDestroy());
+            }
+            else if (photonView == null)
+            {
+                Debug.Log("[生命掉落] 本地对象直接销毁（名称RPC）");
+                SafeDestroy();
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[生命掉落] 对象已不活跃，跳过销毁协程（名称RPC）");
+            // 对象已不活跃，直接尝试销毁
+            SafeDestroy();
         }
     }
 

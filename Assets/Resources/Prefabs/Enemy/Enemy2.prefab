@@ -429,7 +429,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8055701219698055232}
-  - component: {fileID: 7811642364948964687}
+  - component: {fileID: 1392218104745259644}
   - component: {fileID: 482264000340433718}
   - component: {fileID: 2197157031007331533}
   - component: {fileID: 1573071171765298949}
@@ -452,14 +452,14 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 5931555679963693565}
   - {fileID: 3037513689830984169}
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7811642364948964687
+--- !u!114 &1392218104745259644
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -497,6 +497,7 @@ MonoBehaviour:
   wanderRadius: 5
   patrolSpeed: 1.5
   dropRateModifier: 1
+  difficultyConfig: {fileID: 0}
   difficultySettings:
     healthMultiplier: 1
     damageMultiplier: 1
@@ -637,7 +638,7 @@ MonoBehaviour:
   OwnershipTransfer: 0
   observableSearch: 2
   ObservedComponents:
-  - {fileID: 7811642364948964687}
+  - {fileID: 1392218104745259644}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
@@ -690,8 +691,8 @@ Transform:
   m_GameObject: {fileID: 6643483379214736604}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 7, y: 7, z: 1.4}
-  m_ConstrainProportionsScale: 1
+  m_LocalScale: {x: 7, y: 7, z: 1}
+  m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8055701219698055232}
   m_RootOrder: 0
@@ -805,7 +806,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8442857758109728999}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0.02, y: 0.02, z: 0.02}
   m_ConstrainProportionsScale: 1
