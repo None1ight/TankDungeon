@@ -1,13 +1,12 @@
 /// <summary>
-/// 高质量补间动画网络控制器
-/// 特点：以网络数据为准，补间动画保证流畅
+/// 高质量PhotonTransformView网络控制器
+/// 特点：完全依赖PhotonTransformView，简洁高效
 /// </summary>
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 using Cinemachine;
-using DG.Tweening;
 
 public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
 {
@@ -17,75 +16,54 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     public Camera playerCamera;
     public CinemachineBrain playerBrain;
     
-    [Header("🔄 同步模式设置")]
-    [Tooltip("true: 使用PhotonTransformView同步, false: 使用自定义DOTween补间同步")]
-    public bool usePhotonTransformView = false;
+    [Header("PhotonTransformView配置")]
+    [Tooltip("炮塔同步平滑时间")]
+    [Range(0.05f, 0.2f)]
+    public float turretSmoothTime = 0.1f;
+    [Tooltip("最大同步速度")]
+    [Range(10f, 30f)]
+    public float maxSyncSpeed = 20f;
     
-    [Header("📈 PhotonTransformView增强设置")]
-    [Tooltip("true: 使用增强的平滑插值替代原生线性插值")]
-    public bool useEnhancedPhotoTransform = true;
-    [Tooltip("平滑插值时间")]
-    [Range(0.01f, 0.2f)]
-    public float smoothTime = 0.05f;
-    [Tooltip("最大插值速度")]
-    [Range(5f, 50f)]
-    public float maxSpeed = 20f;
+    [Header("碰撞处理设置")]
+    [Tooltip("远程玩家的碰撞处理模式")]
+    public CollisionHandlingMode collisionMode = CollisionHandlingMode.Kinematic;
     
-    // 🚀 高性能同步参数 - 代码常量，不显示在Inspector
-    private const float SYNC_INTERVAL = 0.002f;          // 40Hz同步频率
-    private const float POSITION_THRESHOLD = 0.001f;     // 3mm位置阈值
-    private const float ROTATION_THRESHOLD = 0.05f;      // 0.15度旋转阈值
-    private const float TURRET_THRESHOLD = 0.1f;         // 0.2度炮塔阈值
+    /// <summary>
+    /// 碰撞处理模式
+    /// </summary>
+    public enum CollisionHandlingMode
+    {
+        [Tooltip("运动学模式：不受物理力影响，完全由网络同步控制")]
+        Kinematic,
+        [Tooltip("低摩擦模式：保留物理响应但降低摩擦和反弹")]
+        LowFriction,
+        [Tooltip("触发器模式：碰撞检测但无物理响应")]
+        Trigger
+    }
     
-    // 补间动画参数
-    private const float TWEEN_DURATION_BASE = 0.04f;     // 基础补间时长
-    private const float TWEEN_DURATION_MAX = 0.15f;      // 最大补间时长
-    private const float INSTANT_TELEPORT_DISTANCE = 3f;  // 瞬移距离阈值
-    private const float SMOOTH_FACTOR = 0.8f;            // 平滑因子
+    // �� 优化同步参数 - 平衡流畅度和性能
+    private const float TURRET_THRESHOLD = 2f;          // 炮塔角度阈值
+    private const float TURRET_SYNC_INTERVAL = 0.05f;   // 炮塔同步间隔
     
-    // 网络同步数据
-    private Vector3 networkPosition;
-    private Quaternion networkRotation;
+    // 网络同步数据 - 仅保留炮塔和状态
     private float networkTurretRotation;
     private bool networkIsAlive;
-    private Vector2 networkVelocity;
     
-    // 同步控制
-    private float lastSyncTime = 0f;
-    private Vector3 lastNetworkPosition;
-    private Quaternion lastNetworkRotation;
-    
-    // 🎨 DOTween补间动画系统
-    private Tweener positionTweener;
-    private Tweener rotationTweener;
-    private Tweener turretTweener;
-    private bool isAnimatingPosition = false;
-    private bool isAnimatingRotation = false;
-    private bool isAnimatingTurret = false;
+    // 炮塔同步控制
+    private float lastTurretSyncTime = 0f;
+    private float lastSyncedTurretAngle = 0f;
     private float lastReceiveTime;
-    
-    // 📈 增强PhotonTransformView插值变量
-    private Vector3 positionVelocity;
-    private float rotationVelocity;
     
     // 组件引用
     private PlayerController playerController;
-    private Rigidbody2D rb;
-    private PhotonTransformView photonTransformView;  // PhotonTransformView组件引用
+    private PhotonTransformView photonTransformView;
     private bool isLocalPlayer;
     public int networkPlayerID = -1;
 
     private void Awake()
     {
         playerController = GetComponent<PlayerController>();
-        rb = GetComponent<Rigidbody2D>();
         photonTransformView = GetComponent<PhotonTransformView>();
-        
-        // 初始化DOTween 
-        if (!usePhotonTransformView)
-        {
-            DOTween.Init(false, true, LogBehaviour.ErrorsOnly);
-        }
         
         if (photonView.IsMine)
         {
@@ -106,171 +84,17 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
             if (playerCamera != null) playerCamera.gameObject.SetActive(false);
             if (playerBrain != null) playerBrain.enabled = false;
             
-            // 🔄 根据模式初始化对应的同步系统
-            InitializeSyncSystem();
+            // 初始化PhotonTransformView同步系统
+            InitializePhotonTransformSystem();
         }
     }
 
     private void Update()
     {
-        if (isLocalPlayer)
+        if (!isLocalPlayer)
         {
-            HandleLocalPlayerSync();
-        }
-        else
-        {
-            // 🔄 根据模式选择远程玩家处理方式
-            if (usePhotonTransformView)
-            {
-                HandleRemotePlayerPhotonSync();
-            }
-            else
-            {
-                HandleRemotePlayerTween();
-            }
-        }
-    }
-
-    /// <summary>
-    /// 🔄 根据模式初始化对应的同步系统
-    /// </summary>
-    private void InitializeSyncSystem()
-    {
-        if (usePhotonTransformView)
-        {
-            InitializePhotonTransformSystem();
-        }
-        else
-        {
-            InitializeTweenSystem();
-        }
-    }
-
-    /// <summary>
-    /// 本地玩家高频同步处理
-    /// </summary>
-    private void HandleLocalPlayerSync()
-    {
-        // 🔄 只有在自定义模式下才发送RPC，PhotonTransformView模式由IPunObservable处理
-        if (!usePhotonTransformView && Time.time - lastSyncTime >= SYNC_INTERVAL)
-        {
-            SendOptimizedNetworkUpdate();
-            lastSyncTime = Time.time;
-        }
-    }
-
-    /// <summary>
-    /// PhotonTransformView模式下的远程玩家处理
-    /// </summary>
-    private void HandleRemotePlayerPhotonSync()
-    {
-        // 🎯 根据是否启用增强模式选择处理方式
-        if (useEnhancedPhotoTransform)
-        {
-            HandleEnhancedPhotonTransformSync();
-        }
-        
-        // 🎯 处理炮塔同步（两种模式都需要）
-        if (playerController.turret != null && Time.time - lastReceiveTime < 0.5f)
-        {
-            // 炮塔使用平滑插值
-            float currentTurretAngle = playerController.turret.rotation.eulerAngles.z;
-            float targetAngle = Mathf.SmoothDampAngle(currentTurretAngle, networkTurretRotation, 
-                ref rotationVelocity, smoothTime, playerController.turretRotationSpeed2);
-            playerController.turret.rotation = Quaternion.Euler(0, 0, targetAngle);
-        }
-    }
-
-    /// <summary>
-    /// 增强的PhotonTransform同步处理
-    /// </summary>
-    private void HandleEnhancedPhotonTransformSync()
-    {
-        if (photonTransformView == null) return;
-        
-        // 🚀 替代PhotonTransformView的原生插值，使用更流畅的SmoothDamp
-        // 禁用PhotonTransformView的自动更新，我们手动控制
-        
-        // 获取PhotonTransformView的目标位置和旋转
-        Vector3 targetPosition = GetPhotonTransformTargetPosition();
-        Quaternion targetRotation = GetPhotonTransformTargetRotation();
-        
-        // 使用SmoothDamp进行平滑插值
-        if (Vector3.Distance(transform.position, targetPosition) > 0.01f)
-        {
-            // 距离过远直接瞬移
-            if (Vector3.Distance(transform.position, targetPosition) > 5f)
-            {
-                transform.position = targetPosition;
-                positionVelocity = Vector3.zero;
-            }
-            else
-            {
-                // 平滑插值到目标位置
-                transform.position = Vector3.SmoothDamp(transform.position, targetPosition, 
-                    ref positionVelocity, smoothTime, maxSpeed);
-            }
-        }
-        
-        // 旋转平滑插值
-        if (Quaternion.Angle(transform.rotation, targetRotation) > 0.5f)
-        {
-            float currentAngle = transform.rotation.eulerAngles.z;
-            float targetAngle = targetRotation.eulerAngles.z;
-            float smoothAngle = Mathf.SmoothDampAngle(currentAngle, targetAngle, 
-                ref rotationVelocity, smoothTime, maxSpeed * 5f);
-            transform.rotation = Quaternion.Euler(0, 0, smoothAngle);
-        }
-    }
-
-    /// <summary>
-    /// 获取PhotonTransformView的目标位置
-    /// </summary>
-    private Vector3 GetPhotonTransformTargetPosition()
-    {
-        // 通过反射获取PhotonTransformView的m_NetworkPosition
-        if (photonTransformView != null)
-        {
-            var field = typeof(PhotonTransformView).GetField("m_NetworkPosition", 
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            if (field != null)
-            {
-                return (Vector3)field.GetValue(photonTransformView);
-            }
-        }
-        return networkPosition; // 备用方案
-    }
-
-    /// <summary>
-    /// 获取PhotonTransformView的目标旋转
-    /// </summary>
-    private Quaternion GetPhotonTransformTargetRotation()
-    {
-        // 通过反射获取PhotonTransformView的m_NetworkRotation
-        if (photonTransformView != null)
-        {
-            var field = typeof(PhotonTransformView).GetField("m_NetworkRotation", 
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            if (field != null)
-            {
-                return (Quaternion)field.GetValue(photonTransformView);
-            }
-        }
-        return networkRotation; // 备用方案
-    }
-
-    /// <summary>
-    /// 自定义DOTween模式下的远程玩家处理
-    /// </summary>
-    private void HandleRemotePlayerTween()
-    {
-        // 🎨 补间动画系统完全接管，这里只做状态监控
-        // 所有动画都由接收网络数据时触发的DOTween完成
-        
-        // 可选：添加超时检测，防止网络断开时玩家卡住
-        if (Time.time - lastReceiveTime > 1f)
-        {
-            // 网络超时，可以添加一些处理逻辑
+            // 远程玩家只需要处理炮塔同步
+            HandleRemoteTurretSync();
         }
     }
 
@@ -281,420 +105,199 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     {
         if (photonTransformView != null)
         {
-            // 🚀 优化PhotonTransformView配置
-            photonTransformView.m_SynchronizePosition = true;
-            photonTransformView.m_SynchronizeRotation = true;
-            photonTransformView.m_SynchronizeScale = false;
-            photonTransformView.m_UseLocal = false; // 使用世界坐标，更准确
-            
-            // 📈 如果启用增强模式，禁用PhotonTransformView的自动更新
-            if (useEnhancedPhotoTransform)
-            {
-                photonTransformView.enabled = false; // 禁用原生更新，我们手动控制
-                Debug.Log($"PhotonTransformView增强模式已启用 - 玩家 {networkPlayerID}");
-            }
-            else
-            {
-                Debug.Log($"PhotonTransformView原生模式已启用 - 玩家 {networkPlayerID}");
-            }
-            
-            // 🔧 诊断PhotonNetwork设置
-            DiagnosePhotonNetworkSettings();
+            // 🚀 启用PhotonTransformView并优化配置
+            ConfigurePhotonTransformView(photonTransformView);
         }
         else
         {
-            Debug.LogWarning($"PhotonTransformView组件未找到 - 玩家 {networkPlayerID}");
+            Debug.LogError($"PhotonTransformView组件未找到 - 玩家 {networkPlayerID}，请添加该组件！");
         }
         
-        // 初始化炮塔数据
+        // 🔧 配置远程玩家的物理属性，避免碰撞震动
+        ConfigureRemotePlayerPhysics();
+        
+        // 初始化数据
         networkTurretRotation = 0f;
         lastReceiveTime = Time.time;
-        
-        // 🎯 优化PhotonNetwork参数以提升PhotonTransformView效果
-        OptimizePhotonNetworkForTransformView();
     }
 
     /// <summary>
-    /// 为PhotonTransformView优化PhotonNetwork参数
+    /// 配置远程玩家的物理属性，解决碰撞震动问题
     /// </summary>
-    private void OptimizePhotonNetworkForTransformView()
+    private void ConfigureRemotePlayerPhysics()
     {
-        // 🚀 提高PhotonNetwork的发送频率，改善PhotonTransformView效果
-        if (PhotonNetwork.SendRate < 30)
+        var rb = GetComponent<Rigidbody2D>();
+        var colliders = GetComponents<Collider2D>();
+        
+        switch (collisionMode)
         {
-            PhotonNetwork.SendRate = 30; // 30Hz发送频率
-            Debug.Log($"PhotonNetwork.SendRate 已优化为: {PhotonNetwork.SendRate}Hz");
-        }
-        
-        if (PhotonNetwork.SerializationRate < 20)
-        {
-            PhotonNetwork.SerializationRate = 20; // 20Hz序列化频率
-            Debug.Log($"PhotonNetwork.SerializationRate 已优化为: {PhotonNetwork.SerializationRate}Hz");
-        }
-    }
-
-    /// <summary>
-    /// 诊断PhotonNetwork设置
-    /// </summary>
-    private void DiagnosePhotonNetworkSettings()
-    {
-        Debug.Log("=== PhotonTransformView 诊断信息 ===");
-        Debug.Log($"PhotonNetwork.SendRate: {PhotonNetwork.SendRate}Hz (建议: ≥30Hz)");
-        Debug.Log($"PhotonNetwork.SerializationRate: {PhotonNetwork.SerializationRate}Hz (建议: ≥20Hz)");
-        Debug.Log($"网络延迟: {PhotonNetwork.GetPing()}ms");
-        Debug.Log($"帧率: {(int)(1f/Time.deltaTime)}FPS");
-        
-        // 检查可能的问题
-        if (PhotonNetwork.SendRate < 20)
-        {
-            Debug.LogWarning("⚠️ PhotonNetwork.SendRate过低，可能导致同步卡顿");
-        }
-        
-        if (PhotonNetwork.SerializationRate < 15)
-        {
-            Debug.LogWarning("⚠️ PhotonNetwork.SerializationRate过低，可能导致插值不够流畅");
-        }
-        
-        if (PhotonNetwork.GetPing() > 100)
-        {
-            Debug.LogWarning("⚠️ 网络延迟较高，可能影响同步效果");
-        }
-    }
-
-    /// <summary>
-    /// 初始化自定义DOTween补间动画系统
-    /// </summary>
-    private void InitializeTweenSystem()
-    {
-        networkPosition = transform.position;
-        networkRotation = transform.rotation;
-        networkTurretRotation = 0f;
-        lastReceiveTime = Time.time;
-        
-        // 确保所有动画状态为false
-        isAnimatingPosition = false;
-        isAnimatingRotation = false;
-        isAnimatingTurret = false;
-        
-        Debug.Log($"DOTween补间模式已启用 - 玩家 {networkPlayerID}");
-    }
-
-    /// <summary>
-    /// 优化的网络更新 - 极小阈值，高响应
-    /// </summary>
-    private void SendOptimizedNetworkUpdate()
-    {
-        // 使用极小阈值检查变化
-        bool positionChanged = Vector3.Distance(transform.position, lastNetworkPosition) > POSITION_THRESHOLD;
-        bool rotationChanged = Quaternion.Angle(transform.rotation, lastNetworkRotation) > ROTATION_THRESHOLD;
-        bool turretChanged = GetTurretAngleChange() > TURRET_THRESHOLD;
-        bool statusChanged = playerController.isAlive != networkIsAlive;
-        
-        // 移动检查 - 让移动更敏感
-        bool isMoving = rb != null && rb.velocity.magnitude > 0.05f;
-        
-        // 宽松的同步条件
-        if (positionChanged || rotationChanged || turretChanged || statusChanged || isMoving)
-        {
-            // 发送网络更新
-            photonView.RPC("SyncPlayerState", RpcTarget.Others, 
-                transform.position, 
-                transform.rotation.eulerAngles.z,
-                GetCurrentTurretAngle(),
-                playerController.isAlive,
-                rb != null ? rb.velocity : Vector2.zero);
-            
-            // 更新缓存
-            lastNetworkPosition = transform.position;
-            lastNetworkRotation = transform.rotation;
-            networkIsAlive = playerController.isAlive;
-        }
-    }
-
-    /// <summary>
-    /// 接收远程玩家状态同步 - 双模式处理
-    /// </summary>
-    [PunRPC]
-    private void SyncPlayerState(Vector3 position, float rotation, float turretRotation, bool isAlive, Vector2 velocity)
-    {
-        if (!isLocalPlayer)
-        {
-            // 🔄 根据模式处理同步数据
-            if (usePhotonTransformView)
-            {
-                // PhotonTransformView模式：只处理炮塔和状态，位置旋转由PhotonTransformView处理
-                networkTurretRotation = turretRotation;
-                networkIsAlive = isAlive;
-                lastReceiveTime = Time.time;
-            }
-            else
-            {
-                // 自定义模式：处理所有数据并启动补间动画
-                networkPosition = position;
-                networkRotation = Quaternion.Euler(0, 0, rotation);
-                networkTurretRotation = turretRotation;
-                networkIsAlive = isAlive;
-                networkVelocity = velocity;
-                lastReceiveTime = Time.time;
+            case CollisionHandlingMode.Kinematic:
+                ConfigureKinematicMode(rb, colliders);
+                break;
                 
-                // 🎨 启动高质量补间动画
-                StartSmoothTweenAnimations();
-            }
-            
-            // 🎯 两种模式都需要处理状态变化
-            if (playerController.isAlive != isAlive)
+            case CollisionHandlingMode.LowFriction:
+                ConfigureLowFrictionMode(rb, colliders);
+                break;
+                
+            case CollisionHandlingMode.Trigger:
+                ConfigureTriggerMode(rb, colliders);
+                break;
+        }
+    }
+    
+    /// <summary>
+    /// 配置运动学模式：最佳防震动效果
+    /// </summary>
+    private void ConfigureKinematicMode(Rigidbody2D rb, Collider2D[] colliders)
+    {
+        if (rb != null)
+        {
+            rb.isKinematic = true;  // 不受物理力影响，完全由网络同步控制
+        }
+    }
+    
+    /// <summary>
+    /// 配置低摩擦模式：保留物理响应但减少震动
+    /// </summary>
+    private void ConfigureLowFrictionMode(Rigidbody2D rb, Collider2D[] colliders)
+    {
+        if (rb != null)
+        {
+            rb.isKinematic = false;
+            rb.drag = 15f;          // 高阻力，快速停止非网络运动
+            rb.angularDrag = 15f;   // 高角阻力
+            rb.mass = 10f;          // 增加质量，减少被推动
+        }
+        
+        // 设置低摩擦物理材质
+        foreach (var col in colliders)
+        {
+            if (col != null)
             {
-                playerController.isAlive = isAlive;
-                if (!isAlive)
-                {
-                    playerController.Die();
-                    if (!usePhotonTransformView)
-                    {
-                        // 只有DOTween模式需要停止动画
-                        StopAllTweens();
-                    }
-                }
+                PhysicsMaterial2D lowFrictionMaterial = new PhysicsMaterial2D("RemotePlayerLowFriction");
+                lowFrictionMaterial.friction = 0.1f;
+                lowFrictionMaterial.bounciness = 0f;
+                col.sharedMaterial = lowFrictionMaterial;
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 配置触发器模式：碰撞检测但无物理响应
+    /// </summary>
+    private void ConfigureTriggerMode(Rigidbody2D rb, Collider2D[] colliders)
+    {
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+        }
+        
+        // 设置所有碰撞体为触发器
+        foreach (var col in colliders)
+        {
+            if (col != null)
+            {
+                col.isTrigger = true;
             }
         }
     }
 
     /// <summary>
-    /// 启动流畅的补间动画
+    /// 配置PhotonTransformView的最佳设置 - 静态方法供外部调用
     /// </summary>
-    private void StartSmoothTweenAnimations()
+    /// <param name="ptv">PhotonTransformView组件</param>
+    public static void ConfigurePhotonTransformView(PhotonTransformView ptv)
     {
-        // 🎨 位置补间动画
-        AnimatePosition();
+        if (ptv == null) return;
         
-        // 🎨 旋转补间动画
-        AnimateRotation();
+        // 🎯 基础同步设置
+        ptv.enabled = true;
+        ptv.m_SynchronizePosition = true;
+        ptv.m_SynchronizeRotation = true;
+        ptv.m_SynchronizeScale = false;
+        ptv.m_UseLocal = false;
         
-        // 🎨 炮塔补间动画
-        AnimateTurret();
-    }
-
-    /// <summary>
-    /// 位置补间动画 - 智能计算动画时长
-    /// </summary>
-    private void AnimatePosition()
-    {
-        float distance = Vector3.Distance(transform.position, networkPosition);
-        
-        // 距离过远直接瞬移
-        if (distance > INSTANT_TELEPORT_DISTANCE)
+        // 🚀 性能优化设置（如果使用PhotonTransformViewClassic）
+        var classic = ptv.GetComponent<PhotonTransformViewClassic>();
+        if (classic != null)
         {
-            StopPositionTween();
-            transform.position = networkPosition;
-            return;
+            // 位置同步优化
+            classic.m_PositionModel.SynchronizeEnabled = true;
+            classic.m_PositionModel.TeleportEnabled = true;
+            classic.m_PositionModel.TeleportIfDistanceGreaterThan = 3f;
+            
+            // 旋转同步优化
+            classic.m_RotationModel.SynchronizeEnabled = true;
+            
+            // 禁用缩放同步
+            classic.m_ScaleModel.SynchronizeEnabled = false;
+            
         }
-        
-        // 距离很小则跳过动画
-        if (distance < 0.01f)
+    }
+
+    /// <summary>
+    /// 编辑器辅助方法：为当前对象配置PhotonTransformView
+    /// </summary>
+    [ContextMenu("配置PhotonTransformView最佳设置")]
+    public void ConfigureMyPhotonTransformView()
+    {
+        var ptv = GetComponent<PhotonTransformView>();
+        if (ptv != null)
         {
-            return;
+            ConfigurePhotonTransformView(ptv);
         }
-        
-        // 🎨 计算智能动画时长
-        float tweenDuration = CalculateSmartDuration(distance, networkVelocity.magnitude);
-        
-        // 停止之前的位置动画
-        StopPositionTween();
-        
-        // 启动新的位置动画
-        positionTweener = transform.DOMove(networkPosition, tweenDuration)
-            .SetEase(Ease.OutQuad)
-            .OnStart(() => isAnimatingPosition = true)
-            .OnComplete(() => isAnimatingPosition = false)
-            .OnKill(() => isAnimatingPosition = false);
-    }
-
-    /// <summary>
-    /// 旋转补间动画
-    /// </summary>
-    private void AnimateRotation()
-    {
-        float angle = Quaternion.Angle(transform.rotation, networkRotation);
-        
-        // 角度很小则跳过动画
-        if (angle < 0.5f) return;
-        
-        // 计算动画时长
-        float tweenDuration = Mathf.Clamp(angle / 180f * TWEEN_DURATION_MAX, TWEEN_DURATION_BASE, TWEEN_DURATION_MAX);
-        
-        // 停止之前的旋转动画
-        StopRotationTween();
-        
-        // 启动新的旋转动画
-        rotationTweener = transform.DORotateQuaternion(networkRotation, tweenDuration)
-            .SetEase(Ease.OutSine)
-            .OnStart(() => isAnimatingRotation = true)
-            .OnComplete(() => isAnimatingRotation = false)
-            .OnKill(() => isAnimatingRotation = false);
-    }
-
-    /// <summary>
-    /// 炮塔补间动画
-    /// </summary>
-    private void AnimateTurret()
-    {
-        if (playerController.turret == null) return;
-        
-        float currentAngle = playerController.turret.rotation.eulerAngles.z;
-        float targetAngle = networkTurretRotation;
-        float angleDiff = Mathf.Abs(Mathf.DeltaAngle(currentAngle, targetAngle));
-        
-        // 角度很小则跳过动画
-        if (angleDiff < 1f) return;
-        
-        // 计算动画时长
-        float tweenDuration = Mathf.Clamp(angleDiff / 180f * TWEEN_DURATION_MAX, TWEEN_DURATION_BASE * 0.8f, TWEEN_DURATION_MAX * 0.8f);
-        
-        // 停止之前的炮塔动画
-        StopTurretTween();
-        
-        // 启动新的炮塔动画
-        Quaternion targetRotation = Quaternion.Euler(0, 0, targetAngle);
-        turretTweener = playerController.turret.DORotateQuaternion(targetRotation, tweenDuration)
-            .SetEase(Ease.OutCubic)
-            .OnStart(() => isAnimatingTurret = true)
-            .OnComplete(() => isAnimatingTurret = false)
-            .OnKill(() => isAnimatingTurret = false);
-    }
-
-    /// <summary>
-    /// 智能计算补间动画时长
-    /// </summary>
-    private float CalculateSmartDuration(float distance, float velocity)
-    {
-        // 基于距离和速度计算最优动画时长
-        float baseDuration = TWEEN_DURATION_BASE;
-        
-        // 距离因子
-        float distanceFactor = Mathf.Clamp(distance / 2f, 0.5f, 2f);
-        
-        // 速度因子 - 高速移动时使用更快的动画
-        float velocityFactor = velocity > 3f ? 0.7f : 1f;
-        
-        float finalDuration = baseDuration * distanceFactor * velocityFactor;
-        return Mathf.Clamp(finalDuration, TWEEN_DURATION_BASE, TWEEN_DURATION_MAX);
-    }
-
-    /// <summary>
-    /// 停止位置动画
-    /// </summary>
-    private void StopPositionTween()
-    {
-        if (positionTweener != null && positionTweener.IsActive())
+        else
         {
-            positionTweener.Kill();
+            Debug.LogError("未找到PhotonTransformView组件，请先添加该组件");
         }
-        isAnimatingPosition = false;
     }
 
     /// <summary>
-    /// 停止旋转动画
+    /// 远程玩家炮塔同步处理 - 简化版本
     /// </summary>
-    private void StopRotationTween()
+    private void HandleRemoteTurretSync()
     {
-        if (rotationTweener != null && rotationTweener.IsActive())
+        // 🎯 处理炮塔同步（PhotonTransformView处理位置旋转）
+        if (playerController.turret != null && Time.time - lastReceiveTime < 0.5f)
         {
-            rotationTweener.Kill();
+            float currentTurretAngle = playerController.turret.rotation.eulerAngles.z;
+            float angleDiff = Mathf.DeltaAngle(currentTurretAngle, networkTurretRotation);
+            
+            // 🚀 自适应插值速度：角度差越大，插值越快
+            float adaptiveSpeed = Mathf.Lerp(8f, 18f, Mathf.Abs(angleDiff) / 180f);
+            
+            // 🎯 平滑插值到目标角度
+            float targetAngle = Mathf.LerpAngle(currentTurretAngle, networkTurretRotation, 
+                Time.deltaTime * adaptiveSpeed);
+            playerController.turret.rotation = Quaternion.Euler(0, 0, targetAngle);
         }
-        isAnimatingRotation = false;
     }
 
     /// <summary>
-    /// 停止炮塔动画
-    /// </summary>
-    private void StopTurretTween()
-    {
-        if (turretTweener != null && turretTweener.IsActive())
-        {
-            turretTweener.Kill();
-        }
-        isAnimatingTurret = false;
-    }
-
-    /// <summary>
-    /// 停止所有补间动画
-    /// </summary>
-    private void StopAllTweens()
-    {
-        StopPositionTween();
-        StopRotationTween();
-        StopTurretTween();
-    }
-
-    /// <summary>
-    /// 获取当前炮塔角度
-    /// </summary>
-    private float GetCurrentTurretAngle()
-    {
-        return playerController.turret != null ? playerController.turret.rotation.eulerAngles.z : 0f;
-    }
-
-    /// <summary>
-    /// 获取炮塔角度变化
-    /// </summary>
-    private float GetTurretAngleChange()
-    {
-        float currentAngle = GetCurrentTurretAngle();
-        return Mathf.Abs(Mathf.DeltaAngle(currentAngle, networkTurretRotation));
-    }
-
-    /// <summary>
-    /// IPunObservable实现 - 双模式同步方案
+    /// IPunObservable实现 - 简化版本，只同步炮塔和状态
     /// </summary>
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
         {
-            // 🔄 本地玩家发送数据（两种模式都需要）
-            if (usePhotonTransformView)
-            {
-                // PhotonTransformView模式：只发送炮塔和状态，位置旋转由PhotonTransformView处理
-                stream.SendNext(GetCurrentTurretAngle());
-                stream.SendNext(playerController.isAlive);
-            }
-            else
-            {
-                // 自定义模式：发送完整数据
-                stream.SendNext(transform.position);
-                stream.SendNext(transform.rotation.eulerAngles.z);
-                stream.SendNext(GetCurrentTurretAngle());
-                stream.SendNext(playerController.isAlive);
-                stream.SendNext(rb != null ? rb.velocity : Vector2.zero);
-            }
+            // 本地玩家发送数据 - 仅发送炮塔和状态（位置由PhotonTransformView处理）
+            stream.SendNext(GetCurrentTurretAngle());
+            stream.SendNext(playerController.isAlive);
         }
         else
         {
-            // 🔄 远程玩家接收数据（根据模式处理）
-            if (usePhotonTransformView)
-            {
-                // PhotonTransformView模式：只接收炮塔和状态
-                float turretRotation = (float)stream.ReceiveNext();
-                bool isAlive = (bool)stream.ReceiveNext();
-                
-                UpdatePhotonTransformFromNetwork(turretRotation, isAlive);
-            }
-            else
-            {
-                // 自定义模式：接收完整数据并启动补间动画
-                Vector3 newPosition = (Vector3)stream.ReceiveNext();
-                float rotation = (float)stream.ReceiveNext();
-                float turretRotation = (float)stream.ReceiveNext();
-                bool isAlive = (bool)stream.ReceiveNext();
-                Vector2 velocity = (Vector2)stream.ReceiveNext();
-                
-                UpdateTweenFromNetwork(newPosition, rotation, turretRotation, isAlive, velocity);
-            }
+            // 远程玩家接收数据
+            float turretRotation = (float)stream.ReceiveNext();
+            bool isAlive = (bool)stream.ReceiveNext();
+            
+            UpdateNetworkData(turretRotation, isAlive);
         }
     }
 
     /// <summary>
-    /// PhotonTransformView模式下的网络数据更新
+    /// 更新网络数据 - 简化版本
     /// </summary>
-    private void UpdatePhotonTransformFromNetwork(float turretRotation, bool isAlive)
+    private void UpdateNetworkData(float turretRotation, bool isAlive)
     {
         if (isLocalPlayer) return;
         
@@ -715,40 +318,11 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     }
 
     /// <summary>
-    /// 自定义DOTween模式下的网络数据更新
+    /// 获取当前炮塔角度
     /// </summary>
-    private void UpdateTweenFromNetwork(Vector3 position, float rotation, float turretRotation, bool isAlive, Vector2 velocity)
+    private float GetCurrentTurretAngle()
     {
-        if (isLocalPlayer) return;
-        
-        // 更新网络目标
-        networkPosition = position;
-        networkRotation = Quaternion.Euler(0, 0, rotation);
-        networkTurretRotation = turretRotation;
-        networkIsAlive = isAlive;
-        networkVelocity = velocity;
-        lastReceiveTime = Time.time;
-        
-        // 🎨 启动补间动画
-        StartSmoothTweenAnimations();
-        
-        // 状态处理
-        if (playerController.isAlive != isAlive)
-        {
-            playerController.isAlive = isAlive;
-            if (!isAlive)
-            {
-                playerController.Die();
-                StopAllTweens();
-            }
-        }
-    }
-
-    // 清理DOTween动画
-    private void OnDestroy()
-    {
-        StopAllTweens();
-        DOTween.Kill(transform);
+        return playerController.turret != null ? playerController.turret.rotation.eulerAngles.z : 0f;
     }
 
     /// <summary>
@@ -756,23 +330,123 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     /// </summary>
     public string GetNetworkStatus()
     {
-        string modeText;
-        if (usePhotonTransformView)
-        {
-            modeText = useEnhancedPhotoTransform ? "PhotonTransformView增强" : "PhotonTransformView原生";
-        }
-        else
-        {
-            modeText = "DOTween补间";
-        }
-        
         if (isLocalPlayer)
         {
-            return $"本地玩家 {networkPlayerID} - {modeText}模式";
+            return $"本地玩家 {networkPlayerID} - PhotonTransformView模式";
         }
         else
         {
-            return $"远程玩家 {networkPlayerID} - {modeText}模式";
+            return $"远程玩家 {networkPlayerID} - PhotonTransformView模式";
         }
+    }
+    
+    /// <summary>
+    /// 调试方法：显示优化后的同步状态
+    /// </summary>
+    [ContextMenu("显示同步状态")]
+    public void ShowSyncStatus()
+    {
+        Debug.Log("=== 简化网络同步状态 ===");
+        Debug.Log($"玩家: {networkPlayerID} ({(isLocalPlayer ? "本地" : "远程")})");
+        Debug.Log($"同步模式: PhotonTransformView (简化版)");
+        Debug.Log($"网络设置: SendRate={PhotonNetwork.SendRate}Hz, SerializationRate={PhotonNetwork.SerializationRate}Hz");
+        Debug.Log($"PhotonTransformView状态: {photonTransformView?.enabled}");
+        
+        if (!isLocalPlayer)
+        {
+            float timeSinceLastData = Time.time - lastReceiveTime;
+            Debug.Log($"最后接收数据: {timeSinceLastData:F2}秒前");
+            Debug.Log($"炮塔目标角度: {networkTurretRotation:F1}°");
+        }
+        
+        Debug.Log("=== 简化优化完成 ===");
+    }
+
+    /// <summary>
+    /// 调试位置同步状态
+    /// </summary>
+    [ContextMenu("调试位置同步状态")]
+    public void DebugPositionSync()
+    {
+        Debug.Log("=== 位置同步调试信息 ===");
+        Debug.Log($"当前位置: {transform.position}");
+        Debug.Log($"网络延迟: {PhotonNetwork.GetPing()}ms");
+        Debug.Log($"最后接收时间: {Time.time - lastReceiveTime}秒前");
+        Debug.Log($"PhotonTransformView启用: {photonTransformView?.enabled}");
+        Debug.Log("位置同步完全由PhotonTransformView处理，无自定义预测");
+    }
+
+    /// <summary>
+    /// 调试碰撞配置状态
+    /// </summary>
+    [ContextMenu("调试碰撞配置")]
+    public void DebugCollisionConfig()
+    {
+        Debug.Log("=== 碰撞配置调试信息 ===");
+        Debug.Log($"玩家: {networkPlayerID} ({(isLocalPlayer ? "本地" : "远程")})");
+        Debug.Log($"碰撞模式: {collisionMode}");
+        
+        var rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            Debug.Log($"Rigidbody2D状态:");
+            Debug.Log($"  isKinematic: {rb.isKinematic}");
+            Debug.Log($"  mass: {rb.mass}");
+            Debug.Log($"  drag: {rb.drag}");
+            Debug.Log($"  angularDrag: {rb.angularDrag}");
+        }
+        
+        var colliders = GetComponents<Collider2D>();
+        Debug.Log($"碰撞体数量: {colliders.Length}");
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            var col = colliders[i];
+            if (col != null)
+            {
+                Debug.Log($"  Collider {i}: isTrigger={col.isTrigger}, material={col.sharedMaterial?.name ?? "null"}");
+            }
+        }
+        
+        Debug.Log("=== 碰撞调试完成 ===");
+    }
+
+    /// <summary>
+    /// 运行时切换碰撞模式（用于测试）
+    /// </summary>
+    /// <param name="newMode">新的碰撞模式</param>
+    public void SwitchCollisionMode(CollisionHandlingMode newMode)
+    {
+        if (!isLocalPlayer)
+        {
+            collisionMode = newMode;
+            ConfigureRemotePlayerPhysics();
+        }
+    }
+
+    /// <summary>
+    /// 快捷方法：切换到运动学模式
+    /// </summary>
+    [ContextMenu("切换到运动学模式")]
+    public void SwitchToKinematic()
+    {
+        SwitchCollisionMode(CollisionHandlingMode.Kinematic);
+    }
+
+    /// <summary>
+    /// 快捷方法：切换到低摩擦模式
+    /// </summary>
+    [ContextMenu("切换到低摩擦模式")]
+    public void SwitchToLowFriction()
+    {
+        SwitchCollisionMode(CollisionHandlingMode.LowFriction);
+    }
+
+    /// <summary>
+    /// 快捷方法：切换到触发器模式
+    /// </summary>
+    [ContextMenu("切换到触发器模式")]
+    public void SwitchToTrigger()
+    {
+        SwitchCollisionMode(CollisionHandlingMode.Trigger);
     }
 } 

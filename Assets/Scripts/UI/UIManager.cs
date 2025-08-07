@@ -89,7 +89,7 @@ public partial class UIManager : MonoBehaviour
         if (gameOverMainMenuButton != null)
             gameOverMainMenuButton.onClick.AddListener(OnBackMainMenuClicked);
 
-        if(!winQuitButton)
+        if (winQuitButton != null)
             winQuitButton.onClick.AddListener(OnGameOverQuitClicked);
         
         // 设置滑块事件
@@ -208,7 +208,79 @@ public partial class UIManager : MonoBehaviour
     public void ShowVictory()
     {
         HideAllPanels();
-        if (victoryPanel != null) victoryPanel.SetActive(true);
+        if (victoryPanel != null) 
+        {
+            victoryPanel.SetActive(true);
+            
+            // 设置下一关按钮的权限
+            SetNextLevelButtonPermission();
+        }
+    }
+    
+    /// <summary>
+    /// 设置下一关按钮的权限（房主专用）
+    /// </summary>
+    private void SetNextLevelButtonPermission()
+    {
+        if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
+        {
+            bool isMasterClient = PhotonNetwork.IsMasterClient;
+            
+            // 设置按钮交互性
+            if (nextLevelButton != null)
+            {
+                nextLevelButton.interactable = isMasterClient;
+                
+                // 设置按钮颜色（房主正常，非房主灰色）
+                var colors = nextLevelButton.colors;
+                colors.normalColor = isMasterClient ? Color.white : Color.gray;
+                colors.highlightedColor = isMasterClient ? new Color(0.9f, 0.9f, 0.9f) : Color.gray;
+                colors.selectedColor = isMasterClient ? new Color(0.8f, 0.8f, 0.8f) : Color.gray;
+                nextLevelButton.colors = colors;
+            }
+            
+            // 非房主显示等待面板
+            if (!isMasterClient)
+            {
+                if (waitingForHostPanel != null)
+                {
+                    waitingForHostPanel.SetActive(true);
+                }
+                
+                if (waitingStatusText != null)
+                {
+                    waitingStatusText.text = "等待房主操作。。。";
+                    waitingStatusText.color = Color.yellow;
+                }
+            }
+            else
+            {
+                // 房主隐藏等待面板
+                if (waitingForHostPanel != null)
+                {
+                    waitingForHostPanel.SetActive(false);
+                }
+            }
+        }
+        else
+        {
+            // 单人模式：正常显示
+            if (nextLevelButton != null)
+            {
+                nextLevelButton.interactable = true;
+                var colors = nextLevelButton.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = new Color(0.9f, 0.9f, 0.9f);
+                colors.selectedColor = new Color(0.8f, 0.8f, 0.8f);
+                nextLevelButton.colors = colors;
+            }
+            
+            // 单人模式隐藏等待面板
+            if (waitingForHostPanel != null)
+            {
+                waitingForHostPanel.SetActive(false);
+            }
+        }
     }
     
     /// <summary>
@@ -366,6 +438,28 @@ public partial class UIManager : MonoBehaviour
     
     private void OnNextLevelClicked()
     {
+        // 多人模式下检查房主权限
+        if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
+        {
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                Debug.LogWarning("只有房主可以进入下一关");
+                
+                // 显示等待面板
+                if (waitingForHostPanel != null)
+                {
+                    waitingForHostPanel.SetActive(true);
+                }
+                
+                if (waitingStatusText != null)
+                {
+                    waitingStatusText.text = "等待房主操作。。。";
+                    waitingStatusText.color = Color.red;
+                }
+                return;
+            }
+        }
+        
         GameManager.Instance?.LoadNextLevel();
         ShowGameUI();
     }
