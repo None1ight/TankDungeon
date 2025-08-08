@@ -1,7 +1,3 @@
-/// <summary>
-/// 高质量PhotonTransformView网络控制器
-/// 特点：完全依赖PhotonTransformView，简洁高效
-/// </summary>
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -50,8 +46,6 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
     private bool networkIsAlive;
     
     // 炮塔同步控制
-    private float lastTurretSyncTime = 0f;
-    private float lastSyncedTurretAngle = 0f;
     private float lastReceiveTime;
     
     // 组件引用

@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &756582529424980671
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 756582529424980657}
+  - component: {fileID: 756582529424980656}
+  m_Layer: 0
+  m_Name: DungenGenerator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &756582529424980657
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 756582529424980671}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &756582529424980656
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 756582529424980671}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22c50d5913b974ff78ec5fdf576d91a5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  roomPrefabs:
+  - {fileID: 8602314147187262509, guid: 9fed9b28b6c12440c9599bdea3c773d9, type: 3}
+  - {fileID: 8602314147187262509, guid: 1a5cb6edebc8a49a4826444c26af85ba, type: 3}
+  - {fileID: 8602314147187262509, guid: 2ec754081815c43e2b48eb7f06adf238, type: 3}
+  - {fileID: 8602314147187262509, guid: d153b399e59cd4ff69a495d9834a3feb, type: 3}
+  - {fileID: 8602314147187262509, guid: 2e79e213db63649ee8976e455f8436d5, type: 3}
+  - {fileID: 8602314147187262509, guid: adec70d0b2fa34df1860aa7d65f7c41b, type: 3}
+  - {fileID: 8602314147187262509, guid: 1ab813ec9af6543eca2a41d39c66d6c3, type: 3}
+  - {fileID: 8602314147187262509, guid: 2c28640d82458414bbb8803bfb1b3440, type: 3}
+  - {fileID: 8602314147187262509, guid: e89a407876d424798ac880bc4900b39e, type: 3}
+  - {fileID: 8602314147187262509, guid: b2e99abda00f34d5e9ca9a6b77549c15, type: 3}
+  - {fileID: 8602314147187262509, guid: f290e83c36c6947609d264d09fa500fe, type: 3}
+  - {fileID: 8602314147187262509, guid: a3320deb820834fc9bae2fdc88e619fc, type: 3}
+  - {fileID: 8602314147187262509, guid: a4f6845ce91da4d339efa1236b6726fc, type: 3}
+  - {fileID: 8602314147187262509, guid: f110a01cb13ae4edca4ab14272676662, type: 3}
+  - {fileID: 8602314147187262509, guid: f7a3b5f3e50e64077be7f0f49d5c8561, type: 3}
+  - {fileID: 8602314147187262509, guid: 5c6e44ae27b2742b6b3ad3e8e8ae1177, type: 3}
+  roomCount: 17
+  roomSizeDrawGizmos: {x: 30, y: 16}
+  roomSpacing: 40
+  cameraTransitionTime: 1

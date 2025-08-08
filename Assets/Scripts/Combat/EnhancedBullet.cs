@@ -29,7 +29,7 @@ public class EnhancedBullet : Bullet
     
     private BulletModifierSystem.BulletModifiers modifiers;
     private int enhancedOwnerID;
-    private float timeAlive = 0f;
+    private float enhancedTimeAlive = 0f; // 重命名避免与基类字段冲突
     
     /// <summary>
     /// 增强初始化方法
@@ -140,8 +140,8 @@ public class EnhancedBullet : Bullet
     private void Update()
     {
         // 处理生命周期（复制基类逻辑）
-        timeAlive += Time.deltaTime;
-        if (timeAlive >= lifetime)
+        enhancedTimeAlive += Time.deltaTime;
+        if (enhancedTimeAlive >= lifetime)
         {
             DestroyBullet();
         }

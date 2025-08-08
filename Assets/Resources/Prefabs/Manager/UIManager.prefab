@@ -1,0 +1,188 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &928097519207831323
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 928097519207831322}
+  - component: {fileID: 928097519207831325}
+  - component: {fileID: 928097519207831324}
+  - component: {fileID: 928097519207831326}
+  - component: {fileID: 928097519207786721}
+  - component: {fileID: 928097519207831327}
+  m_Layer: 0
+  m_Name: UIManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &928097519207831322
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 928097519207831323}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &928097519207831325
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 928097519207831323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33e8dac2899134e6db9a40c83c38c222, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  mainMenuPanel: {fileID: 0}
+  startGameButton: {fileID: 0}
+  multiplayerButton: {fileID: 0}
+  settingsButton: {fileID: 0}
+  quitButton: {fileID: 0}
+  gameUIPanel: {fileID: 0}
+  healthBar: {fileID: 0}
+  coinNumText: {fileID: 0}
+  pausePanel: {fileID: 0}
+  pauseButton: {fileID: 0}
+  resumeButton: {fileID: 0}
+  mainMenuButton: {fileID: 0}
+  gameOverPanel: {fileID: 0}
+  victoryPanel: {fileID: 0}
+  nextLevelButton: {fileID: 0}
+  winQuitButton: {fileID: 0}
+  gameOverQuitButton: {fileID: 0}
+  gameOverMainMenuButton: {fileID: 0}
+  waitingForHostPanel: {fileID: 0}
+  waitingStatusText: {fileID: 0}
+  settingsPanel: {fileID: 0}
+  masterVolumeSlider: {fileID: 0}
+  musicVolumeSlider: {fileID: 0}
+  sfxVolumeSlider: {fileID: 0}
+  settingBackButton: {fileID: 0}
+  weaponUIManager: {fileID: 928097519207786721}
+  weaponShopUIManager: {fileID: 928097519207831326}
+  toggleShopButton: {fileID: 0}
+  notificationPanel: {fileID: 0}
+  notificationText: {fileID: 0}
+  notificationDuration: 3
+  reviveUIPanel: {fileID: 0}
+  reviveButton: {fileID: 0}
+  reviveProgressBar: {fileID: 0}
+  reviveProgressText: {fileID: 0}
+  beingRevivedPanel: {fileID: 0}
+  beingRevivedProcessText: {fileID: 0}
+  beingRevivedProgressBar: {fileID: 0}
+  notificationPrefab: {fileID: 0}
+  weaponUnlockPrefab: {fileID: 0}
+  upgradeNotifyPrefab: {fileID: 0}
+  damageNumberPrefab: {fileID: 6787899611425495956, guid: d4762c75650c144938870e1cdf8ec284,
+    type: 3}
+--- !u!114 &928097519207831324
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 928097519207831323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df15cf733552643b4a42342d4e722cdb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  connectionPanel: {fileID: 0}
+  connectButton: {fileID: 0}
+  disconnectButton: {fileID: 0}
+  connectionStatusText: {fileID: 0}
+  roomPanel: {fileID: 0}
+  createRoomButton: {fileID: 0}
+  joinRoomButton: {fileID: 0}
+  joinRandomButton: {fileID: 0}
+  roomNameInput: {fileID: 0}
+  roomStatusText: {fileID: 0}
+  gameConnectPanel: {fileID: 0}
+  playerCountText: {fileID: 0}
+  networkStatusText: {fileID: 0}
+  leaveRoomButton: {fileID: 0}
+  startGameButton: {fileID: 0}
+  gameStatusText: {fileID: 0}
+  buttonText: {fileID: 0}
+  playerListContent: {fileID: 0}
+  playerListItemPrefab: {fileID: 8345281910974624979, guid: 43ceb5f431ce047cdbeb8be7a46bf27f,
+    type: 3}
+  playerNameInput: {fileID: 0}
+  maxPlayersSlider: {fileID: 0}
+  maxPlayersText: {fileID: 0}
+--- !u!114 &928097519207831326
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 928097519207831323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1460b2e10a5764e81ad560d1b9b5ad7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  shopUIPanel: {fileID: 0}
+  shopStatusText: {fileID: 0}
+  playerCoinsText: {fileID: 0}
+  refreshShopButton: {fileID: 0}
+  closePanelButton: {fileID: 0}
+  shopItemUIContainers:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+--- !u!114 &928097519207786721
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 928097519207831323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5cb7359a112848f2befe95ba7ff6975, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  weaponPanel: {fileID: 0}
+  weaponSwitchManager: {fileID: 0}
+  autoFindComponents: 1
+  enableDebugLog: 0
+--- !u!114 &928097519207831327
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 928097519207831323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  ObservedComponentsFoldoutOpen: 1
+  Group: 0
+  prefixField: -1
+  Synchronization: 3
+  OwnershipTransfer: 0
+  observableSearch: 2
+  ObservedComponents: []
+  sceneViewId: 0
+  InstantiationId: 0
+  isRuntimeInstantiated: 0

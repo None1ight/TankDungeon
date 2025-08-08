@@ -17,6 +17,7 @@ public partial class UIManager :MonoBehaviour{
     [Header("游戏UI")]
     public GameObject gameUIPanel;
     public Slider healthBar;
+    public Text coinNumText;
 
     [Header("暂停UI")]
     public GameObject pausePanel;

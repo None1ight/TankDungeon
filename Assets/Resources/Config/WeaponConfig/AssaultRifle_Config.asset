@@ -26,7 +26,7 @@ MonoBehaviour:
   bulletSpeed: 20
   bulletDamage: 20
   fireRate: 0.5
-  maxAmmo: 10
+  maxAmmo: 15
   reloadTime: 2
   moveSpeedMultiplier: 0.9
   aimingSpeedMultiplier: 0.6

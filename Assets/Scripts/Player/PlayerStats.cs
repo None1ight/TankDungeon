@@ -115,13 +115,15 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void UpdateUI()
     {
-        // 只有本地玩家才更新UI血条
+        // 只有本地玩家才更新UI血条和金币 
         if (IsLocalPlayer())
         {
             if (UIManager.Instance != null)
             {
                 UIManager.Instance.UpdateHealthBar(currentHealth, maxHealth);
+                UIManager.Instance.UpdateCoin(WeaponUpgradeSystem.Instance.playerCoins);
             }
+
         }
     }
     

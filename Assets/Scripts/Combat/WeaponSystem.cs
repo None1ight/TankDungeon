@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 
-public class WeaponSystem : MonoBehaviour
+public class WeaponSystem : MonoBehaviourPun, IPunObservable
 {
     [Header("武器配置")]
     public List<string> equippedWeaponIDs = new List<string>(); // 装备的武器ID列表
@@ -178,7 +178,8 @@ public class WeaponSystem : MonoBehaviour
             var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
             if (weaponData != null)
             {
-                weaponAmmoCount[weaponID] = weaponData.GetCurrentMaxAmmo();
+                int maxAmmo = GetFinalMaxAmmo(weaponData);
+                weaponAmmoCount[weaponID] = maxAmmo;
                 weaponReloadStatus[weaponID] = false;
                 weaponReloadTimer[weaponID] = 0f;
             }
@@ -224,6 +225,12 @@ public class WeaponSystem : MonoBehaviour
             currentWeaponIndex = weaponIndex;
             
             Debug.Log($"[WeaponSystem] 武器索引从 {previousIndex} 切换到 {currentWeaponIndex}");
+            
+            // 网络同步武器切换
+            if (photonView != null && photonView.IsMine)
+            {
+                photonView.RPC("SyncWeaponSwitch", RpcTarget.Others, weaponIndex, CurrentWeaponID);
+            }
             
             var weapon = CurrentWeapon;
             if (weapon != null)
@@ -363,46 +370,13 @@ public class WeaponSystem : MonoBehaviour
                 return;
             }
         
-        // 创建子弹 - 修改策略：所有客户端创建本地子弹，但只有主机处理伤害
-        // 这样避免了子弹网络同步的复杂性，同时解决了多倍伤害问题
-        GameObject bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
-        Debug.Log($"[本地子弹] 创建本地子弹用于视觉效果: {weapon.bulletPrefab.name}");
+        // 使用增强子弹系统创建子弹
+        GameObject bullet = CreateEnhancedBulletInternal(firePosition, direction, weapon, shooterID);
         
-        if (bullet.TryGetComponent<Bullet>(out Bullet bulletScript))
+        if (bullet == null)
         {
-            // 获取基础属性
-            float baseBulletSpeed = weapon.GetCurrentSpeed();
-            float baseDamage = weapon.GetCurrentDamage();
-            
-            // 应用道具加成
-            if (playerStats != null)
-            {
-                baseBulletSpeed = playerStats.GetFinalBulletSpeed(baseBulletSpeed);
-                baseDamage = playerStats.GetFinalDamage(baseDamage);
-            }
-            
-            // 使用最终属性初始化子弹
-            bulletScript.Initialize(baseBulletSpeed, baseDamage, shooterID);
-            
-            // 设置子弹特性
-            bulletScript.SetBulletProperties(
-                                weapon.GetCurrentCanBounce(),
-            weapon.GetCurrentMaxBounces(),
-            weapon.GetCurrentCanPenetrate(),
-            weapon.GetCurrentMaxPenetrations(),
-            weapon.GetCurrentBulletLifetime(),
-                weapon.destroyOnWallHit
-            );
-            
-            bulletScript.SetDirection(direction);
-        }
-        else
-        {
-                Debug.LogError($"武器 {weapon.weaponName} 的子弹预制体缺少Bullet组件");
-                // 销毁已创建的对象避免内存泄漏
-                if (bullet != null)
-                    Destroy(bullet);
-                return;
+            Debug.LogError($"武器 {weapon.weaponName} 创建子弹失败");
+            return;
         }
         
             // 安全地消耗弹药
@@ -461,7 +435,8 @@ public class WeaponSystem : MonoBehaviour
         if (weapon == null) return;
         
         // 检查是否需要装弹
-        if (IsReloading || weaponAmmoCount[weaponID] >= weapon.GetCurrentMaxAmmo()) return;
+        int maxAmmo = GetFinalMaxAmmo(weapon);
+        if (IsReloading || weaponAmmoCount[weaponID] >= maxAmmo) return;
         
         weaponReloadStatus[weaponID] = true;
         weaponReloadTimer[weaponID] = weapon.GetCurrentReloadTime();
@@ -513,6 +488,12 @@ public class WeaponSystem : MonoBehaviour
             InitializeWeaponSystem();
         }
         
+        // 处理换弹输入（仅本地玩家）
+        if (photonView != null && photonView.IsMine)
+        {
+            HandleReloadInput();
+        }
+        
         // 处理所有武器的装弹计时器
         var weaponIDs = new List<string>(weaponReloadTimer.Keys);
         foreach (string weaponID in weaponIDs)
@@ -529,6 +510,53 @@ public class WeaponSystem : MonoBehaviour
     }
     
     /// <summary>
+    /// 处理换弹输入
+    /// </summary>
+    private void HandleReloadInput()
+    {
+        // 检测R键输入
+        if (Input.GetKeyDown(KeyCode.R))
+        {
+            // 检查是否可以换弹
+            if (CanStartReload())
+            {
+                StartReload();
+                Debug.Log("通过键盘触发换弹");
+            }
+            else
+            {
+                // 给出反馈为什么不能换弹
+                if (IsReloading)
+                {
+                    Debug.Log("正在换弹中，无法重复换弹");
+                }
+                else if (CurrentWeapon == null)
+                {
+                    Debug.Log("没有当前武器，无法换弹");
+                }
+                else if (CurrentAmmo >= CurrentWeapon.GetCurrentMaxAmmo())
+                {
+                    Debug.Log("弹药已满，无需换弹");
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 检查是否可以开始换弹
+    /// </summary>
+    public bool CanStartReload()
+    {
+        // 检查基本条件
+        if (IsReloading) return false;
+        if (CurrentWeapon == null) return false;
+        
+        // 检查弹药是否已满
+        int maxAmmo = GetFinalMaxAmmo(CurrentWeapon);
+        return CurrentAmmo < maxAmmo;
+    }
+    
+    /// <summary>
     /// 完成装弹
     /// </summary>
     private void CompleteReload(string weaponID)
@@ -536,11 +564,12 @@ public class WeaponSystem : MonoBehaviour
         var weaponData = WeaponUpgradeSystem.Instance?.GetWeaponData(weaponID);
         if (weaponData == null) return;
         
-                    weaponAmmoCount[weaponID] = weaponData.GetCurrentMaxAmmo();
+        int maxAmmo = GetFinalMaxAmmo(weaponData);
+        weaponAmmoCount[weaponID] = maxAmmo;
         weaponReloadStatus[weaponID] = false;
         weaponReloadTimer[weaponID] = 0f;
         
-        Debug.Log($"装弹完成: {weaponData.weaponName}");
+        Debug.Log($"装弹完成: {weaponData.weaponName}, 弹药: {maxAmmo}");
     }
     
     /// <summary>
@@ -610,7 +639,8 @@ public class WeaponSystem : MonoBehaviour
         if (weapon == null) return "无武器";
         
         string status = $"{weapon.weaponName}\n";
-        status += $"弹药: {CurrentAmmo}/{weapon.GetCurrentMaxAmmo()}\n";
+        int maxAmmo = GetFinalMaxAmmo(weapon);
+        status += $"弹药: {CurrentAmmo}/{maxAmmo}\n";
         
         if (IsReloading)
         {
@@ -619,5 +649,190 @@ public class WeaponSystem : MonoBehaviour
         }
         
         return status;
+    }
+    
+    /// <summary>
+    /// 调试：验证武器同步状态
+    /// </summary>
+    [ContextMenu("验证武器同步状态")]
+    public void ValidateWeaponSyncStatus()
+    {
+        Debug.Log("=== 武器同步状态验证 ===");
+        Debug.Log($"PhotonView存在: {photonView != null}");
+        Debug.Log($"是本地玩家: {photonView?.IsMine}");
+        Debug.Log($"当前武器索引: {currentWeaponIndex}");
+        Debug.Log($"当前武器ID: {CurrentWeaponID}");
+        Debug.Log($"装备武器数量: {equippedWeaponIDs.Count}");
+        
+        var weapon = CurrentWeapon;
+        if (weapon != null)
+        {
+            Debug.Log($"当前武器: {weapon.weaponName} (类型: {weapon.weaponType})");
+        }
+        else
+        {
+            Debug.Log("当前武器: null");
+        }
+    }
+    
+    #region 网络同步
+    /// <summary>
+    /// 同步武器切换RPC
+    /// </summary>
+    [PunRPC]
+    private void SyncWeaponSwitch(int weaponIndex, string weaponID)
+    {
+        Debug.Log($"[网络同步] 接收到武器切换: 索引={weaponIndex}, 武器ID={weaponID}");
+        
+        // 确保武器已装备
+        if (!string.IsNullOrEmpty(weaponID) && !equippedWeaponIDs.Contains(weaponID))
+        {
+            EquipWeapon(weaponID);
+        }
+        
+        // 切换武器但不触发网络同步（避免循环）
+        if (weaponIndex >= 0 && weaponIndex < equippedWeaponIDs.Count)
+        {
+            currentWeaponIndex = weaponIndex;
+            
+            var weapon = CurrentWeapon;
+            if (weapon != null)
+            {
+                Debug.Log($"[网络同步] 成功切换到武器: {weapon.weaponName}");
+                
+                // 只更新移动速度，外观更新由PlayerController的RPC处理
+                UpdatePlayerMoveSpeed();
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 网络同步当前武器索引
+    /// </summary>
+    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
+    {
+        if (stream.IsWriting)
+        {
+            // 发送当前武器索引和武器ID
+            stream.SendNext(currentWeaponIndex);
+            stream.SendNext(CurrentWeaponID);
+        }
+        else
+        {
+            // 接收并应用武器状态
+            int networkWeaponIndex = (int)stream.ReceiveNext();
+            string networkWeaponID = (string)stream.ReceiveNext();
+            
+            // 只有当武器索引或ID发生变化时才更新
+            if (networkWeaponIndex != currentWeaponIndex || networkWeaponID != CurrentWeaponID)
+            {
+                // 确保武器已装备
+                if (!string.IsNullOrEmpty(networkWeaponID) && !equippedWeaponIDs.Contains(networkWeaponID))
+                {
+                    EquipWeapon(networkWeaponID);
+                }
+                
+                // 更新武器索引
+                if (networkWeaponIndex >= 0 && networkWeaponIndex < equippedWeaponIDs.Count)
+                {
+                    currentWeaponIndex = networkWeaponIndex;
+                    Debug.Log($"[网络同步] 武器切换到索引: {currentWeaponIndex}, 武器ID: {CurrentWeaponID}");
+                }
+            }
+        }
+    }
+    #endregion
+    
+    /// <summary>
+    /// 创建增强子弹（内部方法）
+    /// </summary>
+    private GameObject CreateEnhancedBulletInternal(Vector3 firePosition, Vector2 direction, WeaponData weapon, int shooterID)
+    {
+        // 获取基础属性
+        float baseBulletSpeed = weapon.GetCurrentSpeed();
+        float baseDamage = weapon.GetCurrentDamage();
+        
+        // 应用PlayerStats道具加成
+        if (playerStats != null)
+        {
+            baseBulletSpeed = playerStats.GetFinalBulletSpeed(baseBulletSpeed);
+            baseDamage = playerStats.GetFinalDamage(baseDamage);
+        }
+        
+        // 尝试使用WeaponSystemEnhancements创建增强子弹
+        var enhancements = GetComponent<WeaponSystemEnhancements>();
+        if (enhancements != null)
+        {
+            GameObject enhancedBullet = enhancements.CreateEnhancedBullet(firePosition, Quaternion.identity, baseDamage, shooterID);
+            if (enhancedBullet != null)
+            {
+                // 检查是否是增强子弹
+                EnhancedBullet enhancedScript = enhancedBullet.GetComponent<EnhancedBullet>();
+                if (enhancedScript != null)
+                {
+                    enhancedScript.SetDirection(direction);
+                    Debug.Log($"[增强子弹] 创建增强子弹: {weapon.weaponName}");
+                    return enhancedBullet;
+                }
+                
+                // 普通子弹处理
+                Bullet bulletScript = enhancedBullet.GetComponent<Bullet>();
+                if (bulletScript != null)
+                {
+                    bulletScript.Initialize(baseBulletSpeed, baseDamage, shooterID);
+                    bulletScript.SetBulletProperties(
+                        weapon.GetCurrentCanBounce(),
+                        weapon.GetCurrentMaxBounces(),
+                        weapon.GetCurrentCanPenetrate(),
+                        weapon.GetCurrentMaxPenetrations(),
+                        weapon.GetCurrentBulletLifetime(),
+                        weapon.destroyOnWallHit
+                    );
+                    bulletScript.SetDirection(direction);
+                    Debug.Log($"[普通子弹] 通过增强系统创建: {weapon.weaponName}");
+                    return enhancedBullet;
+                }
+            }
+        }
+        
+        // 降级到直接创建普通子弹
+        GameObject bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
+        Bullet fallbackScript = bullet.GetComponent<Bullet>();
+        if (fallbackScript != null)
+        {
+            fallbackScript.Initialize(baseBulletSpeed, baseDamage, shooterID);
+            fallbackScript.SetBulletProperties(
+                weapon.GetCurrentCanBounce(),
+                weapon.GetCurrentMaxBounces(),
+                weapon.GetCurrentCanPenetrate(),
+                weapon.GetCurrentMaxPenetrations(),
+                weapon.GetCurrentBulletLifetime(),
+                weapon.destroyOnWallHit
+            );
+            fallbackScript.SetDirection(direction);
+            Debug.Log($"[降级子弹] 直接创建普通子弹: {weapon.weaponName}");
+            return bullet;
+        }
+        
+        Debug.LogError($"无法创建子弹: {weapon.weaponName}");
+        if (bullet != null) Destroy(bullet);
+        return null;
+    }
+    
+    /// <summary>
+    /// 获取最终弹药容量（包含道具加成）
+    /// </summary>
+    private int GetFinalMaxAmmo(WeaponData weapon)
+    {
+        int baseAmmo = weapon.GetCurrentMaxAmmo();
+        
+        // 应用PlayerStats道具加成
+        if (playerStats != null)
+        {
+            int finalAmmo = Mathf.RoundToInt(baseAmmo * playerStats.ammoCapacityMultiplier);
+            return Mathf.Max(1, finalAmmo);
+        }
+        
+        return baseAmmo;
     }
 } 

@@ -188,6 +188,18 @@ public class ItemData
             case ItemEffectType.CoinMultiplier: return "金币倍数";
             case ItemEffectType.DropRateBonus: return "掉落率加成";
             case ItemEffectType.ShopDiscount: return "商店折扣";
+            
+            // 弹药改造效果
+            case ItemEffectType.SplitCount: return "分裂数量";
+            case ItemEffectType.SplitAngle: return "分裂角度";
+            case ItemEffectType.SplitDamage: return "分裂伤害比例";
+            case ItemEffectType.PierceCount: return "穿透次数";
+            case ItemEffectType.PierceDamageDecay: return "穿透伤害衰减";
+            case ItemEffectType.SlowEffect: return "减速效果";
+            case ItemEffectType.FreezeChance: return "冻结概率";
+            case ItemEffectType.FreezeDuration: return "冻结持续时间";
+            case ItemEffectType.RotationSpeed: return "旋转速度";
+            
             default: return effectType.ToString();
         }
     }

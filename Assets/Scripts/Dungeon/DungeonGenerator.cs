@@ -30,7 +30,9 @@ public class DungeonGenerator : MonoBehaviour
     private DungeonRoomInstantiator roomInstantiator;
     private DungeonConnectionManager connectionManager;
     private DungeonCameraManager cameraManager;
+#if UNITY_EDITOR
     private DungeonDebugger debugger;
+#endif
     
     // 数据
     private Dictionary<int, DungeonLayoutGenerator.DungeonRoom> rooms;
@@ -57,11 +59,14 @@ public class DungeonGenerator : MonoBehaviour
         roomInstantiator = new DungeonRoomInstantiator(); // 房间实例化器
         connectionManager = new DungeonConnectionManager(); // 房间连接管理器
         cameraManager = new DungeonCameraManager(); // 摄像头管理器
+        
+#if UNITY_EDITOR
         debugger = new DungeonDebugger(); // 调试器
+        debugger.Initialize(this); // 初始化调试器
+#endif
         
         layoutGenerator.Initialize(roomCount, roomSpacing); // 初始化地牢布局生成器
         cameraManager.Initialize(cameraTransitionTime); // 初始化摄像头管理器
-        debugger.Initialize(this); // 初始化调试器
     }
     
     public void GenerateDungeon(int level)
@@ -105,8 +110,10 @@ public class DungeonGenerator : MonoBehaviour
         // 5. 设置摄像头
         cameraManager.SetupCameras(rooms);
         
+#if UNITY_EDITOR
         // 6. 初始化调试器
         debugger.SetData(rooms, connections);
+#endif
     }
     
     private void CreateDungeonParent()
@@ -213,119 +220,5 @@ public class DungeonGenerator : MonoBehaviour
     }
     
     // 调试方法 - 通过ContextMenu调用
-    [ContextMenu("调试摄像头状态")]
-    public void DebugCameraStatus() => debugger?.DebugCameraStatus();
-    
-    [ContextMenu("调试房间门配置生成")]
-    public void DebugRoomDoorGeneration() => debugger?.DebugRoomDoorGeneration();
-    
-    [ContextMenu("列出所有门触发器")]
-    public void ListAllDoorTriggers() => debugger?.ListAllDoorTriggers();
-    
-    [ContextMenu("调试传送点")]
-    public void DebugSpawnPoints() => debugger?.DebugSpawnPoints();
-    
-    [ContextMenu("调试门触发器状态")]
-    public void DebugDoorTriggerStatus() => debugger?.DebugDoorTriggerStatus();
-    
-    [ContextMenu("测试玩家传送到下一个房间")]
-    public void TestPlayerTeleportation() => debugger?.TestPlayerTeleportation();
-    
-    [ContextMenu("验证Boss房间位置和距离")]
-    public void ValidateBossRoomPlacement() => debugger?.ValidateBossRoomPlacement();
-    
-    [ContextMenu("验证所有特殊房间类型")]
-    public void ValidateAllRoomTypes()
-    {
-        if (rooms == null || rooms.Count == 0)
-        {
-            Debug.LogWarning("没有可用的房间数据");
-            return;
-        }
-        
-        Debug.Log("=== 所有房间类型验证 ===");
-        
-        int startCount = 0, normalCount = 0, bossCount = 0, endCount = 0, treasureCount = 0, shopCount = 0;
-        
-        foreach (var room in rooms.Values)
-        {
-            Debug.Log($"房间 {room.roomID}: 类型 {room.type}, 网格位置 {room.gridPosition}");
-            
-            switch (room.type)
-            {
-                case DungeonLayoutGenerator.RoomType.Start: startCount++; break;
-                case DungeonLayoutGenerator.RoomType.Normal: normalCount++; break;
-                case DungeonLayoutGenerator.RoomType.Boss: bossCount++; break;
-                case DungeonLayoutGenerator.RoomType.End: endCount++; break;
-                case DungeonLayoutGenerator.RoomType.Treasure: treasureCount++; break;
-                case DungeonLayoutGenerator.RoomType.Shop: shopCount++; break;
-            }
-        }
-        
-        Debug.Log($"=== 房间类型统计 ===");
-        Debug.Log($"起始房间: {startCount} 个");
-        Debug.Log($"普通房间: {normalCount} 个");
-        Debug.Log($"Boss房间: {bossCount} 个");
-        Debug.Log($"终点房间: {endCount} 个");
-        Debug.Log($"宝藏房间: {treasureCount} 个");
-        Debug.Log($"商店房间: {shopCount} 个");
-        Debug.Log($"总房间数: {rooms.Count} 个");
-        
-        // 验证房间类型的合理性
-        if (startCount != 1) Debug.LogWarning($"起始房间数量异常: {startCount} (应该为1)");
-        if (bossCount != 1) Debug.LogWarning($"Boss房间数量异常: {bossCount} (应该为1)");
-        if (endCount != 1) Debug.LogWarning($"终点房间数量异常: {endCount} (应该为1)");
-        if (shopCount == 0) Debug.LogWarning("没有商店房间，可能影响游戏体验");
-        
-        Debug.Log("=== 验证完成 ===");
-    }
-    
-    
-    [ContextMenu("激活起始房间摄像头")]
-    public void ActivateStartRoomCamera()
-    {
-        if (rooms == null) return;
-        
-        foreach (var room in rooms.Values)
-        {
-            if (room.type == DungeonLayoutGenerator.RoomType.Start && room.roomInstance != null)
-            {
-                var camera = room.roomInstance.GetComponentInChildren<CinemachineVirtualCamera>();
-                if (camera != null)
-                {
-                    camera.Priority = 10;
-                    Debug.Log($"手动激活起始房间摄像头: 房间{room.roomID}");
-                    break;
-                }
-            }
-        }
-    }
-    
-    [ContextMenu("禁用所有门触发器")]
-    public void DisableAllDoorTriggers()
-    {
-        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
-        foreach (var trigger in triggers)
-        {
-            Collider2D collider = trigger.GetComponent<Collider2D>();
-            if (collider != null) collider.enabled = false;
-        }
-    }
-    
-    [ContextMenu("启用所有门触发器")]
-    public void EnableAllDoorTriggers()
-    {
-        GameObject[] triggers = GameObject.FindGameObjectsWithTag("DoorTrigger");
-        foreach (var trigger in triggers)
-        {
-            Collider2D collider = trigger.GetComponent<Collider2D>();
-            if (collider != null) collider.enabled = true;
-        }
-    }
-    
-    // 可视化调试
-    private void OnDrawGizmos()
-    {
-        debugger?.DrawGizmos(roomSizeDrawGizmos);
-    }
+  
 } 

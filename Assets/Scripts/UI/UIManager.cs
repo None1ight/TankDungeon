@@ -353,6 +353,12 @@ public partial class UIManager : MonoBehaviour
         if (healthBar != null)
             healthBar.value = currentHealth / maxHealth;
     }
+
+    public void UpdateCoin(int coinNum)
+    {
+        if(coinNumText != null)
+            coinNumText.text = coinNum.ToString();
+    }
     
     // 按钮事件处理
     private void OnStartGameClicked()

@@ -22,6 +22,9 @@ MonoBehaviour:
   - effectType: 0
     value: 100
     description: "\u589E\u52A0\u6700\u5927\u751F\u547D\u503C"
+  - effectType: 1
+    value: 100
+    description: "\u589E\u52A0\u4E0A\u9650\u7684\u540C\u65F6\u56DE\u8840"
   canStack: 1
   maxStacks: 5
   canDrop: 1

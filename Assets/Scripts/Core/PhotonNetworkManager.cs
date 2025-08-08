@@ -160,6 +160,8 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         string resourcePath = GetResourcePath(playerPrefab);
         Vector3 spawnPosition = GetRandomSpawnPosition();
         
+        Debug.Log($"尝试生成玩家: 资源路径={resourcePath}, 位置={spawnPosition}");
+        
         try
         {
             // 每个玩家生成自己的坦克
@@ -167,12 +169,13 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             
             if (player != null)
             {
+                Debug.Log($"玩家生成成功: {player.name}");
                 hasSpawnedInThisSession = true; // 设置生成标记
                 SetupPlayer(player);
             }
             else
             {
-                Debug.LogError("玩家生成失败");
+                Debug.LogError($"玩家生成失败，PhotonNetwork.Instantiate返回null。资源路径: {resourcePath}");
             }
         }
         catch (System.Exception e)
@@ -436,31 +439,51 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             return prefab.name;
         }
 #else
-        // 运行时使用预制体名称作为备用方案
-        return prefab.name;
+        // 运行时根据预制体名称确定正确的Resources路径
+        string prefabName = prefab.name;
+        
+        // 针对特定预制体的路径映射
+        if (prefabName == "TankPlayer")
+        {
+            return "Prefabs/Player/TankPlayer";
+        }
+        
+        // 默认情况下尝试常见的路径
+        return prefabName;
 #endif
     }
 
     // 修改备用生成方法
     private void TryAlternativeSpawnMethod(string prefabName, Vector3 spawnPosition)
     {
-        try
+        string[] alternativePaths = {
+            prefabName,                         // 直接使用名称
+            $"Prefabs/Player/{prefabName}",     // 标准玩家路径
+            $"Player/{prefabName}",             // 简化玩家路径
+            $"Prefabs/{prefabName}",            // 通用预制体路径
+        };
+        
+        foreach (string path in alternativePaths)
         {
-            // 方法1：直接使用预制体名称
-            GameObject player = PhotonNetwork.Instantiate(prefabName, spawnPosition, Quaternion.identity);
-            if (player != null)
+            try
             {
-                hasSpawnedInThisSession = true;
-                SetupPlayer(player);
-                return;
+                Debug.Log($"尝试备用路径: {path}");
+                GameObject player = PhotonNetwork.Instantiate(path, spawnPosition, Quaternion.identity);
+                if (player != null)
+                {
+                    Debug.Log($"备用路径生成成功: {path}");
+                    hasSpawnedInThisSession = true;
+                    SetupPlayer(player);
+                    return;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"备用路径 {path} 失败: {e.Message}");
             }
         }
-        catch (System.Exception e)
-        {
-            Debug.LogError($"备用生成方法失败: {e.Message}");
-        }
         
-        Debug.LogError("所有生成方法都失败了");
+        Debug.LogError("所有生成方法都失败了，请检查TankPlayer预制体是否正确配置");
     }
 
     /// <summary>
@@ -469,13 +492,31 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     /// <param name="player"> 玩家 </param>
     private void SetupPlayer(GameObject player)
     {
+        if (player == null)
+        {
+            Debug.LogError("SetupPlayer: 传入的player对象为null");
+            return;
+        }
+        
         PlayerController playerController = player.GetComponent<PlayerController>();
         if (playerController != null)
         {
             playerController.playerID = PhotonNetwork.LocalPlayer.ActorNumber;
+            Debug.Log($"玩家设置完成: ID={playerController.playerID}");
+        }
+        else
+        {
+            Debug.LogWarning($"玩家对象 {player.name} 没有PlayerController组件");
         }
         
-        OnPlayerSpawned?.Invoke(player.transform.position);
+        try
+        {
+            OnPlayerSpawned?.Invoke(player.transform.position);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"OnPlayerSpawned事件调用失败: {e.Message}");
+        }
     }
 
     // 生成标记

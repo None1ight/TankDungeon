@@ -1,0 +1,157 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2810302163531268132
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2810302163531268153}
+  - component: {fileID: 2810302163531268134}
+  - component: {fileID: 2810302163531268152}
+  - component: {fileID: 2810302163531268135}
+  m_Layer: 0
+  m_Name: EnemyManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2810302163531268153
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2810302163531268132}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2810302163531268134
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2810302163531268132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54e1b75caee0746508837e49d9b80c8c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  activeEnemies: []
+  roomControllers: []
+  globalDifficultyConfig: {fileID: 11400000, guid: 156f18809a8b44e12a7fb7d65dd03edb,
+    type: 2}
+  globalDifficulty:
+    currentLevel: 1
+    globalHealthMultiplier: 1
+    globalDamageMultiplier: 1
+    globalSpeedMultiplier: 1
+    enableBossEvents: 0
+    enableEliteEvents: 0
+    enableHordeEvents: 0
+    enableGroupTactics: 0
+    enableRetreatBehavior: 0
+    enableFlankingBehavior: 0
+    experienceMultiplier: 1
+    dropRateMultiplier: 1
+    enableRareDrops: 0
+--- !u!114 &2810302163531268152
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2810302163531268132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9db24640f5d424f86a7806e0b8306912, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  baseDropChance: 0.2
+  levelDropBonus: 0.02
+  eliteDropMultiplier: 1.5
+  bossDropMultiplier: 3
+  upgradeDropChance: 0.7
+  weaponDropWeight: 0.3
+  canDropSpecialWeapons: 0
+  weaponDropPrefab: {fileID: 6461860068677401293, guid: af6ec87b0929e4b0e859f23944c35dbc,
+    type: 3}
+  upgradeDropPrefab: {fileID: 1146845650564560555, guid: e6e0d3a76ac3f49218045c966835a37a,
+    type: 3}
+  coinDropPrefab: {fileID: 1074468120325164689, guid: e339acaf06377434ca094769b489892d,
+    type: 3}
+  healthDropPrefab: {fileID: 1569745141257209415, guid: b66616edca78749a5845f58143c14738,
+    type: 3}
+  minCoinDrop: 5
+  maxCoinDrop: 20
+  coinDropChance: 0.5
+  healthDropChance: 0.1
+  healthDropAmount: 20
+  basicEnemyProfile:
+    dropChanceMultiplier: 1
+    weaponDropBonus: 0
+    upgradeDropBonus: 0
+    healthDropBonus: 0
+    coinMin: 20
+    coinMax: 40
+  fastEnemyProfile:
+    dropChanceMultiplier: 1.2
+    weaponDropBonus: 0.05
+    upgradeDropBonus: 0.1
+    healthDropBonus: 0.05
+    coinMin: 30
+    coinMax: 50
+  tankEnemyProfile:
+    dropChanceMultiplier: 1.5
+    weaponDropBonus: 0.1
+    upgradeDropBonus: 0.15
+    healthDropBonus: 0.1
+    coinMin: 50
+    coinMax: 70
+  rangedEnemyProfile:
+    dropChanceMultiplier: 1.3
+    weaponDropBonus: 0.15
+    upgradeDropBonus: 0.2
+    healthDropBonus: 0.05
+    coinMin: 30
+    coinMax: 50
+  bossEnemyProfile:
+    dropChanceMultiplier: 3
+    weaponDropBonus: 0.3
+    upgradeDropBonus: 0.5
+    healthDropBonus: 0.5
+    coinMin: 200
+    coinMax: 4000
+  showDropCalculations: 0
+  guaranteedDropForTesting: 0
+--- !u!114 &2810302163531268135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2810302163531268132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  ObservedComponentsFoldoutOpen: 1
+  Group: 0
+  prefixField: -1
+  Synchronization: 3
+  OwnershipTransfer: 0
+  observableSearch: 2
+  ObservedComponents: []
+  sceneViewId: 0
+  InstantiationId: 0
+  isRuntimeInstantiated: 0

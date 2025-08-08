@@ -125,6 +125,20 @@ public class EnemyDropSystem : MonoBehaviourPun
         public float coinMax = 0;
     }
     
+    /// <summary>
+    /// 掉落数据结构 - 用于主机计算并同步给所有客户端
+    /// </summary>
+    [System.Serializable]
+    public class DropData
+    {
+        public bool shouldDropItem;      // 是否掉落道具
+        public bool isWeapon;           // 是否为武器（false为升级）
+        public string itemID;           // 道具ID
+        public bool shouldDropCoin;     // 是否掉落金币
+        public int coinAmount;          // 金币数量
+        public bool shouldDropHealth;   // 是否掉落生命
+    }
+    
     private void Awake()
     {
         if (Instance == null)
@@ -235,10 +249,51 @@ public class EnemyDropSystem : MonoBehaviourPun
         bool isElite = enemy.isEliteEnemy;
         Vector3 dropPosition = enemy.transform.position;
         
-        // 调用RPC通知所有客户端
+        // 主机预先计算掉落内容
+        DropData dropData = CalculateDropData(enemyLevel, enemyType, isElite);
+        
+        // 调用RPC通知所有客户端，包含具体掉落内容
         photonView.RPC("GenerateDropsRPC", RpcTarget.All, 
                       enemyViewID, enemyLevel, (int)enemyType, isElite, 
-                      dropPosition.x, dropPosition.y);
+                      dropPosition.x, dropPosition.y,
+                      dropData.shouldDropItem, dropData.isWeapon, dropData.itemID,
+                      dropData.shouldDropCoin, dropData.coinAmount,
+                      dropData.shouldDropHealth);
+    }
+    
+    /// <summary>
+    /// 主机计算掉落数据
+    /// </summary>
+    private DropData CalculateDropData(int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
+    {
+        DropData dropData = new DropData();
+        
+        // 计算道具掉落
+        float dropChance = CalculateDropChance(enemyLevel, enemyType, isElite);
+        dropData.shouldDropItem = guaranteedDropForTesting || Random.value <= dropChance;
+        
+        if (dropData.shouldDropItem)
+        {
+            // 决定掉落武器还是升级
+            dropData.isWeapon = Random.value > upgradeDropChance;
+            // itemID留空，让客户端根据类型和种子随机生成具体道具
+            dropData.itemID = "";
+        }
+        
+        // 计算金币掉落
+        dropData.shouldDropCoin = guaranteedDropForTesting || Random.value <= coinDropChance;
+        if (dropData.shouldDropCoin)
+        {
+            dropData.coinAmount = CalculateCoinAmount(enemyLevel, enemyType, isElite);
+        }
+        
+        // 计算生命掉落
+        float healthChance = healthDropChance * (isElite ? 2 : 1);
+        dropData.shouldDropHealth = guaranteedDropForTesting || Random.value <= healthChance;
+        
+        Debug.Log($"[主机掉落计算] 道具:{dropData.shouldDropItem}({dropData.itemID}), 金币:{dropData.shouldDropCoin}({dropData.coinAmount}), 生命:{dropData.shouldDropHealth}");
+        
+        return dropData;
     }
     
     /// <summary>
@@ -246,36 +301,42 @@ public class EnemyDropSystem : MonoBehaviourPun
     /// </summary>
     [PunRPC]
     private void GenerateDropsRPC(int enemyViewID, int enemyLevel, int enemyTypeInt, 
-                                bool isElite, float posX, float posY)
+                                bool isElite, float posX, float posY,
+                                bool shouldDropItem, bool isWeapon, string itemID,
+                                bool shouldDropCoin, int coinAmount,
+                                bool shouldDropHealth)
     {
         // 重建掉落位置
         Vector3 dropPosition = new Vector3(posX, posY, 0);
         NetworkEnemy.EnemyType enemyType = (NetworkEnemy.EnemyType)enemyTypeInt;
         
-        // 每个客户端独立生成掉落物，不需要网络同步
-        Debug.Log($"[掉落RPC] 收到掉落生成请求: 敌人等级={enemyLevel}, 类型={enemyType}, 精英={isElite}, 位置={dropPosition}");
+        Debug.Log($"[掉落RPC] 收到统一掉落请求: 敌人等级={enemyLevel}, 类型={enemyType}, 精英={isElite}, 位置={dropPosition}");
+        Debug.Log($"[掉落RPC] 掉落内容: 道具={shouldDropItem}({(isWeapon ? "武器" : "升级")}), 金币={shouldDropCoin}({coinAmount}), 生命={shouldDropHealth}");
         
-        // 计算掉落几率
-        float dropChance = CalculateDropChance(enemyLevel, enemyType, isElite);
-        Debug.Log($"[掉落RPC] 掉落概率计算: {dropChance}, 测试模式: {guaranteedDropForTesting}");
-        
-        // 测试模式或随机判定成功则生成掉落物
-        if (guaranteedDropForTesting || Random.value <= dropChance)
+        // 根据主机决定的内容生成掉落物
+        if (shouldDropItem)
         {
-            Debug.Log("[掉落RPC] 生成武器/升级掉落物");
-            GenerateDropItemLocal(dropPosition, enemyLevel, enemyType, isElite);
+            if (isWeapon)
+            {
+                Debug.Log("[掉落RPC] 生成武器掉落物");
+                GenerateWeaponDropLocal(dropPosition, enemyLevel, enemyType, isElite);
+            }
+            else
+            {
+                Debug.Log("[掉落RPC] 生成升级掉落物");
+                GenerateUpgradeDropLocal(dropPosition, enemyLevel, enemyType, isElite);
+            }
         }
         
-        // 几乎必定掉落一些金币
-        if (Random.value <= coinDropChance || guaranteedDropForTesting)
+        // 生成金币掉落
+        if (shouldDropCoin)
         {
-            Debug.Log("[掉落RPC] 生成金币掉落物");
-            GenerateCoinDropLocal(dropPosition, enemyLevel, enemyType, isElite);
+            Debug.Log($"[掉落RPC] 生成金币掉落物: {coinAmount}");
+            GenerateCoinDropLocal(dropPosition, coinAmount);
         }
         
-        // 小概率掉落生命
-        if ((Random.value <= healthDropChance * (isElite ? 2 : 1)) || 
-            (guaranteedDropForTesting && Random.value > 0.5f))
+        // 生成生命掉落
+        if (shouldDropHealth)
         {
             Debug.Log("[掉落RPC] 生成生命掉落物");
             GenerateHealthDropLocal(dropPosition);
@@ -897,7 +958,7 @@ public class EnemyDropSystem : MonoBehaviourPun
     {
         if (coinDropPrefab == null)
         {
-            coinDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/CoinDropItem");
+            coinDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/CoinDrop");
             if (coinDropPrefab == null)
             {
                 Debug.LogError("[金币掉落生成] coinDropPrefab为空且无法从Resources加载！");
@@ -929,6 +990,40 @@ public class EnemyDropSystem : MonoBehaviourPun
             {
                 Debug.LogError("[掉落生成] 金币掉落物缺少Collider2D组件！");
             }
+        }
+        else
+        {
+            Debug.LogError("[掉落生成] 金币掉落物缺少CoinDropItem组件！");
+        }
+        
+        Debug.Log($"本地生成金币掉落: {coinAmount} 位置: {position}");
+    }
+    
+    /// <summary>
+    /// 本地生成金币掉落（指定数量）
+    /// </summary>
+    private void GenerateCoinDropLocal(Vector3 position, int coinAmount)
+    {
+        if (coinDropPrefab == null)
+        {
+            coinDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/CoinDrop");
+            if (coinDropPrefab == null)
+            {
+                Debug.LogError("[金币掉落生成] coinDropPrefab为空且无法从Resources加载！");
+                return;
+            }
+        }
+        
+        // 本地实例化金币掉落物
+        GameObject coinObj = Instantiate(coinDropPrefab, position, Quaternion.identity);
+        Debug.Log($"[掉落生成] 金币掉落物实例化完成: {coinObj.name} 位置: {position}");
+        
+        // 设置金币数量
+        CoinDropItem coinItem = coinObj.GetComponent<CoinDropItem>();
+        if (coinItem != null)
+        {
+            Debug.Log($"[掉落生成] 找到CoinDropItem组件，设置金币数量: {coinAmount}");
+            coinItem.SetCoinAmount(coinAmount);
         }
         else
         {
@@ -1129,6 +1224,45 @@ public class EnemyDropSystem : MonoBehaviourPun
         {
             Debug.LogWarning("未找到本地玩家，无法恢复生命值");
         }
+    }
+    
+    /// <summary>
+    /// 测试统一掉落系统
+    /// </summary>
+    [ContextMenu("测试统一掉落系统")]
+    public void TestUnifiedDropSystem()
+    {
+        if (!PhotonNetwork.IsMasterClient)
+        {
+            Debug.LogWarning("只有主机可以测试掉落系统");
+            return;
+        }
+        
+        Debug.Log("=== 测试统一掉落系统 ===");
+        
+        // 模拟敌人数据
+        int testEnemyLevel = 3;
+        NetworkEnemy.EnemyType testEnemyType = NetworkEnemy.EnemyType.Basic;
+        bool testIsElite = false;
+        Vector3 testPosition = transform.position + Vector3.right * 2f;
+        
+        // 计算掉落数据
+        DropData dropData = CalculateDropData(testEnemyLevel, testEnemyType, testIsElite);
+        
+        Debug.Log($"掉落测试结果:");
+        Debug.Log($"  道具掉落: {dropData.shouldDropItem} ({(dropData.isWeapon ? "武器" : "升级")})");
+        Debug.Log($"  金币掉落: {dropData.shouldDropCoin} (数量: {dropData.coinAmount})");
+        Debug.Log($"  生命掉落: {dropData.shouldDropHealth}");
+        
+        // 执行掉落RPC
+        photonView.RPC("GenerateDropsRPC", RpcTarget.All, 
+                      999, testEnemyLevel, (int)testEnemyType, testIsElite, 
+                      testPosition.x, testPosition.y,
+                      dropData.shouldDropItem, dropData.isWeapon, dropData.itemID,
+                      dropData.shouldDropCoin, dropData.coinAmount,
+                      dropData.shouldDropHealth);
+        
+        Debug.Log("=== 掉落测试完成 ===");
     }
     
     #endregion

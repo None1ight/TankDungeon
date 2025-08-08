@@ -275,6 +275,39 @@ public class EnemySpawnWarningSystem : MonoBehaviourPun
     
     
     /// <summary>
+    /// 网络同步显示敌人生成警示特效
+    /// </summary>
+    /// <param name="spawnPosition">生成位置</param>
+    /// <param name="callback">警示结束后的回调</param>
+    public void ShowSpawnWarningNetworked(Vector3 spawnPosition, System.Action callback = null)
+    {
+        if (PhotonNetwork.IsMasterClient)
+        {
+            // 主机发送RPC到所有客户端
+            photonView.RPC("ShowSpawnWarningRPC", RpcTarget.All, spawnPosition.x, spawnPosition.y, spawnPosition.z);
+        }
+        
+        // 本地回调处理
+        if (callback != null)
+        {
+            StartCoroutine(DelayedCallback(callback));
+        }
+    }
+
+    [PunRPC]
+    void ShowSpawnWarningRPC(float x, float y, float z)
+    {
+        Vector3 spawnPosition = new Vector3(x, y, z);
+        ShowSpawnWarning(spawnPosition);
+    }
+
+    private IEnumerator DelayedCallback(System.Action callback)
+    {
+        yield return new WaitForSeconds(warningDuration);
+        callback?.Invoke();
+    }
+    
+    /// <summary>
     /// 设置警示特效预制体
     /// </summary>
     public void SetWarningEffectPrefab(GameObject prefab)

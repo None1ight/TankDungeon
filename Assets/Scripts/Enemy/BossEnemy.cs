@@ -145,7 +145,7 @@ public class BossEnemy : NetworkEnemy
         else
         {
             // 远距离：使用投射物攻击
-            StartCoroutine(PerformRangedAttack());
+            PerformRangedAttack();
         }
         
         lastAttackTime = Time.time;
@@ -184,7 +184,15 @@ public class BossEnemy : NetworkEnemy
                  CreateAttackArea(targetPlayer.position, range, damage, new Color(1f, 0.5f, 0f)); // Orange color
     }
     
-    private IEnumerator PerformRangedAttack()
+    protected override void PerformRangedAttack()
+    {
+        if (targetPlayer != null)
+        {
+            StartCoroutine(PerformBossRangedAttack());
+        }
+    }
+    
+    private IEnumerator PerformBossRangedAttack()
     {
         Debug.Log($"Boss {bossName} 使用远程攻击");
         

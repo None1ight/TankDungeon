@@ -98,8 +98,10 @@ public static class BulletModifierSystem
     {
         if (modifiers.splitCount <= 0 || bulletPrefab == null) return;
         
-        // 计算分裂伤害
-        float splitDamage = baseDamage * Mathf.Max(0.1f, modifiers.splitDamageRatio);
+        // 计算分裂伤害，如果没有设置SplitDamage则使用默认值50%
+        float defaultSplitDamageRatio = 0.5f;
+        float splitDamageRatio = modifiers.splitDamageRatio > 0 ? modifiers.splitDamageRatio : defaultSplitDamageRatio;
+        float splitDamage = baseDamage * Mathf.Max(0.1f, splitDamageRatio);
         
         // 计算分裂角度
         float baseAngle = Mathf.Atan2(originalDirection.y, originalDirection.x) * Mathf.Rad2Deg;

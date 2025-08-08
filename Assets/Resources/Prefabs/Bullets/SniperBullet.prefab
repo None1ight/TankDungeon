@@ -94,8 +94,8 @@ MonoBehaviour:
     endAlpha: 0
     trailMaterial: {fileID: 2100000, guid: 7cea68827d68740f28efb3f785647fe9, type: 2}
   machineGunBulletTrail:
-    time: 0.3
-    startWidth: 0.1
+    time: 0.5
+    startWidth: 0.03
     endWidth: 0.01
     minVertexDistance: 0.1
     startColor: {r: 1, g: 1, b: 1, a: 1}

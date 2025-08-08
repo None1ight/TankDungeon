@@ -398,8 +398,8 @@ public class RoomEnemyController : MonoBehaviourPun
             // 应用房间类型特定的警示配置
             ApplyRoomSpecificWarningSettings();
             
-            // 显示警示特效（不使用回调，直接等待时间）
-            EnemySpawnWarningSystem.Instance.ShowSpawnWarning(spawnPoint.position);
+            // 显示警示特效（网络同步版本）
+            EnemySpawnWarningSystem.Instance.ShowSpawnWarningNetworked(spawnPoint.position);
         }
         
         // 等待警示时间
@@ -469,8 +469,8 @@ public class RoomEnemyController : MonoBehaviourPun
             // 应用房间类型特定的警示配置
             ApplyRoomSpecificWarningSettings();
             
-            // 显示警示特效（不使用回调，直接等待时间）
-            EnemySpawnWarningSystem.Instance.ShowSpawnWarning(spawnPoint.position);
+            // 显示警示特效（网络同步版本）
+            EnemySpawnWarningSystem.Instance.ShowSpawnWarningNetworked(spawnPoint.position);
         }
         
         // 等待警示时间

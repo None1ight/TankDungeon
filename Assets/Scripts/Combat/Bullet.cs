@@ -480,26 +480,69 @@ public class Bullet : MonoBehaviourPun
     }
 
     #region 网络同步
+    private float networkLag = 0f;
+    private Vector3 networkPosition;
+    private Vector2 networkVelocity;
+    private float lastReceiveTime;
+    
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
         {
-            // 发送位置和速度
+            // 发送位置、速度和时间戳
             stream.SendNext(transform.position);
-            stream.SendNext(rb.velocity);
+            stream.SendNext(rb != null ? rb.velocity : Vector2.zero);
+            stream.SendNext(timeAlive);
         }
         else
         {
-            // 接收位置和速度
-            Vector3 networkPosition = (Vector3)stream.ReceiveNext();
-            Vector2 networkVelocity = (Vector2)stream.ReceiveNext();
+            // 接收数据
+            networkPosition = (Vector3)stream.ReceiveNext();
+            networkVelocity = (Vector2)stream.ReceiveNext();
+            float networkTimeAlive = (float)stream.ReceiveNext();
             
-            // 插值位置
-            transform.position = Vector3.Lerp(transform.position, networkPosition, Time.deltaTime * 20f);
+            // 计算网络延迟
+            networkLag = Mathf.Abs((float)(PhotonNetwork.Time - info.SentServerTime));
+            lastReceiveTime = Time.time;
             
+            // 使用预测位置补偿延迟
+            Vector3 predictedPosition = networkPosition + (Vector3)networkVelocity * networkLag;
+            
+                         // 根据子弹速度和网络质量调整插值强度
+             float interpolationSpeed;
+             if (BulletSyncOptimizer.Instance != null)
+             {
+                 interpolationSpeed = BulletSyncOptimizer.Instance.GetRecommendedInterpolationSpeed(speed);
+                 BulletSyncOptimizer.Instance.RecordSyncLag(networkLag);
+             }
+             else
+             {
+                 interpolationSpeed = Mathf.Clamp(speed * 0.8f, 30f, 100f);
+             }
+            
+            // 如果距离太远，直接设置位置（避免子弹"追赶"效果）
+            float distance = Vector3.Distance(transform.position, predictedPosition);
+            if (distance > speed * 0.2f) // 如果距离超过0.2秒的移动距离
+            {
+                transform.position = predictedPosition;
+            }
+            else
+            {
+                // 平滑插值到预测位置
+                transform.position = Vector3.Lerp(transform.position, predictedPosition, 
+                    Time.deltaTime * interpolationSpeed);
+            }
+            
+            // 同步速度
             if (rb != null)
             {
                 rb.velocity = networkVelocity;
+            }
+            
+            // 同步生命时间（防止子弹生命周期不同步）
+            if (Mathf.Abs(timeAlive - networkTimeAlive) > 0.1f)
+            {
+                timeAlive = networkTimeAlive;
             }
         }
     }
