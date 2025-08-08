@@ -535,6 +535,7 @@ MonoBehaviour:
   roomCleared: 0
   spawningActive: 0
   difficultyConfig: {fileID: 0}
+  warningConfig: {fileID: 0}
 --- !u!1001 &200762572702024317
 PrefabInstance:
   m_ObjectHideFlags: 0
