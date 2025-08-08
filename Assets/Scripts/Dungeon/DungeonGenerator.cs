@@ -38,6 +38,13 @@ public class DungeonGenerator : MonoBehaviour
     private Dictionary<int, DungeonLayoutGenerator.DungeonRoom> rooms;
     private Dictionary<int, DungeonLayoutGenerator.RoomConnection> connections;
     private Transform dungeonParent;
+
+    // 对外事件：地牢生成完成
+    public event System.Action<System.Collections.Generic.IReadOnlyDictionary<int, DungeonLayoutGenerator.DungeonRoom>, System.Collections.Generic.IReadOnlyDictionary<int, DungeonLayoutGenerator.RoomConnection>> DungeonGenerated;
+
+    // 只读访问器：提供房间与连接数据给其他系统（如小地图）
+    public System.Collections.Generic.IReadOnlyDictionary<int, DungeonLayoutGenerator.DungeonRoom> Rooms => rooms;
+    public System.Collections.Generic.IReadOnlyDictionary<int, DungeonLayoutGenerator.RoomConnection> Connections => connections;
     
     public class RoomConnection : DungeonLayoutGenerator.RoomConnection
     {
@@ -83,6 +90,16 @@ public class DungeonGenerator : MonoBehaviour
             GenerateWithComponents();
             
             Debug.Log($"地牢生成完成 - 房间数: {rooms.Count}");
+
+            // 触发事件，通知外部系统（如小地图）
+            try
+            {
+                DungeonGenerated?.Invoke(Rooms, Connections);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"DungeonGenerated 事件抛出异常: {ex.Message}");
+            }
         }
         catch (System.Exception e)
         {

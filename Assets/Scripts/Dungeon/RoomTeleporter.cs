@@ -19,6 +19,10 @@ public class RoomTeleporter : MonoBehaviour
     // 全局传送状态（所有传送器共享）
     private static bool isAnyTeleporting = false;
     
+    [Header("多人传送设置")]
+    [SerializeField] private float multiPlayerSpacing = 1.5f; // 多人传送时玩家间距
+    [SerializeField] private float maxTeleportRadius = 2.5f; // 最大传送分散半径
+    
     // 缓存门配置组件以检查门状态
     private RoomDoorConfiguration doorConfiguration;
     
@@ -267,23 +271,77 @@ public class RoomTeleporter : MonoBehaviour
         Debug.Log("=== 测试完成 ===");
     }
     
+
+    
     /// <summary>
-    /// 调试传送器信息
+    /// 计算多玩家传送时的分散位置
     /// </summary>
-    [ContextMenu("调试传送器信息")]
-    public void DebugTeleporterInfo()
+    /// <param name="centerPosition">中心传送位置</param>
+    /// <param name="playerCount">玩家数量</param>
+    /// <returns>每个玩家的传送位置列表</returns>
+    private List<Vector3> CalculateMultiPlayerTeleportPositions(Vector3 centerPosition, int playerCount)
     {
-        Debug.Log("=== 传送器调试信息 ===");
-        Debug.Log($"传送器名称: {gameObject.name}");
-        Debug.Log($"层级路径: {GetHierarchyPath(transform)}");
-        Debug.Log($"连接信息: FromRoom={connection?.fromRoomID}, ToRoom={connection?.toRoomID}");
-        Debug.Log($"门配置组件: {(doorConfiguration != null ? doorConfiguration.name : "未找到")}");
-        if (doorConfiguration != null)
+        List<Vector3> positions = new List<Vector3>();
+        
+        if (playerCount <= 0)
         {
-            Debug.Log($"门当前状态: {doorConfiguration.currentState}");
+            return positions;
         }
-        Debug.Log($"传送冷却: canTeleport={canTeleport}, isTeleporting={isTeleporting}");
-        Debug.Log("=== 调试完成 ===");
+        
+        // 单个玩家时直接使用中心位置
+        if (playerCount == 1)
+        {
+            positions.Add(centerPosition);
+            return positions;
+        }
+        
+        // 多个玩家时的分散配置
+        float playerSpacing = multiPlayerSpacing; // 玩家之间的间距
+        float maxRadius = maxTeleportRadius; // 最大分散半径
+        
+        if (playerCount == 2)
+        {
+            // 两个玩家：左右分布
+            positions.Add(centerPosition + Vector3.left * (playerSpacing * 0.5f));
+            positions.Add(centerPosition + Vector3.right * (playerSpacing * 0.5f));
+        }
+        else if (playerCount == 3)
+        {
+            // 三个玩家：三角形分布
+            positions.Add(centerPosition); // 中心
+            positions.Add(centerPosition + Vector3.left * playerSpacing + Vector3.down * (playerSpacing * 0.5f));
+            positions.Add(centerPosition + Vector3.right * playerSpacing + Vector3.down * (playerSpacing * 0.5f));
+        }
+        else if (playerCount == 4)
+        {
+            // 四个玩家：十字形分布
+            positions.Add(centerPosition + Vector3.up * playerSpacing);
+            positions.Add(centerPosition + Vector3.down * playerSpacing);
+            positions.Add(centerPosition + Vector3.left * playerSpacing);
+            positions.Add(centerPosition + Vector3.right * playerSpacing);
+        }
+        else
+        {
+            // 更多玩家：圆形分布
+            float angleStep = 360f / playerCount;
+            for (int i = 0; i < playerCount; i++)
+            {
+                float angle = i * angleStep * Mathf.Deg2Rad;
+                float radius = Mathf.Min(maxRadius, playerSpacing * Mathf.Max(1f, playerCount * 0.3f));
+                
+                Vector3 offset = new Vector3(
+                    Mathf.Cos(angle) * radius,
+                    Mathf.Sin(angle) * radius,
+                    0f
+                );
+                
+                positions.Add(centerPosition + offset);
+            }
+        }
+        
+        Debug.Log($"为 {playerCount} 个玩家计算传送位置，使用间距: {playerSpacing}");
+        
+        return positions;
     }
     
     /// <summary>
@@ -394,6 +452,31 @@ public class RoomTeleporter : MonoBehaviour
         }
         Debug.Log("=== 测试完成 ===");
     }
+    
+    /// <summary>
+    /// 测试多玩家传送位置计算
+    /// </summary>
+    [ContextMenu("测试多玩家传送位置")]
+    public void TestMultiPlayerTeleportPositions()
+    {
+        Debug.Log("=== 测试多玩家传送位置计算 ===");
+        
+        Vector3 testCenter = Vector3.zero;
+        
+        // 测试不同玩家数量的位置分布
+        for (int playerCount = 1; playerCount <= 6; playerCount++)
+        {
+            Debug.Log($"--- {playerCount} 个玩家的位置分布 ---");
+            List<Vector3> positions = CalculateMultiPlayerTeleportPositions(testCenter, playerCount);
+            
+            for (int i = 0; i < positions.Count; i++)
+            {
+                Debug.Log($"  玩家 {i + 1}: {positions[i]}");
+            }
+        }
+        
+        Debug.Log("=== 测试完成 ===");
+    }
     #endregion  
     
     /// <summary>
@@ -488,14 +571,18 @@ public class RoomTeleporter : MonoBehaviour
         
         yield return new WaitForSeconds(0.3f);
         
-        // 传送所有玩家
-        foreach (var playerObj in validPlayers)
+        // 传送所有玩家到分散的位置
+        List<Vector3> playerPositions = CalculateMultiPlayerTeleportPositions(targetPosition, validPlayers.Count);
+        
+        for (int i = 0; i < validPlayers.Count; i++)
         {
+            var playerObj = validPlayers[i];
             if (playerObj != null)
             {
                 Vector3 oldPosition = playerObj.transform.position;
-                playerObj.transform.position = targetPosition;
-                Debug.Log($"玩家 {playerObj.name} 传送: {oldPosition} -> {targetPosition}");
+                Vector3 newPosition = playerPositions[i];
+                playerObj.transform.position = newPosition;
+                Debug.Log($"玩家 {playerObj.name} 传送: {oldPosition} -> {newPosition} (位置索引: {i})");
             }
         }
         

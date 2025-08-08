@@ -68,6 +68,8 @@ MonoBehaviour:
     m_Bits: 1024
   aggroRange: 10
   loseTargetRange: 15
+  rangedAttackRange: 10
+  rangedKeepMinDistance: 7
   showRanges: 1
   showAttackRange: 1
   showAggroRange: 1
@@ -76,6 +78,7 @@ MonoBehaviour:
   pursuitTime: 3
   wanderRadius: 5
   patrolSpeed: 1.5
+  useAnimator: 1
   dropRateModifier: 1
   difficultyConfig: {fileID: 0}
   difficultySettings:

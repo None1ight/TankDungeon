@@ -161,15 +161,23 @@ MonoBehaviour:
   attackRange: 1.5
   attackDamage: 10
   attackCooldown: 1
-  aggroRange: 10
   playerLayer:
     serializedVersion: 2
     m_Bits: 1024
+  aggroRange: 10
+  loseTargetRange: 15
+  rangedAttackRange: 10
+  rangedKeepMinDistance: 7
+  showRanges: 1
+  showAttackRange: 1
+  showAggroRange: 1
+  showLoseTargetRange: 0
   useAdvancedAI: 0
   pursuitTime: 3
   wanderRadius: 5
   patrolSpeed: 1.5
   dropRateModifier: 1
+  difficultyConfig: {fileID: 0}
   difficultySettings:
     healthMultiplier: 1
     damageMultiplier: 1
@@ -182,6 +190,9 @@ MonoBehaviour:
   useRotation: 1
   useFlip: 0
   defaultFacingRight: 1
+  slowDownMultiplier: 0.5
+  slowDownDuration: 0.5
+  colorRestoreSpeed: 0.1
   spawnRoomID: -1
 --- !u!50 &1797151974517015889
 Rigidbody2D:

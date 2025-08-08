@@ -283,7 +283,7 @@ public class WeaponPanel : MonoBehaviour
         if (currentWeapon != null)
         {
             int currentAmmo = weaponSystem.CurrentAmmo;
-            int maxAmmo = currentWeapon.GetCurrentMaxAmmo();
+            int maxAmmo = weaponSystem.GetCurrentWeaponMaxAmmo();
             
             bulletCountText.text = $"{currentAmmo}/{maxAmmo}";
             
@@ -335,7 +335,7 @@ public class WeaponPanel : MonoBehaviour
         
         // 检查是否需要换弹
         int currentAmmo = weaponSystem.CurrentAmmo;
-        int maxAmmo = currentWeapon.GetCurrentMaxAmmo();
+        int maxAmmo = weaponSystem.GetCurrentWeaponMaxAmmo();
         
         if (currentAmmo >= maxAmmo)
         {
@@ -486,7 +486,7 @@ public class WeaponPanel : MonoBehaviour
         
         // 判断是否可以换弹
         bool canReload = !weaponSystem.IsReloading && 
-                        weaponSystem.CurrentAmmo < currentWeapon.GetCurrentMaxAmmo();
+                        weaponSystem.CurrentAmmo < weaponSystem.GetCurrentWeaponMaxAmmo();
         
         reloadButton.interactable = canReload;
         

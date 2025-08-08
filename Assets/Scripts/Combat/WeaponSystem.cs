@@ -835,4 +835,14 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
         
         return baseAmmo;
     }
+    
+    /// <summary>
+    /// 获取当前武器的最大弹药（包含道具加成），供UI调用
+    /// </summary>
+    public int GetCurrentWeaponMaxAmmo()
+    {
+        var weapon = CurrentWeapon;
+        if (weapon == null) return 0;
+        return GetFinalMaxAmmo(weapon);
+    }
 } 

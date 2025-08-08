@@ -167,6 +167,8 @@ MonoBehaviour:
     m_Bits: 1024
   aggroRange: 10
   loseTargetRange: 15
+  rangedAttackRange: 10
+  rangedKeepMinDistance: 7
   showRanges: 1
   showAttackRange: 1
   showAggroRange: 1

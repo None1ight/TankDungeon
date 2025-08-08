@@ -509,6 +509,20 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             Debug.LogWarning($"玩家对象 {player.name} 没有PlayerController组件");
         }
         
+        // 新增：尝试初始化名字UI
+        try
+        {
+            var nameUi = player.GetComponentInChildren<PlayerNameUI>(true);
+            if (nameUi != null)
+            {
+                nameUi.InitializeName();
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"初始化玩家名字UI失败: {e.Message}");
+        }
+        
         try
         {
             OnPlayerSpawned?.Invoke(player.transform.position);

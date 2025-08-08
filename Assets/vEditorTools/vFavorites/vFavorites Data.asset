@@ -106,7 +106,16 @@ MonoBehaviour:
       _id: 1061532466
     name: Page 1
     _id: 1053808818
-  - items: []
+  - items:
+    - globalId:
+        globalObjectIdString: GlobalObjectId_V1-1-544e9b016363f4a6b9c7808501c857cb-102900000-0
+      _typeString: UnityEditor.DefaultAsset, UnityEditor.CoreModule, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _obj: {fileID: 102900000, guid: 544e9b016363f4a6b9c7808501c857cb, type: 3}
+      isSceneGameObject: 0
+      isFolder: 1
+      isAsset: 0
+      _id: 1050256893
     name: Page 2
     _id: 1029798658
   - items: []

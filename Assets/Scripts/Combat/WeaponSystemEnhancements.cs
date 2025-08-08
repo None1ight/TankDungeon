@@ -23,11 +23,11 @@ public class WeaponSystemEnhancements : MonoBehaviour
         public int priority = 0;
     }
     
-    [Header("🔫 武器增强子弹映射")]
+    [Header("武器增强子弹映射")]
     [Tooltip("为每种武器配置专用的增强子弹预制体")]
     public List<WeaponBulletMapping> weaponBulletMappings = new List<WeaponBulletMapping>();
     
-    [Header("🎯 默认增强子弹")]
+    [Header("默认增强子弹")]
     [Tooltip("当武器没有专用增强子弹时使用的默认增强子弹预制体")]
     public GameObject defaultEnhancedBulletPrefab;
     

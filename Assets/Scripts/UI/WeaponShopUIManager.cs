@@ -1,10 +1,12 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-
+using Photon.Pun;
 
 /// <summary>
-/// 商店系统UI管理器
+/// 商店系统UI管理器（本地玩家专用）
+/// - 只响应本地玩家输入和按钮
+/// - 不通过网络影响其他玩家的面板开关
 /// </summary>
 public class WeaponShopUIManager : MonoBehaviour
 {
@@ -22,7 +24,17 @@ public class WeaponShopUIManager : MonoBehaviour
     [Header("商店状态")]
     private bool isShopDisplayed = false;      // 商店显示状态
 
-
+    // 本地玩家判定辅助：挂在本地玩家对象的Canvas下或场景全局时，判定本地权限
+    private bool IsLocalContext()
+    {
+        // 若有PhotonView并且是本地，或未联网（单机）
+        var pv = GetComponentInParent<PhotonView>();
+        if (pv != null)
+        {
+            return pv.IsMine;
+        }
+        return !PhotonNetwork.IsConnected || !PhotonNetwork.InRoom;
+    }
 
     private void Start()
     {
@@ -34,13 +46,13 @@ public class WeaponShopUIManager : MonoBehaviour
     /// </summary>
     public void InitializeUI()
     {
-        // 设置刷新商店按钮事件
+        // 设置刷新商店按钮事件（仅本地）
         if (refreshShopButton != null)
         {
-
             refreshShopButton.onClick.RemoveAllListeners();
             refreshShopButton.onClick.AddListener(() =>
             {
+                if (!IsLocalContext()) return;
                 WeaponShopSystem.Instance?.RefreshShopWithCost();
                 UpdateShopDisplay();
             });
@@ -52,6 +64,7 @@ public class WeaponShopUIManager : MonoBehaviour
             closePanelButton.onClick.RemoveAllListeners();
             closePanelButton.onClick.AddListener(() =>
             {
+                if (!IsLocalContext()) return;
                 HideShop();
             });
         }
@@ -72,9 +85,18 @@ public class WeaponShopUIManager : MonoBehaviour
 
     private void Update()
     {
-        UpdateShopDisplay();
-        UpdateCoinDisplay();
-        HandleInput();
+        // 只在商店可见时，按需刷新本地UI
+        if (isShopDisplayed)
+        {
+            UpdateShopDisplay();
+            UpdateCoinDisplay();
+        }
+
+        // 仅本地玩家处理输入
+        if (IsLocalContext())
+        {
+            HandleInput();
+        }
     }
 
     /// <summary>
@@ -93,8 +115,6 @@ public class WeaponShopUIManager : MonoBehaviour
         // 使用传统的按钮数组方式
         UpdateShopDisplayTraditional();
     }
-
-
 
     /// <summary>
     /// 使用容器方式更新商店显示
@@ -139,7 +159,7 @@ public class WeaponShopUIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 处理输入
+    /// 处理输入（仅本地生效）
     /// </summary>
     private void HandleInput()
     {
@@ -151,10 +171,12 @@ public class WeaponShopUIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 购买商店物品
+    /// 购买商店物品（仅本地触发购买请求，由系统自身决定是否网络同步交易）
     /// </summary>
     public void PurchaseShopItem(int itemIndex)
     {
+        if (!IsLocalContext()) return;
+
         if (WeaponShopSystem.Instance != null)
         {
             bool success = WeaponShopSystem.Instance.PurchaseItem(itemIndex);
@@ -162,37 +184,25 @@ public class WeaponShopUIManager : MonoBehaviour
             {
                 UpdateShopDisplay();
                 UpdateCoinDisplay();
-
-                // 播放购买音效
                 AudioManager.Instance?.PlaySound("Purchase");
-
-                // 通知UIManager显示购买成功
-                if (UIManager.Instance != null)
-                {
-                    UIManager.Instance.ShowNotification("购买成功！");
-                }
+                UIManager.Instance?.ShowNotification("购买成功！");
             }
             else
             {
-                // 播放失败音效
                 AudioManager.Instance?.PlaySound("PurchaseFailed");
-
-                // 通知UIManager显示购买失败
-                if (UIManager.Instance != null)
-                {
-                    UIManager.Instance.ShowNotification("购买失败：金币不足或物品已售出");
-                }
+                UIManager.Instance?.ShowNotification("购买失败：金币不足或物品已售出");
             }
         }
     }
 
     /// <summary>
-    /// 切换商店显示
+    /// 切换商店显示（仅本地）
     /// </summary>
     public void ToggleShopDisplay()
     {
-        isShopDisplayed = !isShopDisplayed;
+        if (!IsLocalContext()) return;
 
+        isShopDisplayed = !isShopDisplayed;
         if (shopUIPanel != null)
         {
             shopUIPanel.SetActive(isShopDisplayed);
@@ -204,16 +214,17 @@ public class WeaponShopUIManager : MonoBehaviour
         }
         else
         {
-            // 商店关闭时通知触发器
+            // 商店关闭时，仅通知本地触发器
             NotifyShopTriggers();
         }
     }
 
     /// <summary>
-    /// 显示商店
+    /// 显示商店（仅本地）
     /// </summary>
     public void ShowShop()
     {
+        if (!IsLocalContext()) return;
         isShopDisplayed = true;
         if (shopUIPanel != null)
         {
@@ -223,22 +234,21 @@ public class WeaponShopUIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 隐藏商店
+    /// 隐藏商店（仅本地）
     /// </summary>
     public void HideShop()
     {
+        if (!IsLocalContext()) return;
         isShopDisplayed = false;
         if (shopUIPanel != null)
         {
             shopUIPanel.SetActive(false);
         }
-        
-        // 通知所有商店触发器商店已关闭
         NotifyShopTriggers();
     }
-    
+
     /// <summary>
-    /// 通知所有商店触发器商店已关闭
+    /// 通知本地商店触发器商店已关闭（不影响他人）
     /// </summary>
     private void NotifyShopTriggers()
     {
@@ -252,22 +262,14 @@ public class WeaponShopUIManager : MonoBehaviour
         }
     }
 
-
-
-
-    /// <summary>
-    /// 验证UI组件配置完整性
-    /// </summary>
     public bool ValidateUIComponents()
     {
         bool isValid = true;
-
         if (shopUIPanel == null)
         {
             Debug.LogWarning("商店UI面板未配置");
             isValid = false;
         }
-
         if (shopItemUIContainers == null || shopItemUIContainers.Length == 0)
         {
             Debug.LogWarning("商店物品UI容器数组未配置");
@@ -275,7 +277,6 @@ public class WeaponShopUIManager : MonoBehaviour
         }
         else
         {
-            // 检查每个容器的配置
             for (int i = 0; i < shopItemUIContainers.Length; i++)
             {
                 if (shopItemUIContainers[i] == null)
@@ -285,49 +286,24 @@ public class WeaponShopUIManager : MonoBehaviour
                 }
             }
         }
-
         return isValid;
     }
 
-    /// <summary>
-    /// 显示购买成功通知
-    /// </summary>
     public void ShowPurchaseSuccessNotification(string itemName)
     {
-        Debug.Log($"购买成功: {itemName}");
-
-        // 通知UIManager显示通知
-        if (UIManager.Instance != null)
-        {
-            UIManager.Instance.ShowNotification($"购买成功: {itemName}");
-        }
+        UIManager.Instance?.ShowNotification($"购买成功: {itemName}");
     }
 
-    /// <summary>
-    /// 显示购买失败通知
-    /// </summary>
     public void ShowPurchaseFailedNotification(string reason)
     {
-        Debug.Log($"购买失败: {reason}");
-
-        // 通知UIManager显示通知
-        if (UIManager.Instance != null)
-        {
-            UIManager.Instance.ShowNotification($"购买失败: {reason}");
-        }
+        UIManager.Instance?.ShowNotification($"购买失败: {reason}");
     }
 
-    /// <summary>
-    /// 获取商店状态文本
-    /// </summary>
     public string GetShopStatusText()
     {
         return WeaponShopSystem.Instance?.GetShopStatusText() ?? "商店系统未初始化";
     }
 
-    /// <summary>
-    /// 检查商店是否显示
-    /// </summary>
     public bool IsShopDisplayed()
     {
         return isShopDisplayed;

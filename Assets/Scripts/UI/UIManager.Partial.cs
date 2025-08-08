@@ -18,12 +18,19 @@ public partial class UIManager :MonoBehaviour{
     public GameObject gameUIPanel;
     public Slider healthBar;
     public Text coinNumText;
+    
+    [Tooltip("用于显示血量数字，例如 85/120。可留空以不显示数字。")]
+    public Text healthValueText;
+
+    // 新增：金币数缓存，减少每帧无意义的UI刷新
+    [HideInInspector]
+    public int _lastCoinShown = int.MinValue;
 
     [Header("暂停UI")]
     public GameObject pausePanel;
     public Button pauseButton;
     public Button resumeButton;
-    public Button mainMenuButton;
+    public Button menuQuitButton;
     
 
     [Header("游戏结束UI")]

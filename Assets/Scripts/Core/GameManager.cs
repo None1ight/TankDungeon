@@ -28,6 +28,9 @@ public class GameManager : MonoBehaviourPun
     public WeaponSystemManager weaponSystemManager;
     public BulletPrefabManager bulletPrefabManager;
     
+    [Header("性能管理")]
+    public FrameRateManager frameRateManager;
+    
     // 事件
     public static event Action<GameState> OnGameStateChanged;
     public static event Action<int> OnLevelChanged;
@@ -108,6 +111,19 @@ public class GameManager : MonoBehaviourPun
                 weaponManagerObj.transform.SetParent(transform);
                 weaponSystemManager = weaponManagerObj.AddComponent<WeaponSystemManager>();
                 Debug.Log("自动创建 WeaponSystemManager");
+            }
+        }
+        
+        // 初始化帧率管理器
+        if (frameRateManager == null)
+        {
+            frameRateManager = FindObjectOfType<FrameRateManager>();
+            if (frameRateManager == null)
+            {
+                GameObject frameRateManagerObj = new GameObject("FrameRateManager");
+                frameRateManagerObj.transform.SetParent(transform);
+                frameRateManager = frameRateManagerObj.AddComponent<FrameRateManager>();
+                Debug.Log("自动创建 FrameRateManager - 帧率锁定在75fps");
             }
         }
         

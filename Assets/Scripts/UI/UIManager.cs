@@ -76,8 +76,8 @@ public partial class UIManager : MonoBehaviour
         if (resumeButton != null)
             resumeButton.onClick.AddListener(OnResumeClicked);
         
-        if (mainMenuButton != null)
-            mainMenuButton.onClick.AddListener(OnMainMenuClicked);
+        if (menuQuitButton != null)
+            menuQuitButton.onClick.AddListener(OnQuitClicked);
         
         if (nextLevelButton != null)
             nextLevelButton.onClick.AddListener(OnNextLevelClicked);
@@ -351,7 +351,15 @@ public partial class UIManager : MonoBehaviour
     public void UpdateHealthBar(float currentHealth, float maxHealth)
     {
         if (healthBar != null)
-            healthBar.value = currentHealth / maxHealth;
+            healthBar.value = currentHealth / Mathf.Max(1f, maxHealth);
+        
+        // 同步更新血量数值文本（示例：85/120）
+        if (healthValueText != null)
+        {
+            int cur = Mathf.RoundToInt(currentHealth);
+            int max = Mathf.RoundToInt(maxHealth);
+            healthValueText.text = $"{cur}/{max}";
+        }
     }
 
     public void UpdateCoin(int coinNum)
@@ -1233,6 +1241,17 @@ public partial class UIManager : MonoBehaviour
         if (weaponUIManager != null)
         {
             weaponUIManager.HandleWeaponInput();
+        }
+        
+        // 金币UI每帧刷新（仅当数值变化时写入）
+        if (coinNumText != null && WeaponUpgradeSystem.Instance != null)
+        {
+            int coins = WeaponUpgradeSystem.Instance.playerCoins;
+            if (coins != _lastCoinShown)
+            {
+                _lastCoinShown = coins;
+                coinNumText.text = coins.ToString();
+            }
         }
         
         // 如需要可以在这里添加其他UI更新逻辑

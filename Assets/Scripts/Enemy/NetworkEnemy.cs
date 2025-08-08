@@ -34,6 +34,14 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     [Header("范围设置")]
     public float aggroRange = 10f;            // 索敌/仇恨范围
     public float loseTargetRange = 15f;       // 失去目标范围（通常是aggroRange的1.5倍）
+
+    // 新增：远程专用设置
+    [Header("远程攻击设置")]
+    [Tooltip("远程敌人开火触发距离（进入此距离即可射击）")]
+    public float rangedAttackRange = 10f;
+
+    [Tooltip("远程敌人希望保持的最小安全距离（过近会后撤）")]
+    public float rangedKeepMinDistance = 7f;
     
     [Header("范围可视化")]
     public bool showRanges = true;            // 是否显示范围
@@ -48,6 +56,10 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     public float wanderRadius = 5f;
     public float patrolSpeed = 1.5f;
 
+    [Header("动画设置")]
+    [Tooltip("是否使用Animator/动画驱动的攻击流程。如果关闭，将使用无动画的即时攻击逻辑")]
+    public bool useAnimator = true;
+    
     [Header("掉落设置")]
     public float dropRateModifier = 1f;       // 掉落几率修改器
 
@@ -321,11 +333,20 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         attackRange *= config.attackRangeMultiplier;
         aggroRange *= config.detectionRangeMultiplier;
 
+        // 新增：远程射程同样受难度影响
+        if (enemyType == EnemyType.Ranged)
+        {
+            rangedAttackRange *= config.attackRangeMultiplier;
+        }
+
         // 应用特殊行为设置
         useAdvancedAI = config.enableAdvancedAI;
 
         // 应用掉落设置
         dropRateModifier *= config.dropRateMultiplier;
+
+        // 叠加倍率后重新校验范围有效性
+        ValidateRangeSettings();
 
         Debug.Log($"应用难度配置到敌人 {name}，等级: {config.currentLevel}");
     }
@@ -384,7 +405,10 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                 if (targetPlayer != null)
                 {
                     float distanceToPlayer = Vector2.Distance(transform.position, targetPlayer.position);
-                    if (distanceToPlayer <= attackRange && Time.time >= lastAttackTime + attackCooldown)
+                    // 修改：远程使用 rangedAttackRange 作为触发范围
+                    float triggerRange = enemyType == EnemyType.Ranged ? rangedAttackRange : attackRange;
+
+                    if (distanceToPlayer <= triggerRange && Time.time >= lastAttackTime + attackCooldown)
                     {
                         SetState(AIState.Attack);
                     }
@@ -525,10 +549,35 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             
             if (distanceToPlayer <= loseTargetRange)
             {
-                // 在有效范围内，继续追逐
-            Vector2 direction = (targetPlayer.position - transform.position).normalized;
-            rb.velocity = direction * moveSpeed;
-                FaceTarget(targetPlayer.position);
+                if (enemyType == EnemyType.Ranged)
+                {
+                    // 远程逻辑：过近后撤，过远前压，处于带内悬停
+                    if (distanceToPlayer < rangedKeepMinDistance)
+                    {
+                        Vector2 retreatDir = (transform.position - targetPlayer.position).normalized; // 后撤
+                        rb.velocity = retreatDir * moveSpeed;
+                        FaceTarget(targetPlayer.position);
+                    }
+                    else if (distanceToPlayer > rangedAttackRange)
+                    {
+                        Vector2 approachDir = (targetPlayer.position - transform.position).normalized; // 前压
+                        rb.velocity = approachDir * moveSpeed;
+                        FaceTarget(targetPlayer.position);
+                    }
+                    else
+                    {
+                        // 在[保持最小距离, 触发射击距离]带内：悬停并面向玩家
+                        rb.velocity = Vector2.zero;
+                        FaceTarget(targetPlayer.position);
+                    }
+                }
+                else
+                {
+                    // 原有近战/其他逻辑：持续接近
+                    Vector2 direction = (targetPlayer.position - transform.position).normalized;
+                    rb.velocity = direction * moveSpeed;
+                    FaceTarget(targetPlayer.position);
+                }
             }
             else
             {
@@ -604,14 +653,17 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
 
         Debug.Log($"敌人 {name} 执行 {enemyType} 类型攻击，伤害: {attackDamage}，范围: {attackRange}");
 
-        // 播放攻击动画
-        if (animationController != null)
+        // 仅当开启时才触发动画
+        if (useAnimator)
         {
-            animationController.TriggerAttack();
-        }
-        else if (animator != null)
-        {
-            animator.SetTrigger("Attack");
+            if (animationController != null)
+            {
+                animationController.TriggerAttack();
+            }
+            else if (animator != null)
+            {
+                animator.SetTrigger("Attack");
+            }
         }
 
         // 根据敌人类型执行不同的攻击
@@ -641,8 +693,15 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void PerformBasicAttack()
     {
-        // 基于动画进度触发攻击
-        StartCoroutine(PerformAnimationBasedAttack("BasicAttack", attackRange, attackDamage, 0.5f));
+        if (useAnimator)
+        {
+            StartCoroutine(PerformAnimationBasedAttack("BasicAttack", attackRange, attackDamage, 0.5f));
+        }
+        else
+        {
+            // 无动画：立即结算近战伤害（在攻击范围内）
+            TryApplyMeleeDamageInstant(attackRange, attackDamage);
+        }
     }
 
     /// <summary>
@@ -654,8 +713,14 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         float fastAttackRange = attackRange * 0.8f;
         float fastAttackDamage = attackDamage * 0.7f;
 
-        // 基于动画进度触发攻击，快速敌人攻击较早触发
-        StartCoroutine(PerformAnimationBasedAttack("FastAttack", fastAttackRange, fastAttackDamage, 0.3f));
+        if (useAnimator)
+        {
+            StartCoroutine(PerformAnimationBasedAttack("FastAttack", fastAttackRange, fastAttackDamage, 0.3f));
+        }
+        else
+        {
+            TryApplyMeleeDamageInstant(fastAttackRange, fastAttackDamage);
+        }
     }
 
     /// <summary>
@@ -667,8 +732,14 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         float tankAttackRange = attackRange * 1.5f;
         float tankAttackDamage = attackDamage * 1.5f;
 
-        // 基于动画进度触发攻击，坦克攻击较晚触发给玩家反应时间
-        StartCoroutine(PerformAnimationBasedAttack("TankAttack", tankAttackRange, tankAttackDamage, 0.7f));
+        if (useAnimator)
+        {
+            StartCoroutine(PerformAnimationBasedAttack("TankAttack", tankAttackRange, tankAttackDamage, 0.7f));
+        }
+        else
+        {
+            TryApplyMeleeDamageInstant(tankAttackRange, tankAttackDamage);
+        }
     }
 
     /// <summary>
@@ -676,10 +747,16 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void PerformRangedAttack()
     {
-        if (targetPlayer != null)
+        if (targetPlayer == null) return;
+
+        if (useAnimator)
         {
-            // 基于动画进度发射弹射物
             StartCoroutine(PerformAnimationBasedRangedAttack());
+        }
+        else
+        {
+            Vector2 dir = (targetPlayer.position - transform.position).normalized;
+            CreateProjectile(dir);
         }
     }
     
@@ -1026,30 +1103,60 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual void CreateProjectile(Vector2 direction)
     {
-        // 创建弹射物游戏对象
-        GameObject projectile = new GameObject("EnemyProjectile");
-        projectile.transform.position = transform.position;
+        // 优先使用网络实例化，确保跨客户端同步与销毁
+        if (PhotonNetwork.IsConnected)
+        {
+            // 约定：将投射物预制体放在 Resources/Enemy/EnemyProjectile.prefab
+            // 预制体需包含：SpriteRenderer、Rigidbody2D、Collider2D(Trigger)、EnemyProjectile、PhotonView
+            GameObject projectile = null;
+            try
+            {
+                projectile = PhotonNetwork.Instantiate("Enemy/EnemyProjectile", transform.position, Quaternion.identity, 0);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[EnemyProjectile] PhotonNetwork.Instantiate 失败，回退本地创建: {e.Message}");
+            }
 
-        // 添加精灵渲染器
-        SpriteRenderer projectileRenderer = projectile.AddComponent<SpriteRenderer>();
+            if (projectile != null)
+            {
+                PhotonView pv = projectile.GetComponent<PhotonView>();
+                if (pv != null)
+                {
+                    pv.RPC("RPC_Init", RpcTarget.All, direction.x, direction.y, attackDamage, photonView.ViewID, (int)playerLayer);
+                    return;
+                }
+                else
+                {
+                    // 预制体缺少PhotonView，回退本地初始化
+                    var comp = projectile.GetComponent<EnemyProjectile>();
+                    if (comp != null)
+                    {
+                        comp.Initialize(direction, attackDamage, photonView.ViewID, playerLayer);
+                        return;
+                    }
+                }
+            }
+        }
 
-        // 创建简单的弹射物精灵
+        // 本地回退：程序化创建（仅用于无预制体时）
+        GameObject localProjectile = new GameObject("EnemyProjectile");
+        localProjectile.transform.position = transform.position;
+
+        SpriteRenderer projectileRenderer = localProjectile.AddComponent<SpriteRenderer>();
         Texture2D bulletTexture = CreateBulletTexture();
         Sprite bulletSprite = Sprite.Create(bulletTexture, new Rect(0, 0, bulletTexture.width, bulletTexture.height), Vector2.one * 0.5f);
         projectileRenderer.sprite = bulletSprite;
         projectileRenderer.color = Color.red;
 
-        // 添加碰撞器
-        CircleCollider2D projectileCollider = projectile.AddComponent<CircleCollider2D>();
+        CircleCollider2D projectileCollider = localProjectile.AddComponent<CircleCollider2D>();
         projectileCollider.isTrigger = true;
         projectileCollider.radius = 0.2f;
 
-        // 添加刚体
-        Rigidbody2D projectileRb = projectile.AddComponent<Rigidbody2D>();
+        Rigidbody2D projectileRb = localProjectile.AddComponent<Rigidbody2D>();
         projectileRb.gravityScale = 0f;
 
-        // 添加弹射物组件
-        EnemyProjectile projectileComponent = projectile.AddComponent<EnemyProjectile>();
+        EnemyProjectile projectileComponent = localProjectile.AddComponent<EnemyProjectile>();
         projectileComponent.Initialize(direction, attackDamage, photonView.ViewID, playerLayer);
     }
 
@@ -1622,6 +1729,8 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                 return attackRange * 0.8f;
             case EnemyType.Tank:
                 return attackRange * 1.5f;
+            case EnemyType.Ranged:
+                return rangedAttackRange; // 新增
             default:
                 return attackRange;
         }
@@ -1803,11 +1912,14 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void ValidateRangeSettings()
     {
+        // 按类型选择有效的攻击触发范围
+        float attackTriggerRange = (enemyType == EnemyType.Ranged) ? rangedAttackRange : attackRange;
+
         // 确保攻击范围 < 索敌范围 < 失去目标范围
-        if (attackRange > aggroRange)
+        if (attackTriggerRange > aggroRange)
         {
-            Debug.LogWarning($"敌人 {name}: 攻击范围({attackRange}) 大于索敌范围({aggroRange})，自动调整");
-            aggroRange = attackRange * 1.2f;
+            Debug.LogWarning($"敌人 {name}: 攻击触发范围({attackTriggerRange}) 大于索敌范围({aggroRange})，自动调整");
+            aggroRange = attackTriggerRange * 1.2f;
         }
 
         if (aggroRange > loseTargetRange)
@@ -1823,12 +1935,25 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             attackRange = 1f;
         }
 
-        if (aggroRange < 2f)
-        {
-            Debug.LogWarning($"敌人 {name}: 索敌范围过小({aggroRange})，调整为2.0");
-            aggroRange = 2f;
-        }
+            if (enemyType == EnemyType.Ranged && rangedAttackRange < 2f)
+    {
+        Debug.LogWarning($"敌人 {name}: 远程攻击范围过小({rangedAttackRange})，调整为2.0");
+        rangedAttackRange = 2f;
     }
+
+    // 维持原有：最小索敌范围校验
+    if (aggroRange < 2f)
+    {
+        Debug.LogWarning($"敌人 {name}: 索敌范围过小({aggroRange})，调整为2.0");
+        aggroRange = 2f;
+    }
+
+    // 保证远程保持距离小于触发射击距离，避免逻辑冲突
+    if (enemyType == EnemyType.Ranged && rangedKeepMinDistance >= rangedAttackRange)
+    {
+        rangedKeepMinDistance = Mathf.Max(1f, rangedAttackRange * 0.7f);
+    }
+}
 
     /// <summary>
     /// 强制清除目标（用于调试或特殊情况）
@@ -1913,4 +2038,18 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     }
 
     #endregion
+
+    private void TryApplyMeleeDamageInstant(float range, float damage)
+    {
+        if (targetPlayer == null) return;
+        float distance = Vector2.Distance(transform.position, targetPlayer.position);
+        if (distance <= range)
+        {
+            PhotonView playerView = targetPlayer.GetComponent<PhotonView>();
+            if (playerView != null)
+            {
+                photonView.RPC("DealDamageRPC", RpcTarget.All, playerView.ViewID, damage);
+            }
+        }
+    }
 }

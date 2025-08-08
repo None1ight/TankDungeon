@@ -145,6 +145,15 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             hasUserInitiatedConnection = true;
 
+            // 在连接前确保把输入框的昵称同步到 PhotonNetwork.NickName
+            if (playerNameInput != null)
+            {
+                string enteredName = string.IsNullOrWhiteSpace(playerNameInput.text) ? null : playerNameInput.text.Trim();
+                PhotonNetwork.NickName = string.IsNullOrEmpty(enteredName)
+                    ? ($"Player {UnityEngine.Random.Range(1000, 9999)}")
+                    : enteredName;
+            }
+
             // 使用PhotonNetworkManager进行连接
             if (PhotonNetworkManager.Instance != null)
             {
@@ -423,7 +432,17 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
     private void OnPlayerNameChanged(string newName)
     {
-        PhotonNetwork.NickName = newName;
+        // 规范化昵称并同步给Photon
+        string sanitized = string.IsNullOrWhiteSpace(newName) ? string.Empty : newName.Trim();
+        PhotonNetwork.NickName = string.IsNullOrEmpty(sanitized) ? ($"Player {PhotonNetwork.LocalPlayer?.ActorNumber}") : sanitized;
+
+        // 如果已经在房间中，立刻刷新玩家列表与状态展示
+        if (PhotonNetwork.InRoom)
+        {
+            UpdatePlayerList();
+            UpdateGameStatus();
+            UpdateStartGameButton();
+        }
     }
 
     private void OnMaxPlayersChanged(float value)
