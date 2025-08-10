@@ -19,8 +19,8 @@ public class InputController : MonoBehaviour
     public bool useMouseFiring = true;
     
     [Header("摇杆控制")]
-    public Joystick moveJoystick;
-    public Joystick aimJoystick;
+    public JoystickProvider moveJoystick;
+    public JoystickProvider aimJoystick;
     public float autoFireThreshold = 0.5f;
     
     [Header("全局控制")]

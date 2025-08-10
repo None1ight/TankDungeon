@@ -461,6 +461,15 @@ public class WeaponSwitchManager : MonoBehaviourPun
             PopulateWeaponOptions();
         }
     }
+    
+    /// <summary>
+    /// 触发武器切换事件（供外部调用）
+    /// </summary>
+    public void TriggerWeaponSwitchedEvent(string weaponID)
+    {
+        OnWeaponSwitched?.Invoke(weaponID);
+        Debug.Log($"[WeaponSwitchManager] 外部触发武器切换事件: {weaponID}");
+    }
     #endregion
 
     private void OnDestroy()

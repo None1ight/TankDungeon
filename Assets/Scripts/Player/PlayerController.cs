@@ -700,7 +700,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             {
                 Debug.LogError($"单人模式射击失败: {e.Message}");
             }
-        }
+                }
     }
 
     /// <summary>
@@ -797,7 +797,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         Vector2 direction = new Vector2(dirX, dirY);
         
         CreateBulletLocal(position, direction, speed, damage, shooterID);
-    }
+        }
 
     /// <summary>
     /// 本地创建子弹的统一方法

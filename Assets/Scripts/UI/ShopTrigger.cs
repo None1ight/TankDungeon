@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using Photon.Pun;
 
 /// <summary>
 /// 商店触发器 - 使用OnTrigger2D检测玩家进入/离开范围
@@ -28,20 +29,44 @@ public class ShopTrigger : MonoBehaviour
 
     private void Start()
     {
+        Debug.Log($"[ShopTrigger] Start方法被调用，网络状态: IsConnected={PhotonNetwork.IsConnected}, InRoom={PhotonNetwork.InRoom}");
+        
         // 获取商店UI管理器引用
-        shopUIManager = UIManager.Instance?.weaponShopUIManager;
-        if (shopUIManager == null)
+        if (UIManager.Instance == null)
         {
-            Debug.LogWarning("ShopTrigger: 未找到WeaponShopUIManager组件");
+            Debug.LogError("[ShopTrigger] UIManager.Instance 为 null！");
+        }
+        else
+        {
+            Debug.Log($"[ShopTrigger] UIManager.Instance 存在");
+            shopUIManager = UIManager.Instance.weaponShopUIManager;
+            
+            if (shopUIManager == null)
+            {
+                Debug.LogError("[ShopTrigger] UIManager.Instance.weaponShopUIManager 为 null！");
+            }
+            else
+            {
+                Debug.Log("[ShopTrigger] 成功获取WeaponShopUIManager引用");
+            }
         }
 
         // 设置Collider2D
         SetupTriggerCollider();
 
-        shopButton = UIManager.Instance.toggleShopButton;
-
-        if (shopButton == null)
-            Debug.LogError("toggleShopButton在UIManager中未配置");
+        if (UIManager.Instance != null)
+        {
+            shopButton = UIManager.Instance.toggleShopButton;
+            
+            if (shopButton == null)
+            {
+                Debug.LogError("[ShopTrigger] UIManager.Instance.toggleShopButton 为 null！");
+            }
+            else
+            {
+                Debug.Log("[ShopTrigger] 成功获取商店按钮引用");
+            }
+        }
 
         // 初始化按钮状态（不重新绑定事件，保持UIManager的逻辑）
         if (shopButton != null)
@@ -106,8 +131,17 @@ public class ShopTrigger : MonoBehaviour
     {
         if (other.CompareTag(playerTag))
         {
-            playerInRange = true;
-            OnPlayerEnterRange();
+            // 检查是否是本地玩家
+            if (IsLocalPlayer(other.gameObject))
+            {
+                playerInRange = true;
+                OnPlayerEnterRange();
+                Debug.Log("[ShopTrigger] 本地玩家进入商店触发范围");
+            }
+            else
+            {
+                Debug.Log("[ShopTrigger] 远程玩家进入范围，忽略");
+            }
         }
     }
 
@@ -118,9 +152,38 @@ public class ShopTrigger : MonoBehaviour
     {
         if (other.CompareTag(playerTag))
         {
-            playerInRange = false;
-            OnPlayerExitRange();
+            // 检查是否是本地玩家
+            if (IsLocalPlayer(other.gameObject))
+            {
+                playerInRange = false;
+                OnPlayerExitRange();
+                Debug.Log("[ShopTrigger] 本地玩家离开商店触发范围");
+            }
+            else
+            {
+                Debug.Log("[ShopTrigger] 远程玩家离开范围，忽略");
+            }
         }
+    }
+
+    /// <summary>
+    /// 检查是否是本地玩家
+    /// </summary>
+    private bool IsLocalPlayer(GameObject player)
+    {
+        // 检查玩家对象是否有PhotonView组件
+        var photonView = player.GetComponent<PhotonView>();
+        if (photonView != null)
+        {
+            // 如果有PhotonView，检查是否是本地玩家
+            bool isLocal = photonView.IsMine;
+            Debug.Log($"[ShopTrigger] 玩家 {player.name} PhotonView.IsMine: {isLocal}");
+            return isLocal;
+        }
+        
+        // 如果没有PhotonView，可能是单机模式，默认为本地玩家
+        Debug.Log($"[ShopTrigger] 玩家 {player.name} 没有PhotonView，视为本地玩家");
+        return true;
     }
 
     #endregion
@@ -130,12 +193,25 @@ public class ShopTrigger : MonoBehaviour
     /// </summary>
     private void OnPlayerEnterRange()
     {
-        Debug.Log("玩家进入商店触发范围");
+        Debug.Log("[ShopTrigger] 本地玩家进入商店触发范围");
+
+        // 检查shopUIManager状态
+        if (shopUIManager == null)
+        {
+            Debug.LogError("[ShopTrigger] shopUIManager 为 null，无法显示商店按钮");
+            return;
+        }
+
+        Debug.Log($"[ShopTrigger] shopUIManager 存在，当前商店显示状态: {shopUIManager.IsShopDisplayed()}");
 
         // 只有在商店未打开时才显示按钮
-        if (shopUIManager != null && !shopUIManager.IsShopDisplayed())
+        if (!shopUIManager.IsShopDisplayed())
         {
             ShowOpenShopButton();
+        }
+        else
+        {
+            Debug.Log("[ShopTrigger] 商店已打开，不显示按钮");
         }
     }
 
@@ -164,6 +240,38 @@ public class ShopTrigger : MonoBehaviour
         if (shopButton != null)
         {
             shopButton.gameObject.SetActive(true);
+            Debug.Log($"[ShopTrigger] 商店按钮已显示，按钮对象: {shopButton.name}, 激活状态: {shopButton.gameObject.activeInHierarchy}");
+            
+            // 检查按钮的父对象状态
+            Transform parent = shopButton.transform.parent;
+            while (parent != null)
+            {
+                Debug.Log($"[ShopTrigger] 按钮父对象 {parent.name} 激活状态: {parent.gameObject.activeInHierarchy}");
+                parent = parent.parent;
+            }
+        }
+        else
+        {
+            Debug.LogError("[ShopTrigger] shopButton 为 null，无法显示按钮");
+            
+            // 尝试重新获取按钮引用
+            if (UIManager.Instance != null)
+            {
+                shopButton = UIManager.Instance.toggleShopButton;
+                if (shopButton != null)
+                {
+                    Debug.Log("[ShopTrigger] 重新获取按钮引用成功，再次尝试显示");
+                    shopButton.gameObject.SetActive(true);
+                }
+                else
+                {
+                    Debug.LogError("[ShopTrigger] 重新获取按钮引用失败，UIManager.toggleShopButton 仍为 null");
+                }
+            }
+            else
+            {
+                Debug.LogError("[ShopTrigger] UIManager.Instance 为 null，无法重新获取按钮引用");
+            }
         }
     }
 
@@ -175,6 +283,7 @@ public class ShopTrigger : MonoBehaviour
         if (shopButton != null)
         {
             shopButton.gameObject.SetActive(false);
+            Debug.Log("[ShopTrigger] 商店按钮已隐藏");
         }
     }
 

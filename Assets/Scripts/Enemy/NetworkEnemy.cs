@@ -42,6 +42,9 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
 
     [Tooltip("远程敌人希望保持的最小安全距离（过近会后撤）")]
     public float rangedKeepMinDistance = 7f;
+
+    [Tooltip("远程敌人弹射物飞行速度")]
+    public float projectileSpeed = 5f;
     
     [Header("范围可视化")]
     public bool showRanges = true;            // 是否显示范围
@@ -1106,12 +1109,13 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         // 优先使用网络实例化，确保跨客户端同步与销毁
         if (PhotonNetwork.IsConnected)
         {
-            // 约定：将投射物预制体放在 Resources/Enemy/EnemyProjectile.prefab
+            // 修正路径：将投射物预制体放在 Resources/Prefabs/Enemy/EnemyProjectile.prefab
             // 预制体需包含：SpriteRenderer、Rigidbody2D、Collider2D(Trigger)、EnemyProjectile、PhotonView
             GameObject projectile = null;
             try
             {
-                projectile = PhotonNetwork.Instantiate("Enemy/EnemyProjectile", transform.position, Quaternion.identity, 0);
+                projectile = PhotonNetwork.Instantiate("Prefabs/Enemy/EnemyProjectile", transform.position, Quaternion.identity, 0);
+                Debug.Log($"[EnemyProjectile] 成功创建网络子弹，ViewID: {projectile.GetComponent<PhotonView>()?.ViewID}");
             }
             catch (System.Exception e)
             {
@@ -1123,7 +1127,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                 PhotonView pv = projectile.GetComponent<PhotonView>();
                 if (pv != null)
                 {
-                    pv.RPC("RPC_Init", RpcTarget.All, direction.x, direction.y, attackDamage, photonView.ViewID, (int)playerLayer);
+                    pv.RPC("RPC_Init", RpcTarget.All, direction.x, direction.y, attackDamage, photonView.ViewID, (int)playerLayer, projectileSpeed);
                     return;
                 }
                 else
@@ -1132,7 +1136,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                     var comp = projectile.GetComponent<EnemyProjectile>();
                     if (comp != null)
                     {
-                        comp.Initialize(direction, attackDamage, photonView.ViewID, playerLayer);
+                        comp.Initialize(direction, attackDamage, photonView.ViewID, playerLayer, projectileSpeed);
                         return;
                     }
                 }
@@ -1157,7 +1161,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         projectileRb.gravityScale = 0f;
 
         EnemyProjectile projectileComponent = localProjectile.AddComponent<EnemyProjectile>();
-        projectileComponent.Initialize(direction, attackDamage, photonView.ViewID, playerLayer);
+        projectileComponent.Initialize(direction, attackDamage, photonView.ViewID, playerLayer, projectileSpeed);
     }
 
     /// <summary>

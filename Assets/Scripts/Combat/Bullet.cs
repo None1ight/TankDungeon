@@ -26,6 +26,23 @@ public class Bullet : MonoBehaviourPun
     public GameObject bounceEffect;
     public LayerMask hitLayers = -1;
 
+    [Header("RPG爆炸功能")]
+    [Tooltip("是否启用RPG爆炸功能")]
+    public bool isRpgBullet = false;
+    [Tooltip("爆炸半径")]
+    public float explosionRadius = 2.5f;
+    [Tooltip("爆炸伤害")]
+    public float explosionDamage = 80f;
+    [Tooltip("伤害衰减系数(0=无衰减,1=边缘无伤害)")]
+    [Range(0f, 1f)]
+    public float damageFalloff = 0f;
+    [Tooltip("爆炸特效缩放")]
+    public float explosionScale = 1f;
+    [Tooltip("是否撞墙也爆炸")]
+    public bool explodeOnWall = true;
+    [Tooltip("爆炸检测层")]
+    public LayerMask explosionHitLayers = ~0;
+
     public enum BulletSource
     {
         Player,    // 玩家发射的子弹
@@ -44,6 +61,9 @@ public class Bullet : MonoBehaviourPun
     
     // 网络状态标记
     private bool isNetworkBullet = false;
+    
+    // RPG爆炸状态
+    private bool hasExploded = false;
 
     private void Awake()
     {
@@ -218,6 +238,28 @@ public class Bullet : MonoBehaviourPun
             return;
         }
         
+        // RPG模式：检查是否应该触发爆炸
+        if (isRpgBullet && !hasExploded)
+        {
+            bool shouldExplode = false;
+            
+            // 检查命中目标类型
+            bool hitEnemy = other.GetComponent<NetworkEnemy>() != null;
+            bool hitCrate = other.GetComponent<DestructibleCrate>() != null;
+            bool hitWall = other.CompareTag("Wall") || other.CompareTag("Obstacle");
+            
+            if (hitEnemy || hitCrate || (explodeOnWall && hitWall))
+            {
+                shouldExplode = true;
+            }
+            
+            if (shouldExplode)
+            {
+                TriggerRpgExplosion();
+                return;
+            }
+        }
+        
         // 处理箱子碰撞
         DestructibleCrate crate = other.GetComponent<DestructibleCrate>();
         if (crate != null)
@@ -225,7 +267,10 @@ public class Bullet : MonoBehaviourPun
             Debug.Log($"[箱子碰撞] 找到箱子组件: {crate.name}, 子弹即将被销毁");
             // 箱子会在其OnTriggerEnter2D中处理伤害
             // 子弹击中箱子后应该被销毁
-            DestroyBullet();
+            if (!isRpgBullet) // RPG模式已在上面处理爆炸
+            {
+                DestroyBullet();
+            }
             return;
         }
         
@@ -241,7 +286,10 @@ public class Bullet : MonoBehaviourPun
         if (enemy != null)
         {
             Debug.Log($"[敌人碰撞] 找到敌人组件: {enemy.name}, 开始处理伤害");
-            HandleEnemyCollision(enemy);
+            if (!isRpgBullet) // RPG模式已在上面处理爆炸
+            {
+                HandleEnemyCollision(enemy);
+            }
             return;
         }
         else
@@ -271,6 +319,13 @@ public class Bullet : MonoBehaviourPun
     
     private void HandleWallCollision(Collider2D wall)
     {
+        // RPG模式下撞墙可能触发爆炸
+        if (isRpgBullet && explodeOnWall && !hasExploded)
+        {
+            TriggerRpgExplosion();
+            return;
+        }
+        
         // 播放击中效果
         if (hitEffect != null)
         {
@@ -554,6 +609,15 @@ public class Bullet : MonoBehaviourPun
         // 绘制子弹轨迹
         Gizmos.color = Color.red;
         Gizmos.DrawLine(transform.position, transform.position + (Vector3)(direction * speed * 0.1f));
+        
+        // RPG模式下绘制爆炸范围
+        if (isRpgBullet)
+        {
+            Gizmos.color = new Color(1f, 0.5f, 0f, 0.3f);
+            Gizmos.DrawSphere(transform.position, explosionRadius);
+            Gizmos.color = new Color(1f, 0.5f, 0f, 1f);
+            Gizmos.DrawWireSphere(transform.position, explosionRadius);
+        }
     }
 
     [ContextMenu("测试销毁")]
@@ -561,5 +625,150 @@ public class Bullet : MonoBehaviourPun
     {
         DestroyBullet();
     }
+    #endregion
+
+    #region RPG爆炸功能
+    
+    /// <summary>
+    /// 触发RPG爆炸
+    /// </summary>
+    private void TriggerRpgExplosion()
+    {
+        if (hasExploded || !isRpgBullet) return;
+        hasExploded = true;
+
+        Vector3 explosionPos = transform.position;
+        Debug.Log($"[RPG爆炸] 在位置 {explosionPos} 触发爆炸，半径: {explosionRadius}");
+
+        // 广播爆炸视觉效果
+        if (PhotonNetwork.IsConnected && photonView != null && photonView.ViewID > 0)
+        {
+            photonView.RPC(nameof(RPC_PlayRpgExplosion), RpcTarget.All, explosionPos, explosionScale);
+        }
+        else
+        {
+            PlayRpgExplosionLocal(explosionPos, explosionScale);
+        }
+
+        // 主机结算爆炸伤害
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
+        {
+            ApplyRpgExplosionDamage(explosionPos);
+        }
+
+        // 销毁子弹
+        DestroyBullet();
+    }
+
+    /// <summary>
+    /// RPC播放爆炸视觉效果
+    /// </summary>
+    [PunRPC]
+    private void RPC_PlayRpgExplosion(Vector3 pos, float scale)
+    {
+        PlayRpgExplosionLocal(pos, scale);
+    }
+
+    /// <summary>
+    /// 播放本地爆炸效果
+    /// </summary>
+    private void PlayRpgExplosionLocal(Vector3 pos, float scale)
+    {
+        // 播放爆炸特效
+        if (EffectManager.Instance != null)
+        {
+            EffectManager.Instance.PlayExplosionEffect(pos, scale);
+        }
+        
+        // 播放爆炸音效
+        AudioManager.Instance?.PlaySound("Explosion");
+        
+        Debug.Log($"[RPG爆炸] 播放爆炸特效，位置: {pos}, 缩放: {scale}");
+    }
+
+    /// <summary>
+    /// 应用RPG爆炸范围伤害
+    /// </summary>
+    private void ApplyRpgExplosionDamage(Vector3 center)
+    {
+        Debug.Log($"[RPG爆炸] 开始范围伤害结算，中心: {center}, 半径: {explosionRadius}");
+        
+        var hits = Physics2D.OverlapCircleAll(center, explosionRadius, explosionHitLayers);
+        Debug.Log($"[RPG爆炸] 检测到 {hits.Length} 个目标");
+
+        foreach (var hit in hits)
+        {
+            if (hit == null) continue;
+
+            // 处理敌人伤害
+            var enemy = hit.GetComponent<NetworkEnemy>();
+            if (enemy != null)
+            {
+                float finalDamage = CalculateExplosionDamage(center, enemy.transform.position);
+                Debug.Log($"[RPG爆炸] 对敌人 {enemy.name} 造成 {finalDamage} 伤害");
+                enemy.TakeDamage(finalDamage, ownerID);
+                continue;
+            }
+
+            // 跳过宝箱（不被AoE炸毁）
+            if (hit.GetComponent<TreasureChest>() != null)
+            {
+                Debug.Log($"[RPG爆炸] 跳过宝箱 {hit.name}");
+                continue;
+            }
+
+            // 处理普通可破坏箱子
+            var crate = hit.GetComponent<DestructibleCrate>();
+            if (crate != null && !crate.isDestroyed)
+            {
+                Debug.Log($"[RPG爆炸] 炸毁箱子 {crate.name}");
+                
+                if (PhotonNetwork.IsConnected && crate.photonView != null && crate.photonView.ViewID > 0)
+                {
+                    // 网络模式：通知主机销毁箱子
+                    crate.photonView.RPC("RequestDestroyCrateRPC", RpcTarget.MasterClient);
+                }
+                else
+                {
+                    // 单机模式：直接销毁
+                    crate.SendMessage("DestroyCrate", SendMessageOptions.DontRequireReceiver);
+                }
+            }
+        }
+        
+        Debug.Log($"[RPG爆炸] 范围伤害结算完成");
+    }
+
+    /// <summary>
+    /// 计算爆炸伤害（考虑距离衰减）
+    /// </summary>
+    private float CalculateExplosionDamage(Vector3 center, Vector3 targetPos)
+    {
+        if (damageFalloff <= 0f) 
+        {
+            return explosionDamage;
+        }
+
+        float distance = Vector3.Distance(center, targetPos);
+        float normalizedDistance = Mathf.Clamp01(distance / explosionRadius);
+        float damageMultiplier = Mathf.Lerp(1f, 1f - damageFalloff, normalizedDistance);
+        
+        return explosionDamage * damageMultiplier;
+    }
+
+    /// <summary>
+    /// 设置RPG模式参数
+    /// </summary>
+    public void SetRpgMode(bool enabled, float radius = 2.5f, float damage = 80f, float falloff = 0f, bool wallExplode = true)
+    {
+        isRpgBullet = enabled;
+        explosionRadius = radius;
+        explosionDamage = damage;
+        damageFalloff = falloff;
+        explodeOnWall = wallExplode;
+        
+        Debug.Log($"[RPG设置] 子弹RPG模式: {enabled}, 半径: {radius}, 伤害: {damage}");
+    }
+
     #endregion
 } 

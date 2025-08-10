@@ -46,14 +46,7 @@ public class DungeonMinimapSystem : MonoBehaviourPun
     [Tooltip("面板平滑移动时长（秒）")] public float panDuration = 0.25f;
 
     // 新增：白色选中方框
-    [Header("选中高亮")]
-    [Tooltip("用于框住当前本地玩家所在房间的白色方框预制体（可选），若为空则自动创建")]
-    public GameObject selectionHighlightPrefab;
-    [Tooltip("选中方框边框粗细（像素）")] public float selectionBorderThickness = 3f;
-    [Tooltip("相对cell的外扩像素（X/宽, Y/高），用于让方框更大、更醒目")] public Vector2 selectionPadding = new Vector2(8f, 8f);
-    [Tooltip("白框移动动画时长（秒）")] public float selectionMoveDuration = 0.2f;
-    private RectTransform selectionHighlight;
-    private Coroutine selectionMoveRoutine;
+
 
     private readonly Dictionary<int, MinimapRoomIcon> roomIdToIcon = new Dictionary<int, MinimapRoomIcon>();
     private readonly List<GameObject> connectionGraphics = new List<GameObject>();
@@ -66,6 +59,10 @@ public class DungeonMinimapSystem : MonoBehaviourPun
     private Vector2 mapOffset; // 将地图居中用的偏移（已弃用，保持为(0,0)）
     private float probeTimer;
     private Coroutine panRoutine;
+
+    // 相对偏移居中方案的跟踪字段
+    private int lastCenteredRoomId = -1;
+    private Vector2Int lastCenterGrid;
 
     private void OnEnable()
     {
@@ -167,132 +164,13 @@ public class DungeonMinimapSystem : MonoBehaviourPun
             }
         }
 
-        // 创建白色选框
-        EnsureSelectionHighlight();
         var current = DungeonManager.Instance?.currentPlayerRoom;
         if (current != null)
         {
-            AnimatePanToRoom(current.roomID, instant: true);
-            UpdateVisibilityWindowCenteredAt(current.roomID);
-            MoveSelectionToRoom(current.roomID);
+            HandleRoomChanged(current.roomID);
         }
 
         initialized = true;
-    }
-
-    private void EnsureSelectionHighlight()
-    {
-        if (selectionHighlight != null) return;
-        if (roomsContainer == null) return;
-
-        if (selectionHighlightPrefab != null)
-        {
-            var go = GameObject.Instantiate(selectionHighlightPrefab, roomsContainer);
-            selectionHighlight = go.GetComponent<RectTransform>();
-        }
-        else
-        {
-            // 动态构建一个白色方框（边框）
-            var root = new GameObject("SelectionHighlight", typeof(RectTransform));
-            root.transform.SetParent(roomsContainer, false);
-            selectionHighlight = root.GetComponent<RectTransform>();
-            selectionHighlight.anchorMin = selectionHighlight.anchorMax = new Vector2(0.5f, 0.5f);
-            selectionHighlight.pivot = new Vector2(0.5f, 0.5f);
-
-            // 使用4条线段围成边框
-            CreateBorderChild(selectionHighlight, "Top",    new Vector2(1f, selectionBorderThickness));
-            CreateBorderChild(selectionHighlight, "Bottom", new Vector2(1f, selectionBorderThickness));
-            CreateBorderChild(selectionHighlight, "Left",   new Vector2(selectionBorderThickness, 1f));
-            CreateBorderChild(selectionHighlight, "Right",  new Vector2(selectionBorderThickness, 1f));
-        }
-
-        // 保持在图标之上、玩家标记已删除
-        selectionHighlight.SetAsLastSibling();
-    }
-
-    private void CreateBorderChild(RectTransform parent, string name, Vector2 size)
-    {
-        var go = new GameObject(name, typeof(Image));
-        go.transform.SetParent(parent, false);
-        var img = go.GetComponent<Image>();
-        img.color = Color.white;
-        var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = size;
-        // 具体定位在MoveSelectionToRoom中统一调整
-    }
-
-    private void MoveSelectionToRoom(int roomId)
-    {
-        if (selectionHighlight == null) return;
-        if (!roomIdToIcon.TryGetValue(roomId, out var icon) || icon == null) return;
-        var iconRect = icon.GetComponent<RectTransform>();
-        if (iconRect == null) return;
-
-        Vector2 targetPos = iconRect.anchoredPosition;
-        Vector2 targetSize = roomIconRectSize + new Vector2(selectionBorderThickness * 2f, selectionBorderThickness * 2f) + selectionPadding;
-
-        // 停止上一次动画
-        if (selectionMoveRoutine != null) StopCoroutine(selectionMoveRoutine);
-        selectionMoveRoutine = StartCoroutine(AnimateSelectionMove(targetPos, targetSize, selectionMoveDuration));
-
-        if (!selectionHighlight.gameObject.activeSelf) selectionHighlight.gameObject.SetActive(true);
-    }
-
-    private System.Collections.IEnumerator AnimateSelectionMove(Vector2 targetPos, Vector2 targetSize, float duration)
-    {
-        if (selectionHighlight == null) yield break;
-        Vector2 startPos = selectionHighlight.anchoredPosition;
-        Vector2 startSize = selectionHighlight.sizeDelta;
-        if (duration <= 0f)
-        {
-            selectionHighlight.anchoredPosition = targetPos;
-            selectionHighlight.sizeDelta = targetSize;
-            LayoutSelectionBorders();
-            yield break;
-        }
-        float t = 0f;
-        while (t < 1f)
-        {
-            t += Time.deltaTime / duration;
-            float s = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
-            selectionHighlight.anchoredPosition = Vector2.LerpUnclamped(startPos, targetPos, s);
-            selectionHighlight.sizeDelta = Vector2.LerpUnclamped(startSize, targetSize, s);
-            LayoutSelectionBorders();
-            yield return null;
-        }
-        selectionHighlight.anchoredPosition = targetPos;
-        selectionHighlight.sizeDelta = targetSize;
-        LayoutSelectionBorders();
-    }
-
-    private void LayoutSelectionBorders()
-    {
-        foreach (Transform child in selectionHighlight)
-        {
-            var rt = child as RectTransform;
-            if (rt == null) continue;
-            switch (child.name)
-            {
-                case "Top":
-                    rt.sizeDelta = new Vector2(selectionHighlight.sizeDelta.x, selectionBorderThickness);
-                    rt.anchoredPosition = new Vector2(0f, selectionHighlight.sizeDelta.y * 0.5f - selectionBorderThickness * 0.5f);
-                    break;
-                case "Bottom":
-                    rt.sizeDelta = new Vector2(selectionHighlight.sizeDelta.x, selectionBorderThickness);
-                    rt.anchoredPosition = new Vector2(0f, -selectionHighlight.sizeDelta.y * 0.5f + selectionBorderThickness * 0.5f);
-                    break;
-                case "Left":
-                    rt.sizeDelta = new Vector2(selectionBorderThickness, selectionHighlight.sizeDelta.y);
-                    rt.anchoredPosition = new Vector2(-selectionHighlight.sizeDelta.x * 0.5f + selectionBorderThickness * 0.5f, 0f);
-                    break;
-                case "Right":
-                    rt.sizeDelta = new Vector2(selectionBorderThickness, selectionHighlight.sizeDelta.y);
-                    rt.anchoredPosition = new Vector2(selectionHighlight.sizeDelta.x * 0.5f - selectionBorderThickness * 0.5f, 0f);
-                    break;
-            }
-        }
     }
 
     private void TryProbePlayerRoomByPosition()
@@ -317,7 +195,7 @@ public class DungeonMinimapSystem : MonoBehaviourPun
             var col = dr.roomBoundary != null ? dr.roomBoundary : dr.GetComponent<Collider2D>();
             if (col != null && col.OverlapPoint(pos))
             {
-                HighlightCurrentRoom(dr.roomID);
+                HandleRoomChanged(dr.roomID);
                 return;
             }
         }
@@ -419,21 +297,42 @@ public class DungeonMinimapSystem : MonoBehaviourPun
         }
     }
 
-    private void HighlightCurrentRoom(int roomId)
+    private void HandleRoomChanged(int newRoomId)
     {
-        foreach (var kv in roomIdToIcon)
+        if (newRoomId == lastCenteredRoomId) return;
+
+        // 标记状态：上一个房间->Explored，新房间->Current
+        if (lastCenteredRoomId != -1 && roomIdToIcon.TryGetValue(lastCenteredRoomId, out var lastIcon) && lastIcon != null)
         {
-            var icon = kv.Value;
-            if (icon == null) continue;
-            if (kv.Key == roomId)
-                icon.SetState(MinimapRoomIcon.RoomState.Current);
-            else if (icon.CurrentState == MinimapRoomIcon.RoomState.Current)
-                icon.SetState(MinimapRoomIcon.RoomState.Explored);
+            lastIcon.SetState(MinimapRoomIcon.RoomState.Explored);
+        }
+        if (roomIdToIcon.TryGetValue(newRoomId, out var newIcon) && newIcon != null)
+        {
+            newIcon.SetState(MinimapRoomIcon.RoomState.Current);
         }
 
-        AnimatePanToRoom(roomId, instant: false);
-        UpdateVisibilityWindowCenteredAt(roomId);
-        MoveSelectionToRoom(roomId);
+        // 计算相对偏移并平移容器
+        if (roomIdToGrid.TryGetValue(newRoomId, out var newGrid))
+        {
+            Vector2Int deltaGrid = newGrid - lastCenterGrid;
+            Vector2 offset = new Vector2(-deltaGrid.x * mapSpacing, -deltaGrid.y * mapSpacing);
+            Vector2 targetPos = roomsContainer.anchoredPosition + offset;
+            if (panRoutine != null) StopCoroutine(panRoutine);
+            panRoutine = StartCoroutine(PanRoutine(targetPos, panDuration));
+
+            lastCenterGrid = newGrid;
+        }
+
+        lastCenteredRoomId = newRoomId;
+
+        // 更新显示窗口
+        UpdateVisibilityWindowCenteredAt(newRoomId);
+    }
+
+    private void HighlightCurrentRoom(int roomId)
+    {
+        // 此方法改为仅用于状态更新与相对偏移
+        HandleRoomChanged(roomId);
     }
 
     private void UpdateVisibilityWindowCenteredAt(int centerRoomId)
@@ -455,14 +354,7 @@ public class DungeonMinimapSystem : MonoBehaviourPun
         }
     }
 
-    private void AnimatePanToRoom(int roomId, bool instant)
-    {
-        if (!roomIdToGrid.TryGetValue(roomId, out var gp)) return;
-        Vector2 targetContentPos = -(new Vector2(gp.x * mapSpacing, gp.y * mapSpacing));
-        if (panRoutine != null) StopCoroutine(panRoutine);
-        panRoutine = StartCoroutine(PanRoutine(targetContentPos, instant ? 0f : panDuration));
-    }
-
+    // 绝对居中改为相对偏移，不再使用按房间绝对坐标定位
     private System.Collections.IEnumerator PanRoutine(Vector2 target, float duration)
     {
         if (roomsContainer == null) yield break;
@@ -495,7 +387,6 @@ public class DungeonMinimapSystem : MonoBehaviourPun
 
         roomIdToIcon.Clear();
         initialized = false;
-        selectionHighlight = null;
     }
 
     public Color GetColorForState(MinimapRoomIcon.RoomState s)

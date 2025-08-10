@@ -24,16 +24,29 @@ public class WeaponShopUIManager : MonoBehaviour
     [Header("商店状态")]
     private bool isShopDisplayed = false;      // 商店显示状态
 
-    // 本地玩家判定辅助：挂在本地玩家对象的Canvas下或场景全局时，判定本地权限
+    // 本地玩家判定辅助：商店UI应该允许每个客户端独立操作
     private bool IsLocalContext()
     {
-        // 若有PhotonView并且是本地，或未联网（单机）
+        // 商店UI应该是纯本地的，每个客户端都应该能操作自己的界面
+        // 不管是否有PhotonView，都允许本地操作
         var pv = GetComponentInParent<PhotonView>();
         if (pv != null)
         {
-            return pv.IsMine;
+            bool isMine = pv.IsMine;
+            Debug.Log($"[WeaponShopUIManager] 找到PhotonView，IsMine: {isMine}, " +
+                     $"IsConnected: {PhotonNetwork.IsConnected}, InRoom: {PhotonNetwork.InRoom}, " +
+                     $"IsMasterClient: {PhotonNetwork.IsMasterClient}");
+            
+            // 关键修复：商店UI不应该受PhotonView的IsMine限制
+            // 每个客户端都应该能操作自己的商店界面
+            Debug.Log("[WeaponShopUIManager] 商店UI允许所有客户端本地操作，忽略PhotonView.IsMine检查");
+            return true;
         }
-        return !PhotonNetwork.IsConnected || !PhotonNetwork.InRoom;
+        
+        // 如果没有PhotonView，这可能是全局UI组件
+        Debug.Log($"[WeaponShopUIManager] 未找到PhotonView，允许本地操作。" +
+                 $"网络状态 - IsConnected: {PhotonNetwork.IsConnected}, InRoom: {PhotonNetwork.InRoom}");
+        return true;
     }
 
     private void Start()
@@ -200,12 +213,25 @@ public class WeaponShopUIManager : MonoBehaviour
     /// </summary>
     public void ToggleShopDisplay()
     {
-        if (!IsLocalContext()) return;
+        Debug.Log($"[WeaponShopUIManager] ToggleShopDisplay 被调用，IsLocalContext: {IsLocalContext()}");
+        
+        if (!IsLocalContext()) 
+        {
+            Debug.LogWarning("[WeaponShopUIManager] IsLocalContext 返回 false，操作被阻止");
+            return;
+        }
 
         isShopDisplayed = !isShopDisplayed;
+        Debug.Log($"[WeaponShopUIManager] 商店显示状态切换为: {isShopDisplayed}");
+        
         if (shopUIPanel != null)
         {
             shopUIPanel.SetActive(isShopDisplayed);
+            Debug.Log($"[WeaponShopUIManager] 商店面板激活状态设置为: {isShopDisplayed}");
+        }
+        else
+        {
+            Debug.LogError("[WeaponShopUIManager] shopUIPanel 为 null！");
         }
 
         if (isShopDisplayed)

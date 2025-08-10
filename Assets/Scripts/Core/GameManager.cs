@@ -21,6 +21,9 @@ public class GameManager : MonoBehaviourPun
     [Header("玩家管理")]
     public List<PlayerController> activePlayers = new List<PlayerController>();
     
+    // 主机玩家追踪
+    private int originalHostActorNumber = -1;
+    
     [Header("地牢生成")]
     public DungeonGenerator dungeonGenerator;
     
@@ -77,6 +80,7 @@ public class GameManager : MonoBehaviourPun
         {
             PhotonNetworkManager.Instance.OnGameStateChanged += OnNetworkGameStateChanged;
             PhotonNetworkManager.Instance.OnPlayerSpawned += OnPlayerSpawned;
+            PhotonNetworkManager.Instance.OnPlayerLeftRoomEvent += OnPlayerLeftRoom;
         }
     }
     
@@ -206,7 +210,13 @@ public class GameManager : MonoBehaviourPun
     {
         isMultiplayer = multiplayer;
         
-        // 【修复】重置单人模式PlayerID计数器
+        // 记录原始主机（在多人模式下）
+        if (multiplayer && PhotonNetwork.IsConnected)
+        {
+            originalHostActorNumber = PhotonNetwork.MasterClient.ActorNumber;
+        }
+        
+        // 重置单人模式PlayerID计数器
         if (!multiplayer)
         {
             PlayerController.ResetSinglePlayerIDCounter();
@@ -216,7 +226,7 @@ public class GameManager : MonoBehaviourPun
         Debug.Log($"开始新游戏 - 是否多人模式: {multiplayer}, PhotonView存在: {photonView != null}");
         
         // 设置游戏状态为加载中
-        if (isMultiplayer && photonView != null && photonView.IsMine)
+        if (isMultiplayer && PhotonNetwork.IsMasterClient)
         {
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Loading);
             photonView.RPC("SetLevel", RpcTarget.All, 1);
@@ -297,7 +307,7 @@ public class GameManager : MonoBehaviourPun
         }
         
         // 设置游戏状态为进行中
-        if (isMultiplayer && photonView != null && photonView.IsMine)
+        if (isMultiplayer && PhotonNetwork.IsMasterClient)
         {
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Playing);
         }
@@ -362,7 +372,7 @@ public class GameManager : MonoBehaviourPun
     {
         Debug.Log($"LoadNextLevel被调用 - 当前关卡: {currentLevel}, 是否多人: {isMultiplayer}, 是否主客户端: {PhotonNetwork.IsMasterClient}");
         
-        if (isMultiplayer && photonView != null && photonView.IsMine)
+        if (isMultiplayer && PhotonNetwork.IsMasterClient)
         {
             Debug.Log("多人模式：主客户端执行下一关加载");
             // 设置下一关卡
@@ -664,7 +674,7 @@ public class GameManager : MonoBehaviourPun
 
     public void PauseGame()
     {
-        if (photonView.IsMine && currentGameState == GameState.Playing)
+        if (PhotonNetwork.IsMasterClient && currentGameState == GameState.Playing)
         {
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Paused);
         }
@@ -672,7 +682,7 @@ public class GameManager : MonoBehaviourPun
 
     public void ResumeGame()
     {
-        if (photonView.IsMine && currentGameState == GameState.Paused)
+        if (PhotonNetwork.IsMasterClient && currentGameState == GameState.Paused)
         {
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Playing);
         }
@@ -680,7 +690,7 @@ public class GameManager : MonoBehaviourPun
 
     public void CompleteUpgrade()
     {
-        if (photonView.IsMine)
+        if (PhotonNetwork.IsMasterClient)
         {
             photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.Playing);
         }
@@ -769,6 +779,13 @@ public class GameManager : MonoBehaviourPun
         {
             // 使用第一个找到的传送器来执行群体传送
             teleporters[0].StartCoroutine(teleporters[0].ExecuteGroupTeleport(targetRoomID, targetPosition));
+
+            // 调试：触发传送后打印当前房间
+            if (DungeonManager.Instance != null && DungeonManager.Instance.currentPlayerRoom != null)
+            {
+                var cr = DungeonManager.Instance.currentPlayerRoom;
+                Debug.Log($"[调试] 传送调用后当前房间(可能未更新): {cr.roomID} ({cr.roomName})");
+            }
         }
         else
         {
@@ -798,6 +815,13 @@ public class GameManager : MonoBehaviourPun
             if (weaponSystemManager != null)
             {
                 weaponSystemManager.OnPlayerSpawned(player);
+            }
+
+            // 调试：注册玩家后打印当前房间
+            if (DungeonManager.Instance != null && DungeonManager.Instance.currentPlayerRoom != null)
+            {
+                var cr = DungeonManager.Instance.currentPlayerRoom;
+                Debug.Log($"[调试] 注册玩家后当前房间: {cr.roomID} ({cr.roomName})");
             }
         }
     }
@@ -836,11 +860,17 @@ public class GameManager : MonoBehaviourPun
         {
             if (isMultiplayer)
             {
-                // 多人模式：使用RPC同步
-                if (photonView != null && photonView.IsMine)
+                // 多人模式：只有主客户端可以触发GameOver RPC
+                if (PhotonNetwork.IsMasterClient)
                 {
                     Debug.Log("多人模式：主客户端触发GameOver");
                     photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.GameOver);
+                }
+                else
+                {
+                    Debug.Log("多人模式：非主客户端检测到游戏结束，通知主客户端检查");
+                    // 非主客户端通知主客户端检查游戏状态
+                    photonView.RPC("RequestGameOverCheck", RpcTarget.MasterClient);
                 }
             }
             else
@@ -849,6 +879,19 @@ public class GameManager : MonoBehaviourPun
                 Debug.Log("单人模式：直接触发GameOver");
                 SetGameStateLocal(GameState.GameOver);
             }
+        }
+    }
+    
+    /// <summary>
+    /// RPC方法：请求主客户端检查游戏结束条件
+    /// </summary>
+    [PunRPC]
+    public void RequestGameOverCheck()
+    {
+        Debug.Log("主客户端收到游戏结束检查请求");
+        if (PhotonNetwork.IsMasterClient)
+        {
+            CheckGameOver();
         }
     }
     
@@ -955,6 +998,29 @@ public class GameManager : MonoBehaviourPun
         Debug.Log($"Network player spawned at {position}");
     }
     
+    private void OnPlayerLeftRoom(Photon.Realtime.Player leftPlayer)
+    {
+        Debug.Log($"玩家 {leftPlayer.NickName} (ID: {leftPlayer.ActorNumber}) 离开了房间");
+        
+        // 检查是否是多人游戏模式
+        if (!isMultiplayer)
+        {
+            return;
+        }
+        
+        // 检查离开的玩家是否是原始房主
+        bool wasOriginalHost = (leftPlayer.ActorNumber == originalHostActorNumber);
+        
+        if (wasOriginalHost)
+        {
+            Debug.Log("房主离开房间，直接结束游戏");
+            // 房主离开，直接结束游戏
+            SetGameState(GameState.GameOver);
+        }
+    }
+    
+
+    
     #endregion
 
     #region Unity事件
@@ -1001,10 +1067,10 @@ public class GameManager : MonoBehaviourPun
             Debug.Log("手动触发GameOver测试");
             if (isMultiplayer)
             {
-                if (photonView != null && photonView.IsMine)
-                {
-                    photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.GameOver);
-                }
+                                    if (PhotonNetwork.IsMasterClient)
+                    {
+                        photonView.RPC("SetGameState", RpcTarget.All, (int)GameState.GameOver);
+                    }
             }
             else
             {
@@ -1025,6 +1091,7 @@ public class GameManager : MonoBehaviourPun
         {
             PhotonNetworkManager.Instance.OnGameStateChanged -= OnNetworkGameStateChanged;
             PhotonNetworkManager.Instance.OnPlayerSpawned -= OnPlayerSpawned;
+            PhotonNetworkManager.Instance.OnPlayerLeftRoomEvent -= OnPlayerLeftRoom;
         }
     }
 

@@ -119,12 +119,12 @@ public class DungeonConnectionManager
             case DungeonLayoutGenerator.DoorDirection.Left: 
                 spawnPoint = doorConfig.leftDoorSpawn;
                 // 左门的传送点向右偏移（进入房间内部）
-                spawnPoint.position += Vector3.right * offsetTowardsRoom;
+                //spawnPoint.position += Vector3.right * offsetTowardsRoom;
                 break;
             case DungeonLayoutGenerator.DoorDirection.Right: 
                 spawnPoint = doorConfig.rightDoorSpawn;
                 // 右门的传送点向左偏移（进入房间内部）
-                spawnPoint.position += Vector3.left * offsetTowardsRoom;
+                // spawnPoint.position += Vector3.left * offsetTowardsRoom;
                 break;
             default: 
                 spawnPoint = doorConfig.roomCenter;

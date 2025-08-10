@@ -25,6 +25,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
     [Header("游戏房间联机界面")]
     public GameObject gameConnectPanel;
+    public Text roomShowNameText;
     public Text playerCountText;
     public Text networkStatusText;
     public Button leaveRoomButton;
@@ -190,7 +191,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
                 IsVisible = true,
                 IsOpen = true
             };
-
+            roomShowNameText.text = roomName;
             PhotonNetwork.CreateRoom(roomName, roomOptions);
             UpdateRoomStatus("正在创建房间...");
         }

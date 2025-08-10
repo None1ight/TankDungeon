@@ -353,40 +353,7 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         Debug.Log($"PhotonTransformView启用: {photonTransformView?.enabled}");
         Debug.Log("位置同步完全由PhotonTransformView处理，无自定义预测");
     }
-
-    /// <summary>
-    /// 调试碰撞配置状态
-    /// </summary>
-    [ContextMenu("调试碰撞配置")]
-    public void DebugCollisionConfig()
-    {
-        Debug.Log("=== 碰撞配置调试信息 ===");
-        Debug.Log($"玩家: {networkPlayerID} ({(isLocalPlayer ? "本地" : "远程")})");
-        Debug.Log($"碰撞模式: {collisionMode}");
-        
-        var rb = GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            Debug.Log($"Rigidbody2D状态:");
-            Debug.Log($"  isKinematic: {rb.isKinematic}");
-            Debug.Log($"  mass: {rb.mass}");
-            Debug.Log($"  drag: {rb.drag}");
-            Debug.Log($"  angularDrag: {rb.angularDrag}");
-        }
-        
-        var colliders = GetComponents<Collider2D>();
-        Debug.Log($"碰撞体数量: {colliders.Length}");
-        for (int i = 0; i < colliders.Length; i++)
-        {
-            var col = colliders[i];
-            if (col != null)
-            {
-                Debug.Log($"  Collider {i}: isTrigger={col.isTrigger}, material={col.sharedMaterial?.name ?? "null"}");
-            }
-        }
-        
-        Debug.Log("=== 碰撞调试完成 ===");
-    }
+    
 
     /// <summary>
     /// 运行时切换碰撞模式（用于测试）

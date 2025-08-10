@@ -737,6 +737,12 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
                 {
                     currentWeaponIndex = networkWeaponIndex;
                     Debug.Log($"[网络同步] 武器切换到索引: {currentWeaponIndex}, 武器ID: {CurrentWeaponID}");
+                    
+                    // 新增：触发武器切换事件，确保UI更新
+                    if (WeaponSwitchManager.Instance != null)
+                    {
+                        WeaponSwitchManager.Instance.TriggerWeaponSwitchedEvent(CurrentWeaponID);
+                    }
                 }
             }
         }

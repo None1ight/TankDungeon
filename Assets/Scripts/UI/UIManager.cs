@@ -82,7 +82,7 @@ public partial class UIManager : MonoBehaviour
         if (nextLevelButton != null)
             nextLevelButton.onClick.AddListener(OnNextLevelClicked);
 
-        // GameOver面板按钮事件绑定
+        // 
         if (gameOverQuitButton != null)
             gameOverQuitButton.onClick.AddListener(OnGameOverQuitClicked);
         
@@ -92,7 +92,7 @@ public partial class UIManager : MonoBehaviour
         if (winQuitButton != null)
             winQuitButton.onClick.AddListener(OnGameOverQuitClicked);
         
-        // 设置滑块事件
+        // 音量
         if (masterVolumeSlider != null)
             masterVolumeSlider.onValueChanged.AddListener(OnMasterVolumeChanged);
         
@@ -204,6 +204,8 @@ public partial class UIManager : MonoBehaviour
             Debug.LogError("UIManager: gameOverPanel为null！请在Inspector中分配GameOver面板");
         }
     }
+    
+
     
     public void ShowVictory()
     {
@@ -765,9 +767,20 @@ public partial class UIManager : MonoBehaviour
         }
         
         // 设置商店切换按钮（如果存在）
-        if (toggleShopButton != null)
+        if (toggleShopButton != null && weaponShopUIManager != null)
         {
-            toggleShopButton.onClick.AddListener(weaponShopUIManager.ToggleShopDisplay);
+            toggleShopButton.onClick.AddListener(() => {
+                Debug.Log("[UIManager] 商店按钮被点击");
+                weaponShopUIManager.ToggleShopDisplay();
+            });
+            Debug.Log("[UIManager] 商店按钮事件绑定成功");
+        }
+        else
+        {
+            if (toggleShopButton == null)
+                Debug.LogWarning("[UIManager] toggleShopButton 未配置");
+            if (weaponShopUIManager == null)
+                Debug.LogWarning("[UIManager] weaponShopUIManager 未配置");
         }
     }
     

@@ -6,10 +6,12 @@ using Photon.Pun;
 /// 处理弹射物的移动、碰撞和伤害
 /// </summary>
 [RequireComponent(typeof(PhotonView))]
+[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Collider2D))]
 public class EnemyProjectile : MonoBehaviour
 {
     [Header("弹射物设置")]
-    public float speed = 10f;
+    public float speed = 5f;  // 降低默认速度从10f到5f
     public float lifetime = 5f;
     
     private Vector2 direction;
@@ -25,12 +27,33 @@ public class EnemyProjectile : MonoBehaviour
     {
         pv = GetComponent<PhotonView>();
         rb = GetComponent<Rigidbody2D>();
+        if (rb == null)
+        {
+            rb = gameObject.AddComponent<Rigidbody2D>();
+        }
+        // 配置刚体为2D触发碰撞的合理设置
+        rb.gravityScale = 0f;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+
+        // 确保存在一个触发器碰撞器
+        var col = GetComponent<Collider2D>();
+        if (col == null)
+        {
+            col = gameObject.AddComponent<CircleCollider2D>();
+        }
+        col.isTrigger = true;
+        // 如果是CircleCollider2D且半径过小，给个默认半径
+        if (col is CircleCollider2D circle && circle.radius <= 0.001f)
+        {
+            circle.radius = 0.15f;
+        }
     }
     
     /// <summary>
     /// 初始化弹射物（本地调用）
     /// </summary>
-    public void Initialize(Vector2 moveDirection, float projectileDamage, int shooterID, LayerMask playerLayer)
+    public void Initialize(Vector2 moveDirection, float projectileDamage, int shooterID, LayerMask playerLayer, float customSpeed = -1f)
     {
         direction = moveDirection.normalized;
         damage = projectileDamage;
@@ -38,10 +61,13 @@ public class EnemyProjectile : MonoBehaviour
         targetLayer = playerLayer;
         initialized = true;
         
+        // 使用自定义速度，如果未指定则使用默认值
+        float finalSpeed = customSpeed > 0 ? customSpeed : speed;
+        
         // 设置刚体运动属性，降低穿透丢碰概率
         if (rb != null)
         {
-            rb.velocity = direction * speed;
+            rb.velocity = direction * finalSpeed;
             rb.gravityScale = 0f;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         }
@@ -50,17 +76,25 @@ public class EnemyProjectile : MonoBehaviour
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
         transform.rotation = Quaternion.Euler(0f, 0f, angle);
         
-        // 生命周期计时由拥有者统一管理
-        if (pv == null || pv.IsMine)
+        // 生命周期计时：
+        // - 对于网络实例，仅拥有者计时
+        // - 对于非网络实例，本地计时
+        bool shouldStartLifetime = (pv == null) || (pv != null && pv.IsMine);
+        if (shouldStartLifetime)
         {
+            Debug.Log($"[EnemyProjectile] 启动生命周期计时，ViewID: {pv?.ViewID}，速度: {finalSpeed}");
             StartCoroutine(DestroyAfterLifetime());
+        }
+        else
+        {
+            Debug.Log($"[EnemyProjectile] 非拥有者跳过生命周期计时，ViewID: {pv?.ViewID}");
         }
     }
     
     [PunRPC]
-    public void RPC_Init(float dirX, float dirY, float projectileDamage, int shooterID, int playerLayerMask)
+    public void RPC_Init(float dirX, float dirY, float projectileDamage, int shooterID, int playerLayerMask, float customSpeed = -1f)
     {
-        Initialize(new Vector2(dirX, dirY), projectileDamage, shooterID, (LayerMask)playerLayerMask);
+        Initialize(new Vector2(dirX, dirY), projectileDamage, shooterID, (LayerMask)playerLayerMask, customSpeed);
     }
     
     private System.Collections.IEnumerator DestroyAfterLifetime()
@@ -71,15 +105,33 @@ public class EnemyProjectile : MonoBehaviour
             elapsed += Time.deltaTime;
             yield return null;
         }
-        if (pv == null || pv.IsMine)
+        
+        Debug.Log($"[EnemyProjectile] 子弹生命周期结束，准备销毁");
+        // 简化判断：拥有者或本地实例负责销毁
+        bool shouldDestroy = (pv == null) || (pv != null && pv.IsMine);
+        if (shouldDestroy)
         {
             TryNetworkDestroy();
+        }
+        else
+        {
+            Debug.Log($"[EnemyProjectile] 非拥有者跳过超时销毁，ViewID: {pv?.ViewID}");
         }
     }
     
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!initialized || (pv != null && !pv.IsMine)) return;
+        if (!initialized) return;
+        
+        // 简化判断：只有拥有者处理碰撞，或者是本地非网络子弹
+        bool shouldHandleCollision = (pv == null) || (pv != null && pv.IsMine);
+        if (!shouldHandleCollision) 
+        {
+            Debug.Log($"[EnemyProjectile] 非拥有者跳过碰撞处理，ViewID: {pv?.ViewID}");
+            return;
+        }
+        
+        Debug.Log($"[EnemyProjectile] 检测到碰撞: {other.name}, Tag: {other.tag}, Layer: {other.gameObject.layer}");
         
         // 优先通过组件识别玩家（更健壮）
         PlayerController player = other.GetComponent<PlayerController>();
@@ -95,6 +147,7 @@ public class EnemyProjectile : MonoBehaviour
             
             if (player != null)
             {
+                Debug.Log($"[EnemyProjectile] 命中玩家: {player.name}");
                 PhotonView playerView = player.GetComponent<PhotonView>();
                 if (playerView != null)
                 {
@@ -102,6 +155,11 @@ public class EnemyProjectile : MonoBehaviour
                     if (shooterView != null)
                     {
                         shooterView.RPC("DealDamageRPC", RpcTarget.All, playerView.ViewID, damage);
+                        Debug.Log($"[EnemyProjectile] 发送伤害RPC: 玩家ViewID={playerView.ViewID}, 伤害={damage}");
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[EnemyProjectile] 找不到射击者，ViewID: {shooterViewID}");
                     }
                 }
                 
@@ -111,22 +169,42 @@ public class EnemyProjectile : MonoBehaviour
             }
         }
         
-        // 碰撞到墙壁或障碍物
-        if (other.CompareTag("Wall") || other.CompareTag("Obstacle"))
+        // 碰撞到墙壁或障碍物 - 扩大检测范围
+        if (other.CompareTag("Wall") || other.CompareTag("Obstacle") || 
+            other.CompareTag("Untagged") && other.gameObject.layer == LayerMask.NameToLayer("Default"))
         {
+            Debug.Log($"[EnemyProjectile] 命中墙壁/障碍物: {other.name}");
             CreateHitEffect();
             TryNetworkDestroy();
+        }
+        else
+        {
+            Debug.Log($"[EnemyProjectile] 未识别的碰撞对象: {other.name}, Tag: {other.tag}");
         }
     }
     
     private void TryNetworkDestroy()
     {
-        if (pv != null && pv.IsMine && PhotonNetwork.IsConnected)
+        Debug.Log($"[EnemyProjectile] 尝试销毁子弹，ViewID: {pv?.ViewID}, IsMine: {pv?.IsMine}, IsConnected: {PhotonNetwork.IsConnected}");
+        
+        // 简化判断逻辑
+        if (pv != null && PhotonNetwork.IsConnected && pv.ViewID > 0)
         {
-            PhotonNetwork.Destroy(gameObject);
+            // 网络实例，只有拥有者可以销毁
+            if (pv.IsMine)
+            {
+                Debug.Log($"[EnemyProjectile] 网络销毁子弹，ViewID: {pv.ViewID}");
+                PhotonNetwork.Destroy(gameObject);
+            }
+            else
+            {
+                Debug.LogWarning($"[EnemyProjectile] 非拥有者无法销毁网络子弹，ViewID: {pv.ViewID}");
+            }
         }
         else
         {
+            // 本地实例，直接销毁
+            Debug.Log($"[EnemyProjectile] 本地销毁子弹");
             Destroy(gameObject);
         }
     }
@@ -143,7 +221,37 @@ public class EnemyProjectile : MonoBehaviour
         effectRenderer.sprite = explosionSprite;
         effectRenderer.color = new Color(1f, 0.5f, 0f, 0.8f);
         
-        StartCoroutine(FadeOutEffect(hitEffect, effectRenderer));
+        // 添加独立的效果管理组件，避免依赖即将销毁的子弹对象
+        var effectManager = hitEffect.AddComponent<ProjectileHitEffectManager>();
+        effectManager.Initialize(effectRenderer, 0.5f);
+    }
+    
+    /// <summary>
+    /// 调试方法：列出场景中所有可能的墙壁对象标签
+    /// </summary>
+    [ContextMenu("Debug Scene Wall Tags")]
+    public void DebugSceneWallTags()
+    {
+        var allColliders = FindObjectsOfType<Collider2D>();
+        Debug.Log($"[EnemyProjectile] 场景中发现 {allColliders.Length} 个碰撞体:");
+        
+        foreach (var col in allColliders)
+        {
+            if (!col.isTrigger && col.gameObject != gameObject) // 排除触发器和自身
+            {
+                Debug.Log($"  - {col.name}: Tag='{col.tag}', Layer={LayerMask.LayerToName(col.gameObject.layer)}({col.gameObject.layer})");
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 调试方法：测试击中效果创建和销毁
+    /// </summary>
+    [ContextMenu("Test Hit Effect")]
+    public void TestHitEffect()
+    {
+        Debug.Log("[EnemyProjectile] 测试击中效果创建...");
+        CreateHitEffect();
     }
     
     private Texture2D CreateExplosionTexture()
@@ -180,13 +288,25 @@ public class EnemyProjectile : MonoBehaviour
         return texture;
     }
     
-    private System.Collections.IEnumerator FadeOutEffect(GameObject effect, SpriteRenderer renderer)
+
+} 
+
+/// <summary>
+/// 独立的击中效果管理器，不依赖子弹对象的生命周期
+/// </summary>
+public class ProjectileHitEffectManager : MonoBehaviour
+{
+    public void Initialize(SpriteRenderer renderer, float fadeTime)
     {
-        float fadeTime = 0.5f;
+        StartCoroutine(FadeOutEffect(renderer, fadeTime));
+    }
+    
+    private System.Collections.IEnumerator FadeOutEffect(SpriteRenderer renderer, float fadeTime)
+    {
         float elapsed = 0f;
         Color originalColor = renderer.color;
         
-        while (elapsed < fadeTime)
+        while (elapsed < fadeTime && renderer != null)
         {
             elapsed += Time.deltaTime;
             float alpha = Mathf.Lerp(originalColor.a, 0f, elapsed / fadeTime);
@@ -194,6 +314,10 @@ public class EnemyProjectile : MonoBehaviour
             yield return null;
         }
         
-        Destroy(effect);
+        // 销毁整个效果对象
+        if (gameObject != null)
+        {
+            Destroy(gameObject);
+        }
     }
 } 

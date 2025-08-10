@@ -151,6 +151,28 @@ public class WeaponPanel : MonoBehaviour
         
         // 实时更新换弹UI状态
         UpdateReloadUI();
+        
+        // 实时监控武器变化
+        MonitorWeaponChanges();
+    }
+
+    /// <summary>
+    /// 监控武器变化（简单快速解决方案）
+    /// </summary>
+    private void MonitorWeaponChanges()
+    {
+        if (weaponSystem == null) return;
+        
+        // 获取当前武器ID
+        string newWeaponID = weaponSystem.CurrentWeaponID;
+        
+        // 检查武器是否发生变化
+        if (newWeaponID != currentWeaponID)
+        {
+            Debug.Log($"[WeaponPanel] 检测到武器变化: {currentWeaponID} -> {newWeaponID}");
+            currentWeaponID = newWeaponID;
+            UpdateWeaponDisplay();
+        }
     }
 
     /// <summary>

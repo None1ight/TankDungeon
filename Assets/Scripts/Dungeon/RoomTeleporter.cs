@@ -25,6 +25,14 @@ public class RoomTeleporter : MonoBehaviour
     
     // 缓存门配置组件以检查门状态
     private RoomDoorConfiguration doorConfiguration;
+
+    // 房间安全边界与防挤出设置
+    private const float roomHalfWidthSafe = 13f;   // x ±13
+    private const float roomHalfHeightSafe = 4f;   // y ±4
+    private const float boundsMargin = 0.2f;       // 边界安全余量
+    private const float doorInnerBaseOffset = 0.8f; // 在原始传送点基础上再向房间内部偏移，避免贴墙
+    private const bool temporarilyDisablePlayerCollisions = true; // 传送时临时关闭玩家间碰撞
+    private const float playerCollisionIgnoreDuration = 0.6f;
     
     public void Initialize(DungeonGenerator.RoomConnection roomConnection, bool fromRoom, DungeonGenerator generator)
     {
@@ -116,7 +124,7 @@ public class RoomTeleporter : MonoBehaviour
             if (doorBlocked)
             {
                 Debug.LogWarning($"门被锁定/关闭，玩家 {other.name} 无法通过传送门 {gameObject.name}");
-                Debug.LogWarning($"门状态: {(doorConfiguration != null ? doorConfiguration.currentState.ToString() : "门配置为空")}");
+                Debug.LogWarning($"门状态: {(doorConfiguration != null ? doorConfiguration.currentState.ToString() : "门配置为空")} ");
                 return;
             }
             
@@ -130,6 +138,7 @@ public class RoomTeleporter : MonoBehaviour
             targetPosition = AdjustTeleportPosition(targetPosition);
             
             // 检查目标房间是否需要群体传送
+            //todo: 其他联机玩家进入房间 延迟3s 并且显示倒计时ui
             bool shouldGroupTeleport = ShouldTriggerGroupTeleportToRoom(targetRoomID);
             
             if (!shouldGroupTeleport)
@@ -271,14 +280,12 @@ public class RoomTeleporter : MonoBehaviour
         Debug.Log("=== 测试完成 ===");
     }
     
-
+    
     
     /// <summary>
     /// 计算多玩家传送时的分散位置
+    /// 保留旧方法（兼容），新实现请使用 CalculatePositionsInsideRoom
     /// </summary>
-    /// <param name="centerPosition">中心传送位置</param>
-    /// <param name="playerCount">玩家数量</param>
-    /// <returns>每个玩家的传送位置列表</returns>
     private List<Vector3> CalculateMultiPlayerTeleportPositions(Vector3 centerPosition, int playerCount)
     {
         List<Vector3> positions = new List<Vector3>();
@@ -295,7 +302,7 @@ public class RoomTeleporter : MonoBehaviour
             return positions;
         }
         
-        // 多个玩家时的分散配置
+        // 多个玩家时的分散配置（旧逻辑）
         float playerSpacing = multiPlayerSpacing; // 玩家之间的间距
         float maxRadius = maxTeleportRadius; // 最大分散半径
         
@@ -559,11 +566,19 @@ public class RoomTeleporter : MonoBehaviour
             PlayerController pc = playerObj.GetComponent<PlayerController>();
             if (pc != null)
             {
-                pc.enabled = false;
+                pc.SetControlEnabled(false);  // 修改：使用SetControlEnabled方法，会正确清零速度
                 playerControllers.Add(pc);
             }
         }
         Debug.Log($"已禁用 {playerControllers.Count} 个玩家的控制");
+        
+        // 可选：短暂关闭玩家之间的碰撞，避免互相挤压被顶出墙外
+        int playerLayer = LayerMask.NameToLayer("Player");
+        bool canTogglePlayerLayer = playerLayer != -1 && temporarilyDisablePlayerCollisions;
+        if (canTogglePlayerLayer)
+        {
+            Physics2D.IgnoreLayerCollision(playerLayer, playerLayer, true);
+        }
         
         // 淡出效果
         if(DoorNetworkManager.Instance.isFadeActive)
@@ -571,18 +586,21 @@ public class RoomTeleporter : MonoBehaviour
         
         yield return new WaitForSeconds(0.3f);
         
-        // 传送所有玩家到分散的位置
-        List<Vector3> playerPositions = CalculateMultiPlayerTeleportPositions(targetPosition, validPlayers.Count);
+        // 计算房间中心、门方向与分散落点（受房间安全边界约束）
+        Vector3 roomCenter = GetRoomCenterByID(targetRoomID, targetPosition);
+        var inferredDoorDir = InferDoorDirection(roomCenter, targetPosition);
+        List<Vector3> playerPositions = CalculatePositionsInsideRoom(targetPosition, roomCenter, inferredDoorDir, validPlayers.Count);
         
+        // 传送所有玩家到分散的位置
         for (int i = 0; i < validPlayers.Count; i++)
         {
             var playerObj = validPlayers[i];
             if (playerObj != null)
             {
                 Vector3 oldPosition = playerObj.transform.position;
-                Vector3 newPosition = playerPositions[i];
+                Vector3 newPosition = playerPositions[Mathf.Min(i, playerPositions.Count - 1)];
                 playerObj.transform.position = newPosition;
-                Debug.Log($"玩家 {playerObj.name} 传送: {oldPosition} -> {newPosition} (位置索引: {i})");
+                Debug.Log($"玩家 {playerObj.name} 传送: {oldPosition} -> {newPosition} (索引: {i})");
             }
         }
         
@@ -625,15 +643,21 @@ public class RoomTeleporter : MonoBehaviour
         {
             if (pc != null)
             {
-                pc.enabled = true;
+                pc.SetControlEnabled(true);  // 修改：使用SetControlEnabled方法
             }
         }
         Debug.Log($"已重新启用 {playerControllers.Count} 个玩家的控制");
         
-        Debug.Log($"群体传送到房间 {targetRoomID} 完成");
-        
         // 延迟重新启用门触发器
         yield return new WaitForSeconds(teleportCooldown);
+        
+        // 恢复玩家-玩家碰撞
+        if (canTogglePlayerLayer)
+        {
+            // 额外等待一小段时间再恢复，避免刚恢复时仍在重叠
+            yield return new WaitForSeconds(playerCollisionIgnoreDuration);
+            Physics2D.IgnoreLayerCollision(playerLayer, playerLayer, false);
+        }
         
         // 重新启用门触发器
         EnableAllDoorTriggers();
@@ -676,7 +700,7 @@ public class RoomTeleporter : MonoBehaviour
         PlayerController playerController = player.GetComponent<PlayerController>();
         if (playerController != null)
         {
-            playerController.enabled = false;
+            playerController.SetControlEnabled(false);  // 修改：使用SetControlEnabled方法
             Debug.Log("玩家控制已禁用");
         }
         
@@ -692,6 +716,10 @@ public class RoomTeleporter : MonoBehaviour
         
         // 调整传送位置，避免玩家卡在门里
         newPosition = AdjustTeleportPosition(newPosition);
+        
+        // 单人也进行边界约束，避免贴墙
+        Vector3 roomCenterSingle = GetRoomCenterByID(targetRoomID, newPosition);
+        newPosition = ClampToRoomBounds(newPosition, roomCenterSingle, boundsMargin);
         
         player.transform.position = newPosition;
         // Debug.Log($"玩家传送: {oldPosition} -> {newPosition}");
@@ -711,7 +739,7 @@ public class RoomTeleporter : MonoBehaviour
         // 重新启用玩家控制
         if (playerController != null)
         {
-            playerController.enabled = true;
+            playerController.SetControlEnabled(true);  // 修改：使用SetControlEnabled方法
             Debug.Log("玩家控制已重新启用");
         }
         
@@ -791,5 +819,128 @@ public class RoomTeleporter : MonoBehaviour
         {
             collider.enabled = true;
         }
+    }
+
+    // ================= 新增：房间内安全落点计算与工具方法 =================
+
+    private Vector3 GetRoomCenterByID(int targetRoomID, Vector3 fallback)
+    {
+        DungeonRoom[] allRooms = FindObjectsOfType<DungeonRoom>();
+        foreach (var room in allRooms)
+        {
+            if (room.roomID == targetRoomID)
+            {
+                return room.transform.position;
+            }
+        }
+        // 找不到房间则使用传入位置作为近似中心
+        return fallback;
+    }
+
+    private DungeonLayoutGenerator.DoorDirection InferDoorDirection(Vector3 roomCenter, Vector3 targetPosition)
+    {
+        Vector3 delta = targetPosition - roomCenter;
+        // 判断更接近哪条边
+        if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
+        {
+            return delta.x > 0 ? DungeonLayoutGenerator.DoorDirection.Right : DungeonLayoutGenerator.DoorDirection.Left;
+        }
+        else
+        {
+            return delta.y > 0 ? DungeonLayoutGenerator.DoorDirection.Up : DungeonLayoutGenerator.DoorDirection.Down;
+        }
+    }
+
+    private Vector3 ClampToRoomBounds(Vector3 pos, Vector3 roomCenter, float margin)
+    {
+        float minX = roomCenter.x - roomHalfWidthSafe + margin;
+        float maxX = roomCenter.x + roomHalfWidthSafe - margin;
+        float minY = roomCenter.y - roomHalfHeightSafe + margin;
+        float maxY = roomCenter.y + roomHalfHeightSafe - margin;
+        return new Vector3(
+            Mathf.Clamp(pos.x, minX, maxX),
+            Mathf.Clamp(pos.y, minY, maxY),
+            pos.z
+        );
+    }
+
+    private List<float> GenerateAxisPositions(float centerCoord, float minCoord, float maxCoord, int count, float spacing)
+    {
+        var list = new List<float>();
+        float c0 = Mathf.Clamp(centerCoord, minCoord, maxCoord);
+        list.Add(c0);
+        int k = 1;
+        while (list.Count < count)
+        {
+            float candidate = (k % 2 == 1)
+                ? c0 + Mathf.Ceil(k / 2f) * spacing
+                : c0 - Mathf.Ceil((k - 1) / 2f) * spacing;
+            candidate = Mathf.Clamp(candidate, minCoord, maxCoord);
+            // 避免重复
+            if (!list.Contains(candidate))
+            {
+                list.Add(candidate);
+            }
+            k++;
+            // 防止死循环
+            if (k > 100) break;
+        }
+        return list;
+    }
+
+    private List<Vector3> CalculatePositionsInsideRoom(
+        Vector3 targetPosition,
+        Vector3 roomCenter,
+        DungeonLayoutGenerator.DoorDirection doorDirection,
+        int playerCount)
+    {
+        List<Vector3> positions = new List<Vector3>(playerCount);
+        if (playerCount <= 0)
+        {
+            return positions;
+        }
+
+        // 基础点：在门方向上向房间内部推进一点
+        Vector3 inward = Vector3.zero;
+        switch (doorDirection)
+        {
+            case DungeonLayoutGenerator.DoorDirection.Up: inward = Vector3.down; break;
+            case DungeonLayoutGenerator.DoorDirection.Down: inward = Vector3.up; break;
+            case DungeonLayoutGenerator.DoorDirection.Left: inward = Vector3.right; break;
+            case DungeonLayoutGenerator.DoorDirection.Right: inward = Vector3.left; break;
+        }
+        Vector3 basePos = targetPosition + inward * doorInnerBaseOffset;
+        basePos = ClampToRoomBounds(basePos, roomCenter, boundsMargin);
+
+        float minX = roomCenter.x - roomHalfWidthSafe + boundsMargin;
+        float maxX = roomCenter.x + roomHalfWidthSafe - boundsMargin;
+        float minY = roomCenter.y - roomHalfHeightSafe + boundsMargin;
+        float maxY = roomCenter.y + roomHalfHeightSafe - boundsMargin;
+
+        // 沿与门垂直的轴进行分布
+        if (doorDirection == DungeonLayoutGenerator.DoorDirection.Up || doorDirection == DungeonLayoutGenerator.DoorDirection.Down)
+        {
+            // 顶/底门：水平分布，Y基本不变
+            List<float> xs = GenerateAxisPositions(basePos.x, minX, maxX, playerCount, multiPlayerSpacing);
+            for (int i = 0; i < playerCount; i++)
+            {
+                Vector3 p = new Vector3(xs[Mathf.Min(i, xs.Count - 1)], basePos.y, basePos.z);
+                p = ClampToRoomBounds(p, roomCenter, boundsMargin);
+                positions.Add(p);
+            }
+        }
+        else
+        {
+            // 左/右门：垂直分布，X基本不变
+            List<float> ys = GenerateAxisPositions(basePos.y, minY, maxY, playerCount, multiPlayerSpacing);
+            for (int i = 0; i < playerCount; i++)
+            {
+                Vector3 p = new Vector3(basePos.x, ys[Mathf.Min(i, ys.Count - 1)], basePos.z);
+                p = ClampToRoomBounds(p, roomCenter, boundsMargin);
+                positions.Add(p);
+            }
+        }
+
+        return positions;
     }
 } 

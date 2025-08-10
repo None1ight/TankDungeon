@@ -127,6 +127,16 @@ MonoBehaviour:
   - PlayerLeftRange
   - ShowSpawnWarningRPC
   - RPC_Init
+  - RPC_PlayExplosion
+  - RPC_SetSpawnedObjectParent
+  - RPC_PlayRpgExplosion
+  - RPC_AllPlayersCompleted
+  - RPC_PlayerCompletedSelection
+  - RPC_InitializeMultiplayerWaiting
+  - RequestGameOverCheck
+  - FireBulletWithFullDataRPC
+  - RPC_StartWaitingForOthers
+  - ValidateBulletPropertiesRPC
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

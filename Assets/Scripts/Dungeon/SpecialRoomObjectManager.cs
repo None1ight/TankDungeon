@@ -12,6 +12,7 @@ using Photon.Pun;
 /// End房间：生成通往下一层的交互物
 /// 支持两种模式：预制体生成模式 和 GameObject控制模式
 /// </summary>
+[RequireComponent(typeof(PhotonView))]
 public class SpecialRoomObjectManager : MonoBehaviourPun
 {
     [Header("预制体配置（可选，未拖入时使用Resources备用）")]
@@ -274,6 +275,9 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
             
             if (spawnedObject != null)
             {
+                var spawnedView = spawnedObject.GetComponent<PhotonView>();
+                SetParentForSpawnedObjectOnAllClients(spawnedView);
+                
                 spawnedObjects.Add(spawnedObject);
                 ConfigureSpawnedObject(spawnedObject, roomID);
                 Debug.Log($"房间 {roomID} ({roomTypeName}) 成功生成特殊物体: {prefab.name}");
@@ -283,6 +287,36 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         {
             Debug.LogError($"生成特殊物体失败: {e.Message}");
         }
+    }
+    
+    /// <summary>
+    /// 在所有客户端为生成的物体设置父物体为当前房间
+    /// </summary>
+    private void SetParentForSpawnedObjectOnAllClients(PhotonView spawnedView)
+    {
+        if (spawnedView == null)
+        {
+            Debug.LogError("生成的物体缺少 PhotonView 组件，无法设置父物体");
+            return;
+        }
+        if (photonView == null || photonView.ViewID == 0)
+        {
+            Debug.LogError("房间对象缺少有效 PhotonView，无法设置生成物体的父物体");
+            return;
+        }
+        photonView.RPC("RPC_SetSpawnedObjectParent", RpcTarget.AllBuffered, spawnedView.ViewID, photonView.ViewID);
+    }
+    
+    [PunRPC]
+    private void RPC_SetSpawnedObjectParent(int spawnedViewID, int roomManagerViewID)
+    {
+        var spawned = PhotonView.Find(spawnedViewID);
+        var roomManager = PhotonView.Find(roomManagerViewID);
+        if (spawned == null || roomManager == null) return;
+        
+        Transform spawnedTransform = spawned.transform;
+        Transform roomTransform = roomManager.transform;
+        spawnedTransform.SetParent(roomTransform, true);
     }
     
     /// <summary>

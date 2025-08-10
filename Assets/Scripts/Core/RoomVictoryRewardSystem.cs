@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Photon.Pun;
 using System;
+using System.Linq;
 
 /// <summary>
 /// 房间胜利奖励系统 - 处理三选一升级面板
@@ -44,6 +45,14 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     [Tooltip("确认选择按钮")]
     public Button confirmSelectionButton;
     
+    [Header("多人等待UI")]
+    [Tooltip("等待其他玩家的提示面板")]
+    public GameObject waitingPanel;
+    [Tooltip("等待提示文本")]
+    public Text waitingText;
+    [Tooltip("等待玩家列表文本")]
+    public Text waitingPlayersText;
+    
     [Header("武器升级配置")]
     [Tooltip("每次升级的伤害加成")]
     public float damageUpgradeAmount = 5f;
@@ -53,6 +62,14 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     
     [Tooltip("每次升级的弹药加成")]
     public int ammoUpgradeAmount = 3;
+
+    [Header("动画设置")]
+    [Tooltip("面板出现动画持续时间")]
+    public float panelAnimationDuration = 0.5f;
+    [Tooltip("奖励卡片依次出现的间隔时间")]
+    public float cardAnimationDelay = 0.1f;
+    [Tooltip("动画缓动类型")]
+    public AnimationCurve animationCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
     // 事件
     public static event Action<RewardOption> OnRewardSelected;
@@ -66,6 +83,15 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     private List<RewardCellUI> rewardCells = new List<RewardCellUI>();
     private RewardCellUI currentSelectedCell = null;
     private float lastSelectionTime = 0f;
+    
+    // 动画相关变量
+    private Coroutine panelAnimationCoroutine;
+    private CanvasGroup panelCanvasGroup;
+    
+    // 多人等待相关变量
+    private Dictionary<string, bool> playerSelectionStatus = new Dictionary<string, bool>();
+    private bool isWaitingForOtherPlayers = false;
+    private int currentRoomID = -1;
 
     #region 奖励选项数据结构
     [System.Serializable]
@@ -99,6 +125,12 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         
         // 监听房间清理完成事件
         RoomEnemyController.OnRoomCleared += OnRoomCleared;
+        
+        // 监听玩家离开房间事件
+        if (PhotonNetworkManager.Instance != null)
+        {
+            PhotonNetworkManager.Instance.OnPlayerLeftRoomEvent += OnPhotonPlayerLeftRoom;
+        }
     }
 
     private void InitializeSystem()
@@ -137,11 +169,19 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         {
             rewardChoicePanel.SetActive(false);
         }
+        
+        // 初始隐藏等待面板
+        if (waitingPanel != null)
+        {
+            waitingPanel.SetActive(false);
+        }
     }
 
     #region 房间胜利处理
     private void OnRoomCleared(int roomId)
     {
+        currentRoomID = roomId;
+        InitializeMultiplayerWaitingSystem();
         StartCoroutine(DelayedShowRewardSelection());
     }
     
@@ -384,7 +424,44 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         
         if (rewardChoicePanel != null)
         {
+            // 确保面板有CanvasGroup组件用于动画
+            if (panelCanvasGroup == null)
+            {
+                panelCanvasGroup = rewardChoicePanel.GetComponent<CanvasGroup>();
+                if (panelCanvasGroup == null)
+                {
+                    panelCanvasGroup = rewardChoicePanel.AddComponent<CanvasGroup>();
+                }
+            }
+            
+            // 先设置初始状态，避免闪烁
+            rewardChoicePanel.transform.localScale = Vector3.zero;
+            panelCanvasGroup.alpha = 0f;
+            panelCanvasGroup.interactable = false;
+            panelCanvasGroup.blocksRaycasts = false;
+            
+            // 然后激活面板
             rewardChoicePanel.SetActive(true);
+        }
+        
+        // 预先设置所有奖励卡片为隐藏状态，避免闪烁
+        for (int i = 0; i < fixedRewardCells.Length; i++)
+        {
+            if (fixedRewardCells[i] != null)
+            {
+                // 确保每个卡片都有CanvasGroup并设置为隐藏
+                CanvasGroup cardCanvasGroup = fixedRewardCells[i].GetComponent<CanvasGroup>();
+                if (cardCanvasGroup == null)
+                {
+                    cardCanvasGroup = fixedRewardCells[i].gameObject.AddComponent<CanvasGroup>();
+                }
+                
+                // 立即设置为完全隐藏状态
+                cardCanvasGroup.alpha = 0f;
+                cardCanvasGroup.interactable = false;
+                cardCanvasGroup.blocksRaycasts = false;
+                fixedRewardCells[i].transform.localScale = Vector3.one * 0.5f;
+            }
         }
         
         // 使用固定的cell，直接设置数据
@@ -420,12 +497,36 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         {
             Debug.LogWarning("Confirm button not found");
         }
+        
+        // 最后开始动画
+        if (rewardChoicePanel != null)
+        {
+            if (panelAnimationCoroutine != null)
+            {
+                StopCoroutine(panelAnimationCoroutine);
+            }
+            panelAnimationCoroutine = StartCoroutine(AnimateRewardPanelIn());
+        }
     }
 
     private void SetupFixedCell(RewardCellUI cellUI, RewardOption option, int index)
     {
         if (cellUI == null) return;
         
+        // 先确保CanvasGroup存在并设置初始状态
+        CanvasGroup cardCanvasGroup = cellUI.GetComponent<CanvasGroup>();
+        if (cardCanvasGroup == null)
+        {
+            cardCanvasGroup = cellUI.gameObject.AddComponent<CanvasGroup>();
+        }
+        
+        // 立即设置为隐藏状态，防止闪烁
+        cardCanvasGroup.alpha = 0f;
+        cardCanvasGroup.interactable = false;
+        cardCanvasGroup.blocksRaycasts = false;
+        cellUI.transform.localScale = Vector3.one * 0.5f;
+        
+        // 然后激活并设置数据
         cellUI.gameObject.SetActive(true);
         rewardCells.Add(cellUI);
         cellUI.Setup(option, OnCellSelected);
@@ -507,12 +608,32 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         // 本地应用奖励
         ApplyReward(selectedOption);
         
-        // 隐藏UI
+        // 隐藏奖励选择UI
         HideRewardSelection();
         
         // 触发事件
         OnRewardSelected?.Invoke(selectedOption);
-        OnRewardSelectionComplete?.Invoke();
+        
+        // 处理多人等待逻辑
+        HandlePlayerSelectionCompleted();
+    }
+    
+    private void HandlePlayerSelectionCompleted()
+    {
+        string localPlayerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
+        
+        // 如果是单人游戏，直接完成
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.CurrentRoom == null || PhotonNetwork.PlayerList.Length <= 1)
+        {
+            OnRewardSelectionComplete?.Invoke();
+            return;
+        }
+        
+        // 通知所有玩家当前玩家已完成选择
+        if (photonView != null)
+        {
+            photonView.RPC("RPC_PlayerCompletedSelection", RpcTarget.All, localPlayerName);
+        }
     }
 
     private void ApplyReward(RewardOption option)
@@ -606,6 +727,427 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
 
     private void HideRewardSelection()
     {
+        // 停止正在进行的动画
+        if (panelAnimationCoroutine != null)
+        {
+            StopCoroutine(panelAnimationCoroutine);
+            panelAnimationCoroutine = null;
+        }
+        
+        // 开始隐藏动画
+        if (rewardChoicePanel != null && panelCanvasGroup != null)
+        {
+            StartCoroutine(AnimateRewardPanelOut());
+        }
+        else
+        {
+            // 如果没有动画组件，直接隐藏
+            HideRewardSelectionImmediate();
+        }
+    }
+    #endregion
+
+    #region 多人等待系统
+    private void InitializeMultiplayerWaitingSystem()
+    {
+        playerSelectionStatus.Clear();
+        isWaitingForOtherPlayers = false;
+        
+        // 确保隐藏等待UI
+        HideWaitingUI();
+        
+        // 如果当前房间ID无效，尝试获取
+        if (currentRoomID == -1)
+        {
+            var currentRoom = FindObjectOfType<DungeonRoom>();
+            if (currentRoom != null)
+            {
+                currentRoomID = currentRoom.roomID;
+                Debug.Log($"自动获取当前房间ID: {currentRoomID}");
+            }
+        }
+        
+        // 如果是单人游戏或者不在网络环境中，直接返回
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.CurrentRoom == null)
+        {
+            Debug.Log("单人模式，跳过多人等待系统初始化");
+            return;
+        }
+        
+        // 初始化所有玩家的选择状态为false
+        foreach (var player in PhotonNetwork.PlayerList)
+        {
+            playerSelectionStatus[player.NickName] = false;
+        }
+        
+        Debug.Log($"初始化多人等待系统，房间ID: {currentRoomID}，玩家数量: {PhotonNetwork.PlayerList.Length}");
+        
+        // 调试信息：显示所有玩家
+        foreach (var kvp in playerSelectionStatus)
+        {
+            Debug.Log($"  - 玩家: {kvp.Key}, 状态: {kvp.Value}");
+        }
+    }
+    
+    private void OnPlayerCompletedSelection(string playerName)
+    {
+        if (playerSelectionStatus.ContainsKey(playerName))
+        {
+            playerSelectionStatus[playerName] = true;
+            Debug.Log($"玩家 {playerName} 完成了奖励选择");
+            
+            UpdateWaitingUI();
+            CheckAllPlayersCompleted();
+        }
+    }
+    
+    private void CheckAllPlayersCompleted()
+    {
+        // 检查是否所有玩家都完成了选择
+        bool allCompleted = true;
+        int completedCount = 0;
+        
+        foreach (var status in playerSelectionStatus.Values)
+        {
+            if (status)
+            {
+                completedCount++;
+            }
+            else
+            {
+                allCompleted = false;
+            }
+        }
+        
+        Debug.Log($"玩家完成进度: {completedCount}/{playerSelectionStatus.Count}");
+        
+        if (allCompleted)
+        {
+            Debug.Log("所有玩家都完成了奖励选择，解锁房间门");
+            OnAllPlayersCompletedSelection();
+        }
+        else if (completedCount > 0 && !isWaitingForOtherPlayers)
+        {
+            // 有玩家完成了选择，但不是全部，开始等待状态
+            StartWaitingForOthers();
+        }
+        else if (isWaitingForOtherPlayers)
+        {
+            // 已经在等待状态，检查当前玩家是否应该显示等待界面
+            string localPlayerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
+            bool localPlayerCompleted = playerSelectionStatus.ContainsKey(localPlayerName) && 
+                                       playerSelectionStatus[localPlayerName];
+            
+            if (localPlayerCompleted)
+            {
+                ShowWaitingUI();
+            }
+            else
+            {
+                HideWaitingUI();
+            }
+        }
+    }
+    
+    private void StartWaitingForOthers()
+    {
+        isWaitingForOtherPlayers = true;
+        
+        // 只有主机锁定门并通知所有客户端
+        if (PhotonNetwork.IsMasterClient && photonView != null)
+        {
+            photonView.RPC("RPC_StartWaitingForOthers", RpcTarget.All, currentRoomID);
+        }
+        
+        Debug.Log("开始等待其他玩家完成奖励选择");
+    }
+    
+    private void OnAllPlayersCompletedSelection()
+    {
+        Debug.Log("所有玩家完成选择，准备解锁房间门");
+        
+        // 只有主机发送解锁通知，避免重复
+        if (PhotonNetwork.IsMasterClient && photonView != null)
+        {
+            photonView.RPC("RPC_AllPlayersCompleted", RpcTarget.All, currentRoomID);
+        }
+        else if (!PhotonNetwork.IsConnected)
+        {
+            // 单人模式直接解锁
+            isWaitingForOtherPlayers = false;
+            HideWaitingUI();
+            OnRewardSelectionComplete?.Invoke();
+        }
+    }
+    
+    private void ShowWaitingUI()
+    {
+        if (waitingPanel != null)
+        {
+            Debug.Log("显示等待UI面板");
+            waitingPanel.SetActive(true);
+            UpdateWaitingUI();
+        }
+        else
+        {
+            Debug.LogWarning("等待面板(waitingPanel)未设置！请在Inspector中分配waitingPanel引用");
+        }
+    }
+    
+    private void HideWaitingUI()
+    {
+        if (waitingPanel != null)
+        {
+            Debug.Log("隐藏等待UI面板");
+            waitingPanel.SetActive(false);
+        }
+    }
+    
+    private void UpdateWaitingUI()
+    {
+        if (waitingText != null)
+        {
+            waitingText.text = "等待其他玩家选择道具...";
+        }
+        else
+        {
+            Debug.LogWarning("等待文本(waitingText)未设置！");
+        }
+        
+        if (waitingPlayersText != null)
+        {
+            string waitingPlayers = "";
+            int completedCount = 0;
+            int totalCount = playerSelectionStatus.Count;
+            
+            foreach (var kvp in playerSelectionStatus)
+            {
+                string status = kvp.Value ? "✓" : "X";
+                waitingPlayers += $"{kvp.Key}: {status}\n";
+                if (kvp.Value) completedCount++;
+            }
+            
+            waitingPlayersText.text = $"进度: {completedCount}/{totalCount}\n{waitingPlayers}";
+            Debug.Log($"更新等待UI - 进度: {completedCount}/{totalCount}");
+        }
+        else
+        {
+            Debug.LogWarning("等待玩家文本(waitingPlayersText)未设置！");
+        }
+    }
+    
+    public void OnPlayerLeftRoom(string playerName)
+    {
+        // 如果玩家离开房间，从等待列表中移除
+        if (playerSelectionStatus.ContainsKey(playerName))
+        {
+            playerSelectionStatus.Remove(playerName);
+            Debug.Log($"玩家 {playerName} 离开房间，从等待列表中移除");
+            
+            // 重新检查是否所有剩余玩家都完成了选择
+            UpdateWaitingUI();
+            CheckAllPlayersCompleted();
+        }
+    }
+    
+    public void ResetMultiplayerWaitingSystem()
+    {
+        playerSelectionStatus.Clear();
+        isWaitingForOtherPlayers = false;
+        currentRoomID = -1;
+        HideWaitingUI();
+    }
+    
+    // 处理玩家断线的情况
+    private void OnPlayerDisconnected()
+    {
+        if (!PhotonNetwork.IsConnected) return;
+        
+        // 重新初始化等待系统，基于当前在线玩家
+        var currentPlayers = new Dictionary<string, bool>();
+        foreach (var player in PhotonNetwork.PlayerList)
+        {
+            if (playerSelectionStatus.ContainsKey(player.NickName))
+            {
+                currentPlayers[player.NickName] = playerSelectionStatus[player.NickName];
+            }
+            else
+            {
+                currentPlayers[player.NickName] = false;
+            }
+        }
+        
+        playerSelectionStatus = currentPlayers;
+        UpdateWaitingUI();
+        CheckAllPlayersCompleted();
+    }
+    
+    // 公共方法：检查是否正在等待其他玩家
+    public bool IsWaitingForOtherPlayers()
+    {
+        return isWaitingForOtherPlayers;
+    }
+    
+    // 公共方法：获取等待状态信息
+    public string GetWaitingStatusInfo()
+    {
+        if (!isWaitingForOtherPlayers) return "无等待状态";
+        
+        int completedCount = 0;
+        int totalCount = playerSelectionStatus.Count;
+        
+        foreach (var completed in playerSelectionStatus.Values)
+        {
+            if (completed) completedCount++;
+        }
+        
+        return $"等待玩家选择：{completedCount}/{totalCount} 完成";
+    }
+    
+    private void OnPhotonPlayerLeftRoom(Photon.Realtime.Player player)
+    {
+        OnPlayerLeftRoom(player.NickName);
+    }
+    #endregion
+
+    #region 动画系统
+    private System.Collections.IEnumerator AnimateRewardPanelIn()
+    {
+        // 等待一帧，确保所有UI组件都已正确初始化
+        yield return null;
+        
+        float elapsedTime = 0f;
+        
+        // 面板整体动画：缩放和淡入
+        while (elapsedTime < panelAnimationDuration)
+        {
+            elapsedTime += Time.deltaTime;
+            float progress = elapsedTime / panelAnimationDuration;
+            float easedProgress = animationCurve.Evaluate(progress);
+            
+            // 缩放动画：从0到1，带一点弹性效果
+            float scaleValue = easedProgress;
+            if (easedProgress > 0.8f)
+            {
+                // 添加轻微的弹性效果
+                float bounceProgress = (easedProgress - 0.8f) / 0.2f;
+                scaleValue = 1f + Mathf.Sin(bounceProgress * Mathf.PI) * 0.1f;
+            }
+            
+            rewardChoicePanel.transform.localScale = Vector3.one * scaleValue;
+            
+            // 透明度动画
+            panelCanvasGroup.alpha = easedProgress;
+            
+            yield return null;
+        }
+        
+        // 确保最终状态正确
+        rewardChoicePanel.transform.localScale = Vector3.one;
+        panelCanvasGroup.alpha = 1f;
+        
+        // 开始奖励卡片依次出现的动画
+        yield return StartCoroutine(AnimateRewardCardsIn());
+        
+        // 动画完成后启用交互
+        panelCanvasGroup.interactable = true;
+        panelCanvasGroup.blocksRaycasts = true;
+    }
+
+    private System.Collections.IEnumerator AnimateRewardCardsIn()
+    {
+        // 等待一帧，确保UI完全初始化
+        yield return null;
+        
+        // 依次显示每个奖励卡片
+        for (int i = 0; i < rewardCells.Count; i++)
+        {
+            if (rewardCells[i] != null)
+            {
+                StartCoroutine(AnimateSingleCard(rewardCells[i], i * cardAnimationDelay));
+            }
+        }
+        
+        // 等待所有卡片动画完成
+        float totalCardAnimationTime = (rewardCells.Count - 1) * cardAnimationDelay + panelAnimationDuration * 0.5f;
+        yield return new WaitForSeconds(totalCardAnimationTime);
+    }
+
+    private System.Collections.IEnumerator AnimateSingleCard(RewardCellUI card, float delay)
+    {
+        // 等待延迟
+        yield return new WaitForSeconds(delay);
+        
+        CanvasGroup cardCanvasGroup = card.GetComponent<CanvasGroup>();
+        float cardAnimationTime = panelAnimationDuration * 0.5f; // 卡片动画时间是面板的一半
+        float elapsedTime = 0f;
+        
+        while (elapsedTime < cardAnimationTime)
+        {
+            elapsedTime += Time.deltaTime;
+            float progress = elapsedTime / cardAnimationTime;
+            float easedProgress = animationCurve.Evaluate(progress);
+            
+            // 缩放动画：从0.5到1.1再到1（弹性效果）
+            float scaleValue = Mathf.Lerp(0.5f, 1f, easedProgress);
+            if (easedProgress > 0.7f)
+            {
+                float bounceProgress = (easedProgress - 0.7f) / 0.3f;
+                scaleValue = 1f + Mathf.Sin(bounceProgress * Mathf.PI) * 0.15f;
+            }
+            
+            card.transform.localScale = Vector3.one * scaleValue;
+            cardCanvasGroup.alpha = easedProgress;
+            
+            yield return null;
+        }
+        
+        // 确保最终状态正确
+        card.transform.localScale = Vector3.one;
+        cardCanvasGroup.alpha = 1f;
+        
+        // 重新启用交互
+        cardCanvasGroup.interactable = true;
+        cardCanvasGroup.blocksRaycasts = true;
+    }
+
+    private System.Collections.IEnumerator AnimateRewardPanelOut()
+    {
+        float hideAnimationDuration = panelAnimationDuration * 0.5f; // 隐藏动画更快一些
+        float elapsedTime = 0f;
+        
+        // 禁用交互
+        if (panelCanvasGroup != null)
+        {
+            panelCanvasGroup.interactable = false;
+            panelCanvasGroup.blocksRaycasts = false;
+        }
+        
+        Vector3 initialScale = rewardChoicePanel.transform.localScale;
+        float initialAlpha = panelCanvasGroup != null ? panelCanvasGroup.alpha : 1f;
+        
+        while (elapsedTime < hideAnimationDuration)
+        {
+            elapsedTime += Time.deltaTime;
+            float progress = elapsedTime / hideAnimationDuration;
+            float reverseProgress = 1f - progress;
+            
+            // 缩放到0.8倍并淡出
+            rewardChoicePanel.transform.localScale = initialScale * (0.8f + reverseProgress * 0.2f);
+            if (panelCanvasGroup != null)
+            {
+                panelCanvasGroup.alpha = initialAlpha * reverseProgress;
+            }
+            
+            yield return null;
+        }
+        
+        // 完成隐藏
+        HideRewardSelectionImmediate();
+    }
+
+    private void HideRewardSelectionImmediate()
+    {
         if (rewardChoicePanel != null)
         {
             rewardChoicePanel.SetActive(false);
@@ -622,20 +1164,6 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         }
         
         isSelectionActive = false;
-        
-        // 通知其他玩家选择完成
-        if (PhotonNetwork.IsConnected && photonView != null)
-        {
-            string playerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
-            try
-            {
-                photonView.RPC("NotifyRewardSelectionCompleted", RpcTarget.Others, playerName);
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogWarning($"Failed to notify reward selection completed: {e.Message}");
-            }
-        }
     }
     #endregion
 
@@ -650,6 +1178,56 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     private void NotifyRewardSelectionCompleted(string playerName)
     {
         // 其他玩家收到完成通知
+    }
+    
+    [PunRPC]
+    private void RPC_StartWaitingForOthers(int roomID)
+    {
+        Debug.Log($"收到RPC：开始等待其他玩家，锁定房间 {roomID} 的门");
+        
+        // 锁定房间门
+        if (DoorNetworkManager.Instance != null)
+        {
+            DoorNetworkManager.Instance.LockRoomDoors(roomID);
+        }
+        
+        isWaitingForOtherPlayers = true;
+        
+        // 检查当前玩家是否应该显示等待UI
+        string localPlayerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
+        bool localPlayerCompleted = playerSelectionStatus.ContainsKey(localPlayerName) && 
+                                   playerSelectionStatus[localPlayerName];
+        
+        if (localPlayerCompleted)
+        {
+            ShowWaitingUI();
+        }
+    }
+    
+    [PunRPC]
+    private void RPC_PlayerCompletedSelection(string playerName)
+    {
+        Debug.Log($"收到RPC：玩家 {playerName} 完成了奖励选择");
+        OnPlayerCompletedSelection(playerName);
+    }
+    
+    [PunRPC]
+    private void RPC_AllPlayersCompleted(int roomID)
+    {
+        Debug.Log($"收到RPC：所有玩家完成选择，解锁房间 {roomID} 的门");
+        
+        // 确保所有客户端都解锁房间门
+        if (DoorNetworkManager.Instance != null)
+        {
+            DoorNetworkManager.Instance.UnlockRoomDoors(roomID);
+        }
+        
+        // 隐藏等待UI
+        HideWaitingUI();
+        isWaitingForOtherPlayers = false;
+        
+        // 触发最终完成事件
+        OnRewardSelectionComplete?.Invoke();
     }
     
     [PunRPC]
@@ -705,11 +1283,136 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     {
         return new List<RewardOption>(currentRewardOptions);
     }
+    
+    [ContextMenu("调试多人等待状态")]
+    public void DebugMultiplayerWaitingStatus()
+    {
+        Debug.Log($"=== 多人等待状态调试信息 ===");
+        Debug.Log($"- 当前房间ID: {currentRoomID}");
+        Debug.Log($"- 是否正在等待: {isWaitingForOtherPlayers}");
+        Debug.Log($"- 是否选择激活: {isSelectionActive}");
+        Debug.Log($"- 网络连接状态: {PhotonNetwork.IsConnected}");
+        Debug.Log($"- 是否为主机: {PhotonNetwork.IsMasterClient}");
+        Debug.Log($"- 房间玩家数量: {(PhotonNetwork.CurrentRoom != null ? PhotonNetwork.CurrentRoom.PlayerCount : 0)}");
+        
+        // 检查DoorNetworkManager
+        if (DoorNetworkManager.Instance != null)
+        {
+            var doorState = DoorNetworkManager.Instance.GetRoomDoorState(currentRoomID);
+            Debug.Log($"- 当前房间门状态: {doorState}");
+        }
+        else
+        {
+            Debug.LogWarning("- DoorNetworkManager.Instance 为 null！");
+        }
+        
+        if (playerSelectionStatus.Count > 0)
+        {
+            Debug.Log("玩家选择状态：");
+            foreach (var kvp in playerSelectionStatus)
+            {
+                Debug.Log($"  - {kvp.Key}: {(kvp.Value ? "已完成" : "未完成")}");
+            }
+        }
+        else
+        {
+            Debug.Log("无玩家选择状态数据");
+        }
+    }
+    
+    [ContextMenu("强制完成所有玩家选择（调试用）")]
+    public void DebugForceCompleteAllPlayers()
+    {
+        var keys = new List<string>(playerSelectionStatus.Keys);
+        foreach (var key in keys)
+        {
+            playerSelectionStatus[key] = true;
+        }
+        UpdateWaitingUI();
+        CheckAllPlayersCompleted();
+    }
+    
+    [ContextMenu("测试显示等待UI")]
+    public void DebugShowWaitingUI()
+    {
+        if (!PhotonNetwork.IsConnected)
+        {
+            Debug.LogWarning("需要在多人模式下测试");
+            return;
+        }
+        
+        // 模拟当前玩家完成，其他玩家未完成的状态
+        string localPlayerName = PhotonNetwork.LocalPlayer?.NickName ?? "TestPlayer";
+        InitializeMultiplayerWaitingSystem();
+        
+        if (playerSelectionStatus.ContainsKey(localPlayerName))
+        {
+            playerSelectionStatus[localPlayerName] = true;
+        }
+        
+        StartWaitingForOthers();
+        Debug.Log("已强制显示等待UI用于测试");
+    }
+    
+    [ContextMenu("测试隐藏等待UI")]
+    public void DebugHideWaitingUI()
+    {
+        HideWaitingUI();
+        isWaitingForOtherPlayers = false;
+        Debug.Log("已隐藏等待UI");
+    }
+    
+    [ContextMenu("测试门锁定功能")]
+    public void DebugTestDoorLocking()
+    {
+        if (currentRoomID == -1)
+        {
+            Debug.LogWarning("当前房间ID无效，无法测试门锁定");
+            return;
+        }
+        
+        if (DoorNetworkManager.Instance == null)
+        {
+            Debug.LogError("DoorNetworkManager.Instance 为 null");
+            return;
+        }
+        
+        Debug.Log($"测试锁定房间 {currentRoomID} 的门");
+        DoorNetworkManager.Instance.LockRoomDoors(currentRoomID);
+        
+        // 5秒后解锁
+        StartCoroutine(DelayedUnlockDoors());
+    }
+    
+    private System.Collections.IEnumerator DelayedUnlockDoors()
+    {
+        yield return new WaitForSeconds(5f);
+        Debug.Log($"测试解锁房间 {currentRoomID} 的门");
+        if (DoorNetworkManager.Instance != null)
+        {
+            DoorNetworkManager.Instance.UnlockRoomDoors(currentRoomID);
+        }
+    }
     #endregion
 
     private void OnDestroy()
     {
         RoomEnemyController.OnRoomCleared -= OnRoomCleared;
+        
+        // 清理网络事件监听
+        if (PhotonNetworkManager.Instance != null)
+        {
+            PhotonNetworkManager.Instance.OnPlayerLeftRoomEvent -= OnPhotonPlayerLeftRoom;
+        }
+        
+        // 停止动画协程
+        if (panelAnimationCoroutine != null)
+        {
+            StopCoroutine(panelAnimationCoroutine);
+        }
+        
+        // 重置多人等待系统
+        ResetMultiplayerWaitingSystem();
         
         if (LocalInstance == this)
         {
