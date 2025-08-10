@@ -5,47 +5,12 @@ using UnityEngine.UI;
 using Photon.Pun;
 
 /// <summary>
-/// EndRoom传送门交互物 - 显示下一关选择面板
-/// 
-/// 功能说明：
-/// - 玩家进入范围时显示UI按钮和状态文本
-/// - 多人模式下需要所有玩家都在范围内才显示按钮
-/// - 多人模式下只有房主可以看到和点击按钮
-/// - 非房主会看到"等待房主操作传送门..."的提示
-/// - 点击按钮显示victoryPanel（包含nextLevelButton和winQuitButton）
-/// - victoryPanel中的nextLevelButton也只有房主可以操作
-/// 
-/// 预制体设置：
-/// 1. 添加BoxCollider2D/CircleCollider2D，勾选Is Trigger
-/// 2. 添加PhotonView组件（多人模式必需）
-///    - 确保ViewID不为0（保存预制体时自动分配）
-///    - 添加需要同步的RPC方法到Observed Components列表
-/// 3. 创建UI Canvas（建议WorldSpace模式放在预制体内）
-///    - 设置RenderMode为World Space
-///    - 添加GraphicRaycaster组件（接收点击事件必需）
-///    └── StatusPanel (背景Image)
-///        ├── StatusText (状态提示文本)
-///        └── Button (显示下一关选择面板按钮)
-/// 4. 配置nextLevelUIButton、statusText、statusPanel和uiCanvas引用
-/// 5. 预制体路径：Resources/Prefabs/Objects/EndRoomPortal.prefab
-/// 
-/// 重要提醒：
-/// - 预制体必须保存在Resources文件夹中才能被网络实例化
-/// - PhotonView的ViewID必须有效（非0）才能正常发送RPC
-/// - WorldSpace Canvas需要相机才能接收点击事件，脚本会自动分配
-/// - 确保Canvas有GraphicRaycaster组件
-/// - 多人模式下严格限制房主权限，确保游戏流程控制
-/// 
-/// UI设置建议：
-/// - WorldSpace模式：UI在世界坐标中，方便预制体管理（推荐）
-/// - ScreenSpace模式：UI在屏幕空间，需要单独管理引用
+/// EndRoom传送门交互物 
+/// 通过UIManager控制下一关按钮显示
 /// </summary>
 public class EndRoomPortal : MonoBehaviourPun
 {
-    [Header("UI配置")]
-    [Tooltip("进入下一关的按钮UI")]
-    public Button nextLevelUIButton;
-    
+    [Header("状态配置")]
     [Tooltip("状态提示文本")]
     public Text statusText;
     
@@ -67,19 +32,22 @@ public class EndRoomPortal : MonoBehaviourPun
     public string waitingForPlayersText = "等待所有玩家到达传送门...";
     
     [Tooltip("可以进入下一关的提示文本")]
-    public string readyToNextLevelText = "所有玩家已就位，点击按钮进入下一关！";
+    public string readyToNextLevelText = "所有玩家已就位，可以进入下一关！";
     
     [Tooltip("单人模式的提示文本")]
-    public string singlePlayerText = "点击按钮进入下一关！";
+    public string singlePlayerText = "到达传送门，可以进入下一关！";
     
     [Tooltip("非房主等待提示文本")]
     public string waitingForMasterText = "等待房主操作传送门...";
     
     private bool hasTriggered = false;
     private HashSet<int> playersInRange = new HashSet<int>(); // 记录在范围内的玩家ID
-    private bool isUIVisible = false;
+    private bool isStatusUIVisible = false;
     private bool isPhotonViewValid = false; // PhotonView是否有效
     private Camera currentCamera; // 当前使用的相机
+    
+    // UIManager引用
+    private UIManager uiManager;
     
     private void Awake()
     {
@@ -99,11 +67,11 @@ public class EndRoomPortal : MonoBehaviourPun
             isPhotonViewValid = true;
         }
         
-        // 初始化UI按钮
-        if (nextLevelUIButton != null)
+        // 获取UIManager引用
+        uiManager = UIManager.Instance;
+        if (uiManager == null)
         {
-            nextLevelUIButton.onClick.AddListener(TriggerNextLevel);
-            nextLevelUIButton.gameObject.SetActive(false); // 初始隐藏
+            Debug.LogError("EndRoomPortal: 无法找到UIManager实例！");
         }
         
         // 初始化状态UI
@@ -336,22 +304,21 @@ public class EndRoomPortal : MonoBehaviourPun
     {
         if (hasTriggered) return;
         
-        bool shouldShowButton = ShouldShowUI();
-        bool shouldShowText = playersInRange.Count > 0; // 只要有玩家在范围内就显示文本
+        bool shouldShowPortalUI = ShouldShowPortalUI();
+        bool shouldShowStatusText = playersInRange.Count > 0; // 只要有玩家在范围内就显示文本
         
-        // 更新按钮可见性
-        if (nextLevelUIButton != null && shouldShowButton != isUIVisible)
+        // 更新传送门状态UI可见性
+        if (shouldShowStatusText != isStatusUIVisible)
         {
-            isUIVisible = shouldShowButton;
-            nextLevelUIButton.gameObject.SetActive(shouldShowButton);
-            Debug.Log($"UI按钮可见性更新: {shouldShowButton}");
+            isStatusUIVisible = shouldShowStatusText;
+            Debug.Log($"传送门状态UI可见性更新: {shouldShowStatusText}");
         }
         
         // 更新文本和面板显示
         if (statusText != null)
         {
-            statusText.gameObject.SetActive(shouldShowText);
-            if (shouldShowText)
+            statusText.gameObject.SetActive(shouldShowStatusText);
+            if (shouldShowStatusText)
             {
                 UpdateStatusText();
             }
@@ -359,26 +326,42 @@ public class EndRoomPortal : MonoBehaviourPun
         
         if (statusPanel != null)
         {
-            statusPanel.gameObject.SetActive(shouldShowText);
+            statusPanel.gameObject.SetActive(shouldShowStatusText);
         }
+        
+        // 通知UIManager更新下一关按钮状态
+        NotifyUIManagerPortalStatus(shouldShowPortalUI);
     }
     
     /// <summary>
-    /// 判断是否应该显示UI
+    /// 通知UIManager传送门状态变化
     /// </summary>
-    private bool ShouldShowUI()
+    private void NotifyUIManagerPortalStatus(bool canProceed)
+    {
+        if (uiManager == null) return;
+        
+        // 设置外部传送门按钮的可交互性和显示状态
+        uiManager.SetEndPortalButtonState(canProceed, this);
+        
+        Debug.Log($"[EndRoomPortal] 通知UIManager状态变化: canProceed={canProceed}");
+    }
+    
+    /// <summary>
+    /// 判断是否应该显示传送门功能UI
+    /// </summary>
+    private bool ShouldShowPortalUI()
     {
         if (GameManager.Instance == null) return false;
         
-        // 多人模式下只有房主可以看到按钮
+        // 多人模式下只有房主可以操作按钮
         if (GameManager.Instance.isMultiplayer)
         {
-            // 非房主不显示按钮
+            // 非房主不能操作按钮
             if (!PhotonNetwork.IsMasterClient) return false;
             
             if (!requireAllPlayersInRange)
             {
-                // 如果不需要所有玩家在范围内，只要有玩家在范围内就显示
+                // 如果不需要所有玩家在范围内，只要有玩家在范围内就可以操作
                 return playersInRange.Count > 0;
             }
             else
@@ -390,7 +373,7 @@ public class EndRoomPortal : MonoBehaviourPun
         }
         else
         {
-            // 单人模式：只要有玩家在范围内就显示
+            // 单人模式：只要有玩家在范围内就可以操作
             return playersInRange.Count > 0;
         }
     }
@@ -462,7 +445,7 @@ public class EndRoomPortal : MonoBehaviourPun
     // UI方法已移除，直接使用GameManager的胜利状态来触发UIManager的ShowVictory
     
     /// <summary>
-    /// 触发下一关选择面板显示
+    /// 触发下一关选择面板显示（由UIManager的按钮调用）
     /// </summary>
     public void TriggerNextLevel()
     {
@@ -472,8 +455,8 @@ public class EndRoomPortal : MonoBehaviourPun
         
         Debug.Log("EndRoom传送门被激活，显示下一关选择面板");
         
-        // 隐藏传送门UI
-        HideAllUI();
+        // 隐藏传送门状态UI
+        HideStatusUI();
         
         // 检查权限
         if (GameManager.Instance != null)
@@ -508,18 +491,17 @@ public class EndRoomPortal : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 隐藏所有UI元素
+    /// 隐藏状态UI元素
     /// </summary>
-    private void HideAllUI()
+    private void HideStatusUI()
     {
-        if (nextLevelUIButton != null)
-            nextLevelUIButton.gameObject.SetActive(false);
-        
         if (statusText != null)
             statusText.gameObject.SetActive(false);
         
         if (statusPanel != null)
             statusPanel.gameObject.SetActive(false);
+            
+        isStatusUIVisible = false;
     }
     
     /// <summary>
@@ -530,21 +512,14 @@ public class EndRoomPortal : MonoBehaviourPun
     {
         hasTriggered = false;
         playersInRange.Clear();
-        isUIVisible = false;
+        isStatusUIVisible = false;
         
-        if (nextLevelUIButton != null)
-        {
-            nextLevelUIButton.gameObject.SetActive(false);
-        }
+        HideStatusUI();
         
-        if (statusText != null)
+        // 通知UIManager重置按钮状态
+        if (uiManager != null)
         {
-            statusText.gameObject.SetActive(false);
-        }
-        
-        if (statusPanel != null)
-        {
-            statusPanel.gameObject.SetActive(false);
+            uiManager.SetEndPortalButtonState(false, null);
         }
         
         Debug.Log("EndRoom传送门状态已重置");

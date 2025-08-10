@@ -58,13 +58,13 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
         }*/
         
         // 简化日志输出
-        string mode = (photonView != null && photonView.ViewID != 0) ? "网络模式" : "本地模式";
-        Debug.Log($"[箱子初始化] {gameObject.name} - {mode}");
+       // string mode = (photonView != null && photonView.ViewID != 0) ? "网络模式" : "本地模式";
+        // Debug.Log($"[箱子初始化] {gameObject.name} - {mode}");
     }
     
     protected virtual void Start()
     {
-        Debug.Log($"[可破坏箱子] 初始化完成: {gameObject.name}");
+       // Debug.Log($"[可破坏箱子] 初始化完成: {gameObject.name}");
     }
     
     /// <summary>
@@ -75,11 +75,21 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
         // 检查是否已被摧毁
         if (isDestroyed || !canBeHitByBullets) return;
         
+        // 关键修复：只有主机处理碰撞检测
+        if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom)
+        {
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                // 非主机直接返回，不处理碰撞
+                return;
+            }
+        }
+        
         // 检查是否是玩家的子弹
         Bullet bullet = other.GetComponent<Bullet>();
         if (bullet != null && IsPlayerBullet(bullet))
         {
-            Debug.Log($"[箱子碰撞] 玩家子弹击中箱子: {gameObject.name}");
+            Debug.Log($"[箱子碰撞] 主机检测到玩家子弹击中箱子: {gameObject.name}");
             HandleBulletHit();
         }
     }
@@ -101,29 +111,13 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
         // 防止重复销毁
         if (isDestroyed) return;
         
-        // 检查是否是网络模式
-        if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom && photonView != null && photonView.ViewID != 0)
-        {
-            // 网络模式：只有主机处理箱子销毁和掉落物生成
-            if (PhotonNetwork.IsMasterClient)
-            {
-                Debug.Log("[箱子销毁] 主机直接处理销毁和掉落物生成");
-                // 主机直接处理，不需要RPC给自己
-                ProcessMasterDestroy();
-            }
-            else
-            {
-                Debug.Log("[箱子销毁] 客户端通知主机处理");
-                // 客户端通知主机处理销毁
-                photonView.RPC("RequestDestroyCrateRPC", RpcTarget.MasterClient);
-            }
-        }
-        else
-        {
-            // 单机模式：直接处理
-            Debug.Log("[箱子销毁] 单机模式直接销毁");
-            DestroyCrate();
-        }
+        Debug.Log("[箱子销毁] 主机权威处理销毁");
+        
+        // 先发送测试RPC验证通信
+        SendTestRPC();
+        
+        // 处理销毁
+        ProcessMasterDestroy();
     }
     
     /// <summary>
@@ -134,13 +128,56 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
         // 防止重复销毁
         if (isDestroyed) return;
         
-        Debug.Log("[箱子销毁] 主机开始处理销毁流程");
+        Debug.Log("[箱子销毁] 开始处理销毁流程");
         
-        // 1. 主机本地销毁（包含掉落物生成）
+        // 详细检查PhotonView状态
+        bool hasPhotonView = photonView != null;
+        bool hasValidViewID = hasPhotonView && photonView.ViewID != 0;
+        bool isConnected = PhotonNetwork.IsConnected;
+        bool inRoom = PhotonNetwork.InRoom;
+        bool isMaster = PhotonNetwork.IsMasterClient;
+        
+        Debug.Log($"[箱子销毁] PhotonView状态检查:");
+        Debug.Log($"  - hasPhotonView: {hasPhotonView}");
+        Debug.Log($"  - ViewID: {(hasPhotonView ? photonView.ViewID.ToString() : "null")}");
+        Debug.Log($"  - isConnected: {isConnected}");
+        Debug.Log($"  - inRoom: {inRoom}");
+        Debug.Log($"  - isMasterClient: {isMaster}");
+        
+        // 1. 先通知客户端执行视觉效果（在本地销毁之前）
+        if (isConnected && inRoom && hasPhotonView && hasValidViewID)
+        {
+            Debug.Log($"[箱子销毁] 🚀 发送RPC通知客户端 - ViewID: {photonView.ViewID}");
+            try
+            {
+                photonView.RPC("DestroyCrateVisualRPC", RpcTarget.Others);
+                Debug.Log("[箱子销毁] ✅ RPC发送成功");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[箱子销毁] ❌ RPC发送失败: {e.Message}");
+            }
+        }
+        else if (isConnected && inRoom)
+        {
+            // 备用方案：使用GameManager发送全局RPC
+            Debug.Log($"[箱子销毁] 🔄 使用GameManager全局RPC同步 - 位置: {transform.position}");
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.DestroyBoxAtPosition(transform.position);
+            }
+            else
+            {
+                Debug.LogError("[箱子销毁] ❌ GameManager.Instance 为空");
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"[箱子销毁] ⚠️ 跳过RPC发送，原因: 连接={isConnected}, 房间={inRoom}, PhotonView={hasPhotonView}, ViewID有效={hasValidViewID}");
+        }
+        
+        // 2. 本地销毁（包含掉落物生成）
         DestroyCrate();
-        
-        // 2. 通知客户端执行视觉效果（不包含掉落物生成）
-        photonView.RPC("DestroyCrateVisualRPC", RpcTarget.Others);
     }
     
     /// <summary>
@@ -225,6 +262,45 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
         if (spriteRenderer != null)
         {
             spriteRenderer.enabled = false;
+        }
+        
+        // 延迟销毁游戏对象
+        yield return new WaitForSeconds(0.5f);
+        
+        // 安全销毁GameObject
+        SafeDestroy();
+    }
+    
+    /// <summary>
+    /// 客户端最终销毁协程（不生成掉落物）
+    /// </summary>
+    private IEnumerator FinalDestroyClientSide()
+    {
+        // 等待动画播放完成
+        yield return new WaitForSeconds(destroyAnimationTime);
+        
+        Debug.Log($"[箱子销毁] 客户端动画播放完成，开始最终销毁: {gameObject.name}");
+        
+        // 播放销毁音效（与主机时机一致）
+        if (destroySound != null)
+        {
+            AudioSource.PlayClipAtPoint(destroySound, transform.position);
+        }
+        
+        // 播放销毁特效（与主机时机一致）
+        if (destroyEffect != null)
+        {
+            GameObject effect = Instantiate(destroyEffect, transform.position, Quaternion.identity);
+            Destroy(effect, 2f);
+        }
+        
+        // 客户端不生成掉落物，直接隐藏和销毁
+        
+        // 隐藏视觉效果
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.enabled = false;
+            Debug.Log("[箱子销毁] 客户端隐藏sprite");
         }
         
         // 延迟销毁游戏对象
@@ -359,28 +435,24 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
         {
             Debug.Log($"[箱子掉落] 开始网络金币生成：位置 {position}，数量 {amount}");
 
-            // 使用网络实例化（预制体检查已在上层完成）
+            // 生成随机种子用于同步散布效果
+            int scatterSeed = Random.Range(1000, 9999);
+            
+            // 使用网络实例化，传递金币数量和散布种子
             GameObject coinObj = PhotonNetwork.Instantiate(
                 "Prefabs/DropItem/CoinDrop", 
                 position, 
-                Quaternion.identity
+                Quaternion.identity,
+                0,
+                new object[] { amount, scatterSeed }  // 传递金币数量和散布种子
             );
             
-            Debug.Log($"[箱子掉落] PhotonNetwork.Instantiate 调用完成，返回对象: {(coinObj != null ? coinObj.name : "null")}");
+            Debug.Log($"[箱子掉落] PhotonNetwork.Instantiate 调用完成，返回对象: {(coinObj != null ? coinObj.name : "null")}，散布种子: {scatterSeed}");
             
-            // 设置金币数量
+            // 金币数量已通过InstantiationData传递，不需要再单独设置
             if (coinObj != null)
             {
-                CoinDropItem coinItem = coinObj.GetComponent<CoinDropItem>();
-                if (coinItem != null)
-                {
-                    coinItem.SetCoinAmount(amount);
-                    Debug.Log($"[箱子掉落] ✅ 网络金币生成成功: {coinObj.name} 位置: {position} 数量: {amount} ViewID: {coinObj.GetComponent<PhotonView>()?.ViewID}");
-                }
-                else
-                {
-                    Debug.LogError("[箱子掉落] ❌ 网络金币对象缺少CoinDropItem组件");
-                }
+                Debug.Log($"[箱子掉落] ✅ 网络金币生成成功: {coinObj.name} 位置: {position} 数量: {amount} ViewID: {coinObj.GetComponent<PhotonView>()?.ViewID}");
             }
             else
             {
@@ -542,9 +614,29 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
     [PunRPC]
     private void DestroyCrateVisualRPC()
     {
-        Debug.Log($"[箱子同步] 客户端收到视觉效果RPC，执行销毁动画");
+        Debug.Log($"[箱子同步] ✅ 客户端收到视觉效果RPC: {gameObject.name}，当前isDestroyed={isDestroyed}");
         
         // 客户端只执行视觉效果，不生成掉落物
+        DestroyCrateVisualOnly();
+    }
+
+    /// <summary>
+    /// 客户端销毁箱子位置RPC - 只有客户端执行，不生成掉落物
+    /// </summary>
+    [PunRPC]
+    private void DestroyBoxAtPositionRPC(float x, float y, float z)
+    {
+        Debug.Log($"[箱子同步] ✅ 客户端收到销毁位置RPC: {gameObject.name}，位置: ({x}, {y}, {z})");
+        // 客户端只执行视觉效果，不生成掉落物
+        DestroyCrateVisualOnly();
+    }
+    
+    /// <summary>
+    /// 客户端接收销毁命令（由GameManager全局RPC调用）
+    /// </summary>
+    public void ClientReceiveDestroyCommand()
+    {
+        Debug.Log($"[箱子同步] 客户端通过GameManager接收销毁命令: {gameObject.name}");
         DestroyCrateVisualOnly();
     }
     
@@ -553,10 +645,20 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void DestroyCrateVisualOnly()
     {
-        if (isDestroyed) return;
+        if (isDestroyed) 
+        {
+            Debug.Log($"[箱子销毁] 客户端跳过重复销毁: {gameObject.name}");
+            return;
+        }
         
         isDestroyed = true;
-        Debug.Log($"[箱子销毁] 客户端执行视觉效果: {gameObject.name}");
+        Debug.Log($"[箱子销毁] ✅ 客户端开始执行视觉效果: {gameObject.name}");
+        
+        // 播放击中音效（立即播放）
+        if (hitSound != null)
+        {
+            AudioSource.PlayClipAtPoint(hitSound, transform.position, 0.7f);
+        }
         
         // 禁用碰撞
         if (crateCollider != null)
@@ -568,32 +670,40 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
         if (crateAnimator != null && !string.IsNullOrEmpty(destroyTrigger))
         {
             crateAnimator.SetTrigger(destroyTrigger);
+            Debug.Log($"[箱子动画] 客户端触发销毁动画: {destroyTrigger}");
         }
         
-        // 播放销毁音效
-        if (destroySound != null)
-        {
-            AudioSource.PlayClipAtPoint(destroySound, transform.position);
-        }
-        
-        // 播放销毁特效
-        if (destroyEffect != null)
-        {
-            GameObject effect = Instantiate(destroyEffect, transform.position, Quaternion.identity);
-            Destroy(effect, 2f);
-        }
+        // 注意：销毁音效和特效移到FinalDestroyClientSide中播放，与主机时机一致
         
         // 客户端不生成掉落物！
         Debug.Log("[箱子掉落] 客户端跳过掉落物生成");
         
-        // 隐藏视觉效果
-        if (spriteRenderer != null)
-        {
-            spriteRenderer.enabled = false;
-        }
+        // 注意：不要立即隐藏sprite，让动画正常播放
+        // sprite会在FinalDestroyClientSide协程中延迟隐藏
         
-        // 延迟销毁游戏对象
-        StartCoroutine(FinalDestroy());
+        // 启动销毁协程（等待动画播放完成后再隐藏和销毁）
+        StartCoroutine(FinalDestroyClientSide());
+    }
+    
+    /// <summary>
+    /// 测试RPC通信是否正常
+    /// </summary>
+    [PunRPC]
+    private void TestRPC(string message)
+    {
+        Debug.Log($"[测试RPC] ✅ 收到测试消息: {message} - 箱子: {gameObject.name}");
+    }
+    
+    /// <summary>
+    /// 发送测试RPC
+    /// </summary>
+    private void SendTestRPC()
+    {
+        if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom && photonView != null && photonView.ViewID != 0)
+        {
+            Debug.Log($"[测试RPC] 🚀 发送测试RPC - ViewID: {photonView.ViewID}");
+            photonView.RPC("TestRPC", RpcTarget.Others, $"来自主机的测试消息 - 时间: {Time.time:F2}");
+        }
     }
     
     /// <summary>

@@ -88,6 +88,13 @@ MonoBehaviour:
   debugInput: 0
   debugRotation: 0
   weaponSystem: {fileID: 2985425165418191753}
+  burstSyncCount: 5
+  enableBurstSync: 1
+  enableContinuousVisual: 1
+  isContinuousFiring: 0
+  currentFiringWeaponID: 
+  lastBulletRpcTime: 0
+  bulletRpcInterval: 0.15
 --- !u!114 &2985425165418191753
 MonoBehaviour:
   m_ObjectHideFlags: 0

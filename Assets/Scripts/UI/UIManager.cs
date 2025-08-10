@@ -82,6 +82,9 @@ public partial class UIManager : MonoBehaviour
         if (nextLevelButton != null)
             nextLevelButton.onClick.AddListener(OnNextLevelClicked);
 
+        if (openNextLvPanelButton != null)
+            openNextLvPanelButton.onClick.AddListener(OnOpenNextLvPanelClicked);
+
         // 
         if (gameOverQuitButton != null)
             gameOverQuitButton.onClick.AddListener(OnGameOverQuitClicked);
@@ -452,33 +455,37 @@ public partial class UIManager : MonoBehaviour
         ShowGameUI();
     }
     
-    private void OnNextLevelClicked()
+    // 音量设置
+    private void OnMasterVolumeChanged(float value)
     {
-        // 多人模式下检查房主权限
-        if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
-        {
-            if (!PhotonNetwork.IsMasterClient)
-            {
-                Debug.LogWarning("只有房主可以进入下一关");
-                
-                // 显示等待面板
-                if (waitingForHostPanel != null)
-                {
-                    waitingForHostPanel.SetActive(true);
-                }
-                
-                if (waitingStatusText != null)
-                {
-                    waitingStatusText.text = "等待房主操作。。。";
-                    waitingStatusText.color = Color.red;
-                }
-                return;
-            }
-        }
-        
-        GameManager.Instance?.LoadNextLevel();
+        AudioManager.Instance?.SetMasterVolume(value);
     }
-
+    
+    private void OnMusicVolumeChanged(float value)
+    {
+        AudioManager.Instance?.SetMusicVolume(value);
+    }
+    
+    private void OnSFXVolumeChanged(float value)
+    {
+        AudioManager.Instance?.SetSFXVolume(value);
+    }
+    
+    private void LoadSettings()
+    {
+        if (AudioManager.Instance != null)
+        {
+            if (masterVolumeSlider != null)
+                masterVolumeSlider.value = AudioManager.Instance.masterVolume;
+            
+            if (musicVolumeSlider != null)
+                musicVolumeSlider.value = AudioManager.Instance.musicVolume;
+            
+            if (sfxVolumeSlider != null)
+                sfxVolumeSlider.value = AudioManager.Instance.sfxVolume;
+        }
+    }
+    
     // GameOver面板按钮事件处理
     private void OnGameOverQuitClicked()
     {
@@ -602,41 +609,175 @@ public partial class UIManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
     
-    // 音量设置
-    private void OnMasterVolumeChanged(float value)
-    {
-        AudioManager.Instance?.SetMasterVolume(value);
-    }
+    #region EndRoomPortal集成
     
-    private void OnMusicVolumeChanged(float value)
-    {
-        AudioManager.Instance?.SetMusicVolume(value);
-    }
+    // EndRoomPortal引用，用于处理传送门交互
+    private EndRoomPortal currentEndPortal;
     
-    private void OnSFXVolumeChanged(float value)
+    /// <summary>
+    /// 设置EndRoomPortal按钮状态
+    /// </summary>
+    /// <param name="canProceed">是否可以进行下一关</param>
+    /// <param name="endPortal">当前的EndRoomPortal引用</param>
+    public void SetEndPortalButtonState(bool canProceed, EndRoomPortal endPortal)
     {
-        AudioManager.Instance?.SetSFXVolume(value);
-    }
-    
-    private void LoadSettings()
-    {
-        if (AudioManager.Instance != null)
+        currentEndPortal = endPortal;
+        
+        // 控制外部传送门按钮
+        if (openNextLvPanelButton != null)
         {
-            if (masterVolumeSlider != null)
-                masterVolumeSlider.value = AudioManager.Instance.masterVolume;
+            bool shouldShow = canProceed && endPortal != null;
             
-            if (musicVolumeSlider != null)
-                musicVolumeSlider.value = AudioManager.Instance.musicVolume;
+            // 多人模式下额外检查房主权限
+            if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
+            {
+                shouldShow = shouldShow && PhotonNetwork.IsMasterClient;
+            }
             
-            if (sfxVolumeSlider != null)
-                sfxVolumeSlider.value = AudioManager.Instance.sfxVolume;
+            openNextLvPanelButton.gameObject.SetActive(shouldShow);
+            openNextLvPanelButton.interactable = shouldShow;
+            
+            
+           Debug.Log($"外部传送门按钮状态更新: 显示={shouldShow}, 可交互={shouldShow}");
+        }
+        
+        // 原有的nextLevelButton逻辑保持不变（用于Victory面板中）
+        if (GameManager.Instance != null && GameManager.Instance.currentGameState == GameManager.GameState.Playing)
+        {
+            if (nextLevelButton != null)
+            {
+                // 设置按钮的可见性和交互性
+                bool shouldShow = canProceed && endPortal != null;
+                nextLevelButton.gameObject.SetActive(shouldShow);
+                nextLevelButton.interactable = shouldShow;
+                
+                Debug.Log($"内部EndPortal按钮状态更新: 显示={shouldShow}, 可交互={shouldShow}");
+            }
         }
     }
+    
+    /// <summary>
+    /// 重写OnNextLevelClicked方法，集成EndRoomPortal逻辑
+    /// </summary>
+    private void OnNextLevelClicked()
+    {
+    
+        // 原有的Victory面板下一关逻辑
+        if (GameManager.Instance != null && GameManager.Instance.currentGameState == GameManager.GameState.Victory)
+        {
+            // 多人模式下检查房主权限
+            if (GameManager.Instance.isMultiplayer)
+            {
+                if (!PhotonNetwork.IsMasterClient)
+                {
+                    Debug.LogWarning("只有房主可以进入下一关");
+                    
+                    // 显示等待面板
+                    if (waitingForHostPanel != null)
+                    {
+                        waitingForHostPanel.SetActive(true);
+                    }
+                    
+                    if (waitingStatusText != null)
+                    {
+                        waitingStatusText.text = "等待房主操作。。。";
+                        waitingStatusText.color = Color.red;
+                    }
+                    return;
+                }
+            }
+            
+            GameManager.Instance?.LoadNextLevel();
+        }
+    }
+    
+    /// <summary>
+    /// 外部传送门按钮点击事件 - 显示下一关选择面板
+    /// </summary>
+    private void OnOpenNextLvPanelClicked()
+    {
+        Debug.Log("[UIManager] 外部传送门按钮被点击");
+        
+        // 检查游戏状态
+        if (GameManager.Instance == null)
+        {
+            Debug.LogError("GameManager实例未找到");
+            return;
+        }
+        
+        // 只在游戏进行中才允许触发
+        if (GameManager.Instance.currentGameState != GameManager.GameState.Playing)
+        {
+            Debug.LogWarning("只能在游戏进行中触发传送门");
+            ShowNotification("当前状态无法操作传送门！");
+            return;
+        }
+        
+        // 多人模式下检查房主权限
+        if (GameManager.Instance.isMultiplayer)
+        {
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                Debug.LogWarning("只有房主可以触发下一关面板");
+                ShowNotification("只有房主可以操作传送门！");
+                return;
+            }
+            
+            // 检查网络连接状态
+            if (!PhotonNetwork.IsConnectedAndReady)
+            {
+                Debug.LogWarning("网络连接不稳定，无法操作传送门");
+                ShowNotification("网络连接不稳定，请稍后再试！");
+                return;
+            }
+        }
+        
+        // 检查EndRoomPortal引用和状态
+        if (currentEndPortal != null)
+        {
+            Debug.Log("[UIManager] 通过外部按钮触发传送门");
+            currentEndPortal.TriggerNextLevel();
+        }
+        else
+        {
+            Debug.LogWarning("没有找到当前的EndRoomPortal引用");
+            ShowNotification("传送门尚未激活！请确保玩家在传送门范围内。");
+        }
+    }
+    
+    /// <summary>
+    /// 清理EndRoomPortal引用
+    /// </summary>
+    public void ClearEndPortalReference()
+    {
+        currentEndPortal = null;
+        
+        // 隐藏外部传送门按钮
+        if (openNextLvPanelButton != null)
+        {
+            openNextLvPanelButton.gameObject.SetActive(false);
+        }
+        
+        // 隐藏内部传送门按钮
+        if (nextLevelButton != null && GameManager.Instance != null && GameManager.Instance.currentGameState == GameManager.GameState.Playing)
+        {
+            nextLevelButton.gameObject.SetActive(false);
+        }
+    }
+    
+    
+    #endregion
     
     // 响应游戏状态变化
     public void OnGameStateChanged(GameManager.GameState newState)
     {
         Debug.Log($"UIManager: 接收到游戏状态变化 -> {newState}");
+        
+        // 状态变化时清理EndRoomPortal引用（除了Playing状态）
+        if (newState != GameManager.GameState.Playing)
+        {
+            ClearEndPortalReference();
+        }
         
         switch (newState)
         {
@@ -1238,7 +1379,7 @@ public partial class UIManager : MonoBehaviour
         }
         HideBeingRevivedUI();
         
-        Debug.Log("✅ 被救援UI已初始化并隐藏");
+        Debug.Log("被救援UI已初始化并隐藏");
     }
     
     #endregion
@@ -1266,6 +1407,34 @@ public partial class UIManager : MonoBehaviour
                 coinNumText.text = coins.ToString();
             }
         }
+        
+        // 实时检查外部传送门按钮的权限状态（多人游戏中房主状态可能变化）
+        if (openNextLvPanelButton != null && currentEndPortal != null && 
+            GameManager.Instance != null && GameManager.Instance.isMultiplayer)
+        {
+            bool shouldShow = openNextLvPanelButton.gameObject.activeSelf;
+            bool isMasterClient = PhotonNetwork.IsMasterClient;
+            
+            // 如果房主状态发生变化，更新按钮状态
+            if (shouldShow && !isMasterClient)
+            {
+                // 不再是房主，隐藏按钮
+                openNextLvPanelButton.gameObject.SetActive(false);
+            }
+            else if (!shouldShow && isMasterClient && GameManager.Instance.currentGameState == GameManager.GameState.Playing)
+            {
+                // 成为房主且传送门激活，显示按钮
+                SetEndPortalButtonState(true, currentEndPortal);
+            }
+        }
+        
+        // EndRoomPortal集成调试验证（仅在开发模式下）
+        #if UNITY_EDITOR
+        if (currentEndPortal != null && Input.GetKeyDown(KeyCode.P))
+        {
+            Debug.Log($"[调试] 当前EndRoomPortal: {currentEndPortal.name}, 外部按钮状态: {(openNextLvPanelButton != null ? openNextLvPanelButton.gameObject.activeSelf.ToString() : "null")}, 内部按钮状态: {(nextLevelButton != null ? nextLevelButton.gameObject.activeSelf.ToString() : "null")}");
+        }
+        #endif
         
         // 如需要可以在这里添加其他UI更新逻辑
     }

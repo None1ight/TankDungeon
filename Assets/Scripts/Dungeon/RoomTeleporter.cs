@@ -143,13 +143,13 @@ public class RoomTeleporter : MonoBehaviour
             
             if (!shouldGroupTeleport)
             {
-                Debug.Log($"目标房间 {targetRoomID} 不需要群体传送（已访问过或非Normal/Boss房间），使用单人传送");
+                Debug.Log($"🚶 目标房间 {targetRoomID} 使用单人传送");
                 // 使用原有的单人传送逻辑
                 StartCoroutine(TeleportPlayer(other.gameObject));
                 return;
             }
             
-            Debug.Log($"目标房间 {targetRoomID} 需要群体传送（未访问的Normal/Boss房间）");
+            Debug.Log($"👥 目标房间 {targetRoomID} 触发群体传送");
             
             // 通过GameManager发送群体传送RPC
             if (PhotonNetwork.IsConnected && GameManager.Instance != null)
@@ -251,7 +251,28 @@ public class RoomTeleporter : MonoBehaviour
         
         // 使用DungeonRoom的ShouldTriggerGroupTeleport方法
         bool shouldTrigger = targetRoom.ShouldTriggerGroupTeleport();
-        Debug.Log($"目标房间 {targetRoomID} ({targetRoom.GetRoomTypeDescription()}) 群体传送检查结果: {shouldTrigger}");
+        
+        // 详细的传送决定日志
+        string decision = shouldTrigger ? "✅ 触发群体传送" : "❌ 使用单人传送";
+        string reason = "";
+        if (!targetRoom.IsNormalRoom())
+        {
+            reason = "非Normal房间";
+        }
+        else if (targetRoom.hasBeenVisited)
+        {
+            reason = "已访问过";
+        }
+        else if (targetRoom.currentState == DungeonRoom.RoomState.Cleared)
+        {
+            reason = "已清理过";
+        }
+        else if (shouldTrigger)
+        {
+            reason = "满足所有条件";
+        }
+        
+        Debug.Log($"🎯 目标房间 {targetRoomID} ({targetRoom.GetRoomTypeDescription()}) 传送决定: {decision} (原因: {reason})");
         
         return shouldTrigger;
     }
@@ -604,6 +625,9 @@ public class RoomTeleporter : MonoBehaviour
             }
         }
         
+        // 主动更新DungeonManager的当前房间（传送后立即更新，不等待触发器）
+        UpdateCurrentRoomAfterTeleport(targetRoomID);
+        
         // 切换摄像头（只对本地玩家的摄像机）
         yield return new WaitForSeconds(0.1f);
         
@@ -724,6 +748,9 @@ public class RoomTeleporter : MonoBehaviour
         player.transform.position = newPosition;
         // Debug.Log($"玩家传送: {oldPosition} -> {newPosition}");
         
+        // 主动更新当前房间（单人传送后立即更新）
+        UpdateCurrentRoomAfterTeleport(targetRoomID);
+        
         // 切换摄像头
         yield return new WaitForSeconds(0.1f);
         dungeonGenerator.SwitchToRoom(targetRoomID, player.GetComponentInChildren<Camera>());
@@ -822,6 +849,123 @@ public class RoomTeleporter : MonoBehaviour
     }
 
     // ================= 新增：房间内安全落点计算与工具方法 =================
+
+    /// <summary>
+    /// 传送后主动更新当前房间（确保地图系统及时响应）
+    /// </summary>
+    /// <param name="targetRoomID">目标房间ID</param>
+    private void UpdateCurrentRoomAfterTeleport(int targetRoomID)
+    {
+        Debug.Log($"传送后更新房间：查找目标房间ID {targetRoomID}");
+        
+        // 首先尝试从DungeonManager获取房间
+        DungeonRoom targetRoom = null;
+        var dungeonManager = DungeonManager.EnsureInstance();
+        
+        if (dungeonManager != null && dungeonManager.allRooms != null)
+        {
+            foreach (var room in dungeonManager.allRooms)
+            {
+                if (room != null && room.roomID == targetRoomID)
+                {
+                    targetRoom = room;
+                    Debug.Log($"从DungeonManager找到目标房间: {targetRoomID} ({room.roomName})");
+                    break;
+                }
+            }
+        }
+        
+        // 如果DungeonManager中没找到，尝试场景查找
+        if (targetRoom == null)
+        {
+            Debug.LogWarning($"DungeonManager中未找到房间ID {targetRoomID}，尝试场景查找");
+            DungeonRoom[] allRooms = FindObjectsOfType<DungeonRoom>();
+            Debug.Log($"场景中共找到 {allRooms.Length} 个DungeonRoom");
+            
+            foreach (var room in allRooms)
+            {
+                Debug.Log($"  检查房间: {room.name}, ID={room.roomID}, 是开始房间={room.isStartRoom}");
+                if (room.roomID == targetRoomID)
+                {
+                    targetRoom = room;
+                    Debug.Log($"从场景中找到目标房间: {targetRoomID} ({room.roomName})");
+                    break;
+                }
+            }
+        }
+        
+        if (targetRoom != null)
+        {
+            if (dungeonManager != null)
+            {
+                Debug.Log($"传送后主动更新当前房间: {targetRoomID} ({targetRoom.roomName})");
+                dungeonManager.SetCurrentPlayerRoom(targetRoom);
+                
+                // 额外确保地图系统也立即更新（使用强制更新确保地图容器移动）
+                var minimapSystem = FindObjectOfType<DungeonMinimapSystem>();
+                if (minimapSystem != null)
+                {
+                    Debug.Log($"传送后强制地图系统更新到房间 {targetRoomID}");
+                    minimapSystem.ForceUpdateToRoom(targetRoomID);
+                }
+            }
+            else
+            {
+                Debug.LogError("传送后无法获取DungeonManager实例！");
+            }
+        }
+        else
+        {
+            Debug.LogError($"传送后未找到目标房间ID {targetRoomID}！已搜索DungeonManager和场景");
+            
+            // 提供更多调试信息
+            if (dungeonManager?.allRooms != null)
+            {
+                Debug.LogError($"DungeonManager中的房间列表 (共{dungeonManager.allRooms.Count}个):");
+                foreach (var room in dungeonManager.allRooms)
+                {
+                    if (room != null)
+                    {
+                        Debug.LogError($"  房间: {room.roomID} - {room.roomName} (开始房间: {room.isStartRoom})");
+                    }
+                }
+            }
+            
+            // 备用方案：如果是开始房间(ID=0)且找不到，尝试通过isStartRoom标记查找
+            if (targetRoomID == 0)
+            {
+                Debug.LogWarning("尝试通过isStartRoom标记查找开始房间...");
+                DungeonRoom[] allRooms = FindObjectsOfType<DungeonRoom>();
+                foreach (var room in allRooms)
+                {
+                    if (room != null && room.isStartRoom)
+                    {
+                        Debug.LogWarning($"通过isStartRoom找到开始房间: {room.roomName}, 当前ID={room.roomID}");
+                        
+                        // 如果ID不匹配，修正它
+                        if (room.roomID != 0)
+                        {
+                            Debug.LogError($"开始房间ID错误！应该是0，但当前是{room.roomID}，正在修正...");
+                            room.roomID = 0;
+                        }
+                        
+                        // 重新尝试更新
+                        if (dungeonManager != null)
+                        {
+                            dungeonManager.SetCurrentPlayerRoom(room);
+                            var minimapSystem = FindObjectOfType<DungeonMinimapSystem>();
+                            if (minimapSystem != null)
+                            {
+                                minimapSystem.ForceUpdateToRoom(0);
+                            }
+                        }
+                        return;
+                    }
+                }
+                Debug.LogError("即使通过isStartRoom标记也无法找到开始房间！");
+            }
+        }
+    }
 
     private Vector3 GetRoomCenterByID(int targetRoomID, Vector3 fallback)
     {

@@ -56,6 +56,9 @@ public class Bullet : MonoBehaviourPun
     private Rigidbody2D rb;
     private int ownerID = -1;
     private Vector2 direction;
+    
+    // 公共属性用于访问ownerID
+    public int OwnerID => ownerID;
     private float timeAlive = 0f;
     private PlayerStats ownerStats; // 射击者的PlayerStats引用
     
@@ -544,9 +547,10 @@ public class Bullet : MonoBehaviourPun
     {
         if (stream.IsWriting)
         {
-            // 发送位置、速度和时间戳
+            // 发送位置、速度、标量速度和时间戳
             stream.SendNext(transform.position);
             stream.SendNext(rb != null ? rb.velocity : Vector2.zero);
+            stream.SendNext(speed); // 新增：同步标量速度
             stream.SendNext(timeAlive);
         }
         else
@@ -554,6 +558,7 @@ public class Bullet : MonoBehaviourPun
             // 接收数据
             networkPosition = (Vector3)stream.ReceiveNext();
             networkVelocity = (Vector2)stream.ReceiveNext();
+            float networkSpeed = (float)stream.ReceiveNext(); // 新增：接收标量速度
             float networkTimeAlive = (float)stream.ReceiveNext();
             
             // 计算网络延迟
@@ -592,6 +597,13 @@ public class Bullet : MonoBehaviourPun
             if (rb != null)
             {
                 rb.velocity = networkVelocity;
+            }
+            
+            // 同步标量速度（重要：确保speed变量与实际速度一致）
+            if (Mathf.Abs(speed - networkSpeed) > 0.1f)
+            {
+                speed = networkSpeed;
+                Debug.Log($"[子弹网络] 同步速度: {speed}");
             }
             
             // 同步生命时间（防止子弹生命周期不同步）

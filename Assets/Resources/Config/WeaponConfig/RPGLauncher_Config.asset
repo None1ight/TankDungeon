@@ -21,7 +21,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 17aa90d23ab8da7409e9431cab2d9e73, type: 3}
   turretPrefab: {fileID: 0}
   weaponType: 4
-  bulletPrefab: {fileID: 3036572740431088269, guid: 4221dc95bd97f47699e7c885823db1db,
+  bulletPrefab: {fileID: 3036572740431088269, guid: 990d985c4e5d74f3e98ff45b85588da3,
     type: 3}
   bulletSpeed: 8
   bulletDamage: 120

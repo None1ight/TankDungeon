@@ -14,7 +14,7 @@ public class EnemyDropSystem : MonoBehaviourPun
     public float levelDropBonus = 0.02f; // 每级敌人额外增加的掉落率
     public float eliteDropMultiplier = 1.5f; // 精英敌人掉落率倍数
     public float bossDropMultiplier = 3f; // Boss掉落率倍数
-    public float upgradeDropChance = 0.7f; // 升级掉落相对于武器的几率
+    public float upgradeDropChance = 0f; // 升级掉落相对于武器的几率 [已禁用 - 设为0]
     
     [Header("武器掉落")]
     public float weaponDropWeight = 0.3f; // 武器掉落权重
@@ -22,7 +22,7 @@ public class EnemyDropSystem : MonoBehaviourPun
     
     [Header("掉落预制体")]
     public GameObject weaponDropPrefab; // 武器掉落预制体
-    public GameObject upgradeDropPrefab; // 升级掉落预制体
+    // public GameObject upgradeDropPrefab; // 升级掉落预制体 [已禁用]
     public GameObject coinDropPrefab; // 金币掉落预制体
     public GameObject healthDropPrefab; // 生命掉落预制体
     
@@ -274,8 +274,8 @@ public class EnemyDropSystem : MonoBehaviourPun
         
         if (dropData.shouldDropItem)
         {
-            // 决定掉落武器还是升级
-            dropData.isWeapon = Random.value > upgradeDropChance;
+            // 强制掉落武器
+            dropData.isWeapon = true;
             // itemID留空，让客户端根据类型和种子随机生成具体道具
             dropData.itemID = "";
         }
@@ -323,8 +323,8 @@ public class EnemyDropSystem : MonoBehaviourPun
             }
             else
             {
-                Debug.Log("[掉落RPC] 生成升级掉落物");
-                GenerateUpgradeDropLocal(dropPosition, enemyLevel, enemyType, isElite);
+                Debug.Log("[掉落RPC] 升级掉落已禁用，转为武器掉落");
+                GenerateWeaponDropLocal(dropPosition, enemyLevel, enemyType, isElite);
             }
         }
         
@@ -388,8 +388,8 @@ public class EnemyDropSystem : MonoBehaviourPun
     /// </summary>
     private void GenerateDropItem(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
     {
-        // 决定掉落武器还是升级配件
-        bool dropWeapon = Random.value > upgradeDropChance;
+        // 强制掉落武器
+        bool dropWeapon = true;
         
         if (dropWeapon)
         {
@@ -397,7 +397,8 @@ public class EnemyDropSystem : MonoBehaviourPun
         }
         else
         {
-            GenerateUpgradeDrop(position, enemyLevel, enemyType, isElite);
+            // 升级掉落已禁用，转为武器掉落
+            GenerateWeaponDrop(position, enemyLevel, enemyType, isElite);
         }
     }
     
@@ -475,86 +476,12 @@ public class EnemyDropSystem : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 生成升级掉落
+    /// 生成升级掉落 [已禁用功能]
     /// </summary>
     private void GenerateUpgradeDrop(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
     {
-        if (WeaponUpgradeSystem.Instance == null) return;
-        
-        // 筛选可升级的配件
-        List<UpgradeCandidate> possibleUpgrades = new List<UpgradeCandidate>();
-        
-        foreach (var weapon in WeaponUpgradeSystem.Instance.GetOwnedWeapons())
-        {
-            foreach (var upgrade in weapon.availableUpgrades)
-            {
-                // 只考虑未达到最大等级的升级配件
-                if (upgrade.upgradeLevel < upgrade.maxLevel && 
-                    (upgrade.source == UpgradeSource.EnemyDrop || 
-                    (upgrade.source == UpgradeSource.BossDrop && enemyType == NetworkEnemy.EnemyType.Boss)))
-                {
-                    float weight = upgrade.dropRate;
-                    
-                    // Boss敌人的升级掉落加成
-                    if (enemyType == NetworkEnemy.EnemyType.Boss && upgrade.source == UpgradeSource.BossDrop)
-                    {
-                        weight *= 3;
-                    }
-                    
-                    // 添加多次以增加权重
-                    for (int i = 0; i < Mathf.CeilToInt(weight * 100); i++)
-                    {
-                        possibleUpgrades.Add(new UpgradeCandidate { 
-                            weapon = weapon, 
-                            upgrade = upgrade 
-                        });
-                    }
-                }
-            }
-        }
-        
-        // 如果有可升级配件，随机选择一个
-        if (possibleUpgrades.Count > 0)
-        {
-            var selected = possibleUpgrades[Random.Range(0, possibleUpgrades.Count)];
-            
-            // 创建升级配件掉落物体
-            if (upgradeDropPrefab != null)
-            {
-                // 使用Photon网络实例化
-                object[] instantiateData = new object[] 
-                { 
-                    selected.weapon.weaponID,
-                    selected.upgrade.upgradeName,
-                    "upgrade"
-                };
-                
-                GameObject dropObj = PhotonNetwork.Instantiate(
-                    upgradeDropPrefab.name, 
-                    position, 
-                    Quaternion.identity,
-                    0,
-                    instantiateData
-                );
-                
-                // 记录调试信息
-                Debug.Log($"掉落升级: {selected.weapon.weaponName} - {selected.upgrade.upgradeName} 位置: {position}");
-            }
-            else
-            {
-                // 直接给予升级（备用方案）
-                selected.upgrade.upgradeLevel++;
-                selected.upgrade.isObtained = true;
-                Debug.Log($"直接升级(预制体缺失): {selected.weapon.weaponName} - {selected.upgrade.upgradeName} 等级: {selected.upgrade.upgradeLevel}");
-                
-                // 触发武器升级事件
-                WeaponUpgradeSystem.TriggerWeaponUpgradeEvent(selected.weapon.weaponID);
-            }
-        }
-        else if (showDropCalculations)
-        {
-            Debug.Log("没有可掉落的升级配件");
-        }
+        Debug.Log("[升级掉落] 功能已禁用，不生成升级配件掉落");
+        return;
     }
     
     /// <summary>
@@ -797,8 +724,8 @@ public class EnemyDropSystem : MonoBehaviourPun
     /// </summary>
     private void GenerateDropItemLocal(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
     {
-        // 决定掉落武器还是升级配件
-        bool dropWeapon = Random.value > upgradeDropChance;
+        // 强制掉落武器
+        bool dropWeapon = true;
         
         if (dropWeapon)
         {
@@ -806,7 +733,8 @@ public class EnemyDropSystem : MonoBehaviourPun
         }
         else
         {
-            GenerateUpgradeDropLocal(position, enemyLevel, enemyType, isElite);
+            // 升级掉落已禁用，转为武器掉落
+            GenerateWeaponDropLocal(position, enemyLevel, enemyType, isElite);
         }
     }
     
@@ -898,57 +826,12 @@ public class EnemyDropSystem : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 本地生成升级掉落
+    /// 本地生成升级掉落 [已禁用功能]
     /// </summary>
     private void GenerateUpgradeDropLocal(Vector3 position, int enemyLevel, NetworkEnemy.EnemyType enemyType, bool isElite)
     {
-        if (WeaponUpgradeSystem.Instance == null) return;
-        
-        if (upgradeDropPrefab == null)
-        {
-            upgradeDropPrefab = Resources.Load<GameObject>("Prefabs/DropItem/UpgradeDropItem");
-            if (upgradeDropPrefab == null)
-            {
-                Debug.LogError("[升级掉落生成] upgradeDropPrefab为空且无法从Resources加载！");
-                return;
-            }
-        }
-        
-        // 简化升级掉落逻辑，随机选择一个可用的升级
-        List<UpgradeCandidate> upgradeCandidates = new List<UpgradeCandidate>();
-        
-        // 从所有武器中随机选择升级
-        foreach (var weapon in WeaponUpgradeSystem.Instance.allWeapons)
-        {
-            if (weapon != null && weapon.availableUpgrades != null)
-            {
-                foreach (var upgrade in weapon.availableUpgrades)
-                {
-                    upgradeCandidates.Add(new UpgradeCandidate
-                    {
-                        weapon = weapon,
-                        upgrade = upgrade
-                    });
-                }
-            }
-        }
-        
-        if (upgradeCandidates.Count > 0)
-        {
-            UpgradeCandidate selected = upgradeCandidates[Random.Range(0, upgradeCandidates.Count)];
-            
-            // 本地实例化升级掉落物
-            GameObject dropObj = Instantiate(upgradeDropPrefab, position, Quaternion.identity);
-            
-            // 设置升级信息
-            UpgradeDropItem dropItem = dropObj.GetComponent<UpgradeDropItem>();
-            if (dropItem != null)
-            {
-                dropItem.SetUpgradeInfo(selected.weapon.weaponID, selected.upgrade.upgradeName);
-            }
-            
-            Debug.Log($"本地生成升级掉落: {selected.upgrade.upgradeName} 位置: {position}");
-        }
+        Debug.Log("[本地升级掉落] 功能已禁用，不生成升级配件掉落");
+        return;
     }
     
     /// <summary>

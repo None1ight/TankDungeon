@@ -61,7 +61,7 @@ public class DungeonMinimapSystem : MonoBehaviourPun
     private Coroutine panRoutine;
 
     // 相对偏移居中方案的跟踪字段
-    private int lastCenteredRoomId = -1;
+    private int lastCenteredRoomId = -999; // 使用特殊值表示未初始化
     private Vector2Int lastCenterGrid;
 
     private void OnEnable()
@@ -78,11 +78,26 @@ public class DungeonMinimapSystem : MonoBehaviourPun
     private void Update()
     {
         if (!initialized) return;
-        // 主动查询当前玩家所在房间，更新高亮
-        var current = DungeonManager.Instance?.currentPlayerRoom;
+        
+        // 主动查询当前玩家所在房间，更新高亮和容器位置
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        var current = dungeonManager?.currentPlayerRoom;
         if (current != null)
         {
-            HighlightCurrentRoom(current.roomID);
+            // 只在房间实际发生变化时才调用HandleRoomChanged，避免不必要的计算
+            if (current.roomID != lastCenteredRoomId)
+            {
+                Debug.Log($"DungeonMinimapSystem(Update): 检测到房间变化，从 {lastCenteredRoomId} 到 {current.roomID}");
+                HandleRoomChanged(current.roomID);
+            }
+        }
+        else
+        {
+            // 只在已初始化但没有当前房间时输出日志
+            if (lastCenteredRoomId != -999)
+            {
+                Debug.LogWarning("DungeonMinimapSystem(Update): DungeonManager.currentPlayerRoom 为空！");
+            }
         }
 
         // 兜底：按玩家位置探测
@@ -164,10 +179,40 @@ public class DungeonMinimapSystem : MonoBehaviourPun
             }
         }
 
-        var current = DungeonManager.Instance?.currentPlayerRoom;
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        var current = dungeonManager?.currentPlayerRoom;
+        
+        // 如果当前房间为空，尝试找到开始房间并设置
+        if (current == null && dungeonManager != null)
+        {
+            Debug.LogWarning("DungeonManager.currentPlayerRoom 为空，尝试查找开始房间");
+            
+            if (dungeonManager.allRooms != null)
+            {
+                foreach (var room in dungeonManager.allRooms)
+                {
+                    if (room != null && room.isStartRoom)
+                    {
+                        Debug.Log($"找到开始房间 {room.roomID}，设置为当前房间");
+                        dungeonManager.SetCurrentPlayerRoom(room);
+                        current = room;
+                        break;
+                    }
+                }
+            }
+        }
+        
         if (current != null)
         {
+            // 确保正确初始化当前房间，设置初始居中
+            // 使用一个不存在的房间ID来强制触发初始化，而不是-1
+            lastCenteredRoomId = -999; // 使用一个明确不存在的ID
             HandleRoomChanged(current.roomID);
+            Debug.Log($"地图系统初始化：设置初始房间为 {current.roomID} (是开始房间: {current.isStartRoom})");
+        }
+        else
+        {
+            Debug.LogWarning("地图系统初始化时，无法确定当前玩家房间");
         }
 
         initialized = true;
@@ -195,7 +240,12 @@ public class DungeonMinimapSystem : MonoBehaviourPun
             var col = dr.roomBoundary != null ? dr.roomBoundary : dr.GetComponent<Collider2D>();
             if (col != null && col.OverlapPoint(pos))
             {
-                HandleRoomChanged(dr.roomID);
+                // 只在检测到的房间与当前记录的不同时才更新
+                if (dr.roomID != lastCenteredRoomId)
+                {
+                    Debug.Log($"位置探测：检测到玩家在房间 {dr.roomID}，当前记录为 {lastCenteredRoomId}，触发更新");
+                    HandleRoomChanged(dr.roomID);
+                }
                 return;
             }
         }
@@ -297,12 +347,21 @@ public class DungeonMinimapSystem : MonoBehaviourPun
         }
     }
 
-    private void HandleRoomChanged(int newRoomId)
+    /// <summary>
+    /// 处理房间切换（公共方法，供外部调用）
+    /// </summary>
+    public void HandleRoomChanged(int newRoomId)
     {
-        if (newRoomId == lastCenteredRoomId) return;
+        Debug.Log($"DungeonMinimapSystem.HandleRoomChanged 被调用: 新房间ID={newRoomId}, 上次居中房间ID={lastCenteredRoomId}");
+        
+        if (newRoomId == lastCenteredRoomId) 
+        {
+            Debug.Log($"房间ID未变化，跳过处理");
+            return;
+        }
 
         // 标记状态：上一个房间->Explored，新房间->Current
-        if (lastCenteredRoomId != -1 && roomIdToIcon.TryGetValue(lastCenteredRoomId, out var lastIcon) && lastIcon != null)
+        if (lastCenteredRoomId != -999 && roomIdToIcon.TryGetValue(lastCenteredRoomId, out var lastIcon) && lastIcon != null)
         {
             lastIcon.SetState(MinimapRoomIcon.RoomState.Explored);
         }
@@ -314,13 +373,84 @@ public class DungeonMinimapSystem : MonoBehaviourPun
         // 计算相对偏移并平移容器
         if (roomIdToGrid.TryGetValue(newRoomId, out var newGrid))
         {
-            Vector2Int deltaGrid = newGrid - lastCenterGrid;
-            Vector2 offset = new Vector2(-deltaGrid.x * mapSpacing, -deltaGrid.y * mapSpacing);
-            Vector2 targetPos = roomsContainer.anchoredPosition + offset;
-            if (panRoutine != null) StopCoroutine(panRoutine);
-            panRoutine = StartCoroutine(PanRoutine(targetPos, panDuration));
+            // 如果是第一次设置房间（使用特殊的初始值），直接设置网格位置而不计算偏移
+            if (lastCenteredRoomId == -999)
+            {
+                Debug.Log($"首次设置房间 {newRoomId}，网格位置 {newGrid}");
+                lastCenterGrid = newGrid;
+                
+                // 开始房间特殊处理：如果开始房间不在地图中心，需要调整容器位置使其居中
+                if (roomsContainer != null && newGrid != Vector2Int.zero)
+                {
+                    Vector2 centeringOffset = new Vector2(-newGrid.x * mapSpacing, -newGrid.y * mapSpacing);
+                    roomsContainer.anchoredPosition = centeringOffset;
+                    Debug.Log($"开始房间 {newRoomId} 不在原点({newGrid})，调整容器位置到 {centeringOffset} 使其居中显示");
+                }
+                else
+                {
+                    Debug.Log($"开始房间 {newRoomId} 在原点，保持容器在初始位置");
+                }
+            }
+            else
+            {
+                // 额外的安全检查：确保lastCenterGrid已经正确初始化
+                // 检查条件修正：lastCenterGrid为零且不是有效的房间网格位置
+                bool isLastCenterGridValid = roomIdToGrid.ContainsValue(lastCenterGrid);
+                if (lastCenterGrid == Vector2Int.zero && !isLastCenterGridValid)
+                {
+                    Debug.LogWarning($"检测到lastCenterGrid({lastCenterGrid})未正确初始化，重新获取上一个房间的网格位置");
+                    if (roomIdToGrid.TryGetValue(lastCenteredRoomId, out var lastGrid))
+                    {
+                        lastCenterGrid = lastGrid;
+                        Debug.Log($"重新设置lastCenterGrid为 {lastGrid}");
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"无法找到房间 {lastCenteredRoomId} 的网格位置，使用当前房间位置作为起点");
+                        lastCenterGrid = newGrid;
+                        // 这种情况下不移动容器，避免错误的偏移
+                        Debug.Log($"设置lastCenterGrid为当前房间网格 {newGrid}，跳过偏移计算");
+                        lastCenteredRoomId = newRoomId;
+                        return;
+                    }
+                }
 
-            lastCenterGrid = newGrid;
+                Vector2Int deltaGrid = newGrid - lastCenterGrid;
+                Vector2 offset = new Vector2(-deltaGrid.x * mapSpacing, -deltaGrid.y * mapSpacing);
+                Vector2 currentPos = roomsContainer?.anchoredPosition ?? Vector2.zero;
+                Vector2 targetPos = currentPos + offset;
+                
+                Debug.Log($"地图容器位置更新: 当前网格={lastCenterGrid}, 新网格={newGrid}, 偏移={deltaGrid}");
+                Debug.Log($"容器位置: 当前={currentPos}, 目标={targetPos}, 偏移量={offset}");
+                
+                // 安全检查：防止异常的大偏移（超过合理范围的移动可能是计算错误）
+                float maxReasonableOffset = mapSpacing * 5f; // 最多允许5个房间距离的偏移
+                if (Mathf.Abs(offset.x) > maxReasonableOffset || Mathf.Abs(offset.y) > maxReasonableOffset)
+                {
+                    Debug.LogError($"检测到异常大的地图偏移量 {offset}，可能存在计算错误！");
+                    Debug.LogError($"房间切换：{lastCenteredRoomId}({lastCenterGrid}) → {newRoomId}({newGrid})");
+                    Debug.LogError($"跳过此次偏移，保持当前位置");
+                    lastCenterGrid = newGrid;
+                    lastCenteredRoomId = newRoomId;
+                    return;
+                }
+                
+                if (roomsContainer == null)
+                {
+                    Debug.LogError("roomsContainer 为空！无法更新地图容器位置");
+                }
+                else
+                {
+                    if (panRoutine != null) StopCoroutine(panRoutine);
+                    panRoutine = StartCoroutine(PanRoutine(targetPos, panDuration));
+                }
+
+                lastCenterGrid = newGrid;
+            }
+        }
+        else
+        {
+            Debug.LogError($"未找到房间ID {newRoomId} 对应的网格位置！");
         }
 
         lastCenteredRoomId = newRoomId;
@@ -329,9 +459,12 @@ public class DungeonMinimapSystem : MonoBehaviourPun
         UpdateVisibilityWindowCenteredAt(newRoomId);
     }
 
+    /// <summary>
+    /// 高亮当前房间（保留方法以兼容现有代码调用）
+    /// </summary>
     private void HighlightCurrentRoom(int roomId)
     {
-        // 此方法改为仅用于状态更新与相对偏移
+        // 直接调用HandleRoomChanged处理房间切换
         HandleRoomChanged(roomId);
     }
 
@@ -400,4 +533,455 @@ public class DungeonMinimapSystem : MonoBehaviourPun
             default: return Color.white;
         }
     }
+
+    /// <summary>
+    /// 强制更新地图到指定房间（用于传送等场景）
+    /// </summary>
+    /// <param name="roomID">目标房间ID</param>
+    public void ForceUpdateToRoom(int roomID)
+    {
+        Debug.Log($"地图系统：强制更新到房间 {roomID}");
+        
+        // 强制触发房间切换，无论当前状态如何
+        var oldCenteredRoomId = lastCenteredRoomId;
+        lastCenteredRoomId = -999; // 重置为未初始化状态，强制更新
+        HandleRoomChanged(roomID);
+        
+        Debug.Log($"地图系统：强制更新完成，从房间 {oldCenteredRoomId} 更新到房间 {roomID}");
+        
+        // 移除RPC同步：每个客户端的地图只跟踪自己的本地玩家
+        // 不再同步其他玩家的房间状态到本地地图
+    }
+    
+    // 移除RPC同步方法：每个客户端的地图现在独立跟踪自己的本地玩家
+    // 不再需要同步其他玩家的房间状态
+
+    #region 调试方法
+
+    /// <summary>
+    /// 测试房间切换功能
+    /// </summary>
+    [ContextMenu("测试房间切换功能")]
+    public void TestRoomSwitching()
+    {
+        Debug.Log("=== 测试地图系统房间切换功能 ===");
+        
+        var currentRoom = DungeonManager.Instance?.currentPlayerRoom;
+        Debug.Log($"当前玩家房间: {currentRoom?.roomID ?? -1}");
+        Debug.Log($"上次居中房间: {lastCenteredRoomId}");
+        Debug.Log($"地图容器位置: {roomsContainer?.anchoredPosition}");
+        
+        if (currentRoom != null)
+        {
+            Debug.Log($"强制切换到房间 {currentRoom.roomID}");
+            lastCenteredRoomId = -1; // 强制触发更新
+            HandleRoomChanged(currentRoom.roomID);
+        }
+        
+        Debug.Log("=== 测试完成 ===");
+    }
+
+    /// <summary>
+    /// 显示地图系统状态信息
+    /// </summary>
+    [ContextMenu("显示地图系统状态")]
+    public void ShowMapSystemStatus()
+    {
+        Debug.Log("=== 地图系统状态信息 ===");
+        Debug.Log($"已初始化: {initialized}");
+        Debug.Log($"房间容器: {(roomsContainer != null ? "存在" : "不存在")}");
+        Debug.Log($"房间图标数量: {roomIdToIcon.Count}");
+        Debug.Log($"连接线数量: {connectionVisuals.Count}");
+        Debug.Log($"当前居中房间ID: {lastCenteredRoomId}");
+        Debug.Log($"上次居中网格位置: {lastCenterGrid}");
+        
+        if (roomsContainer != null)
+        {
+            Debug.Log($"容器位置: {roomsContainer.anchoredPosition}");
+            Debug.Log($"容器锚点: {roomsContainer.anchorMin} - {roomsContainer.anchorMax}");
+        }
+        
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        var currentRoom = dungeonManager?.currentPlayerRoom;
+        Debug.Log($"DungeonManager当前房间: {currentRoom?.roomID ?? -1}");
+        
+        // 显示所有房间的网格位置
+        Debug.Log($"=== 房间网格位置映射 (共{roomIdToGrid.Count}个) ===");
+        foreach (var kv in roomIdToGrid)
+        {
+            Debug.Log($"房间 {kv.Key}: 网格位置 {kv.Value}");
+        }
+        
+        // 检查DungeonManager状态
+        if (dungeonManager != null)
+        {
+            Debug.Log($"DungeonManager存在，已注册房间数: {dungeonManager.allRooms?.Count ?? 0}");
+            if (DungeonManager.Instance == null)
+            {
+                Debug.LogWarning("DungeonManager存在于场景中，但Instance为空！可能存在单例初始化问题");
+            }
+        }
+        else
+        {
+            Debug.LogError("DungeonManager不存在！既没有Instance也没有在场景中找到");
+        }
+        
+        Debug.Log("=== 状态信息结束 ===");
+    }
+
+    /// <summary>
+    /// 测试传送后的地图同步功能
+    /// </summary>
+    [ContextMenu("测试传送地图同步")]
+    public void TestTeleportMapSync()
+    {
+        Debug.Log("=== 测试传送地图同步功能 ===");
+        
+        // 模拟传送到不同房间
+        foreach (var kv in roomIdToGrid)
+        {
+            int roomID = kv.Key;
+            if (roomID != lastCenteredRoomId)
+            {
+                Debug.Log($"模拟传送到房间 {roomID}");
+                ForceUpdateToRoom(roomID);
+                break;
+            }
+        }
+        
+        Debug.Log("=== 传送地图同步测试完成 ===");
+    }
+
+    /// <summary>
+    /// 重置地图状态（修复异常偏移）
+    /// </summary>
+    [ContextMenu("重置地图状态")]
+    public void ResetMapState()
+    {
+        Debug.Log("=== 重置地图状态 ===");
+        
+        // 停止所有动画
+        if (panRoutine != null)
+        {
+            StopCoroutine(panRoutine);
+            panRoutine = null;
+        }
+        
+        // 重置状态变量
+        lastCenteredRoomId = -999;
+        lastCenterGrid = Vector2Int.zero;
+        
+        // 重置容器位置到原点
+        if (roomsContainer != null)
+        {
+            roomsContainer.anchoredPosition = Vector2.zero;
+            Debug.Log("地图容器位置已重置到原点");
+        }
+        
+        // 重新检测当前房间
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        var current = dungeonManager?.currentPlayerRoom;
+        if (current != null)
+        {
+            Debug.Log($"重新设置当前房间: {current.roomID}");
+            
+            // 如果当前是开始房间，特殊处理
+            if (current.isStartRoom)
+            {
+                Debug.Log("当前是开始房间，进行特殊初始化");
+                lastCenteredRoomId = -999; // 强制触发首次设置逻辑
+            }
+            
+            HandleRoomChanged(current.roomID);
+        }
+        
+        Debug.Log("=== 地图状态重置完成 ===");
+    }
+
+    /// <summary>
+    /// 验证偏移计算（调试用）
+    /// </summary>
+    [ContextMenu("验证偏移计算")]
+    public void VerifyOffsetCalculation()
+    {
+        Debug.Log("=== 验证地图偏移计算 ===");
+        
+        Debug.Log($"当前状态:");
+        Debug.Log($"  lastCenteredRoomId: {lastCenteredRoomId}");
+        Debug.Log($"  lastCenterGrid: {lastCenterGrid}");
+        Debug.Log($"  容器位置: {roomsContainer?.anchoredPosition ?? Vector2.zero}");
+        Debug.Log($"  mapSpacing: {mapSpacing}");
+        
+        Debug.Log($"所有房间的网格位置:");
+        foreach (var kv in roomIdToGrid)
+        {
+            var isCurrentRoom = kv.Key == lastCenteredRoomId ? " [当前]" : "";
+            Debug.Log($"  房间 {kv.Key}: {kv.Value}{isCurrentRoom}");
+        }
+        
+        // 模拟从当前房间到相邻房间的偏移计算
+        if (lastCenteredRoomId != -999 && roomIdToGrid.Count > 1)
+        {
+            foreach (var kv in roomIdToGrid)
+            {
+                if (kv.Key != lastCenteredRoomId)
+                {
+                    var targetGrid = kv.Value;
+                    var deltaGrid = targetGrid - lastCenterGrid;
+                    var offset = new Vector2(-deltaGrid.x * mapSpacing, -deltaGrid.y * mapSpacing);
+                    
+                    Debug.Log($"模拟切换到房间 {kv.Key}:");
+                    Debug.Log($"  目标网格: {targetGrid}");
+                    Debug.Log($"  网格偏移: {deltaGrid}");
+                    Debug.Log($"  容器偏移: {offset}");
+                    break; // 只检查第一个不同的房间
+                }
+            }
+        }
+        
+        Debug.Log("=== 偏移计算验证完成 ===");
+    }
+
+    /// <summary>
+    /// 专门调试开始房间偏移问题
+    /// </summary>
+    [ContextMenu("调试开始房间偏移")]
+    public void DebugStartRoomOffset()
+    {
+        Debug.Log("=== 调试开始房间偏移问题 ===");
+        
+        // 找到开始房间
+        DungeonRoom startRoom = null;
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        if (dungeonManager?.allRooms != null)
+        {
+            foreach (var room in dungeonManager.allRooms)
+            {
+                if (room != null && room.isStartRoom)
+                {
+                    startRoom = room;
+                    break;
+                }
+            }
+        }
+        
+        if (startRoom != null)
+        {
+            Debug.Log($"找到开始房间: ID={startRoom.roomID}, 名称={startRoom.roomName}");
+            
+            if (roomIdToGrid.TryGetValue(startRoom.roomID, out var startGrid))
+            {
+                Debug.Log($"开始房间网格位置: {startGrid}");
+                
+                // 计算如果从开始房间切换到其他房间的偏移
+                foreach (var kv in roomIdToGrid)
+                {
+                    if (kv.Key != startRoom.roomID)
+                    {
+                        var targetGrid = kv.Value;
+                        var deltaGrid = targetGrid - startGrid;
+                        var offset = new Vector2(-deltaGrid.x * mapSpacing, -deltaGrid.y * mapSpacing);
+                        
+                        Debug.Log($"从开始房间({startRoom.roomID})到房间({kv.Key}):");
+                        Debug.Log($"  网格: {startGrid} → {targetGrid}");
+                        Debug.Log($"  偏移: {deltaGrid} → 容器偏移: {offset}");
+                        break; // 只显示第一个例子
+                    }
+                }
+            }
+            else
+            {
+                Debug.LogError($"开始房间 {startRoom.roomID} 没有网格位置记录！");
+            }
+        }
+        else
+        {
+            Debug.LogError("未找到开始房间！");
+        }
+        
+        Debug.Log($"当前系统状态:");
+        Debug.Log($"  lastCenteredRoomId: {lastCenteredRoomId}");
+        Debug.Log($"  lastCenterGrid: {lastCenterGrid}");
+        Debug.Log($"  容器当前位置: {roomsContainer?.anchoredPosition ?? Vector2.zero}");
+        
+        Debug.Log("=== 开始房间偏移调试完成 ===");
+    }
+
+    /// <summary>
+    /// 模拟从开始房间切换到其他房间
+    /// </summary>
+    [ContextMenu("模拟开始房间切换")]
+    public void SimulateStartRoomSwitch()
+    {
+        Debug.Log("=== 模拟开始房间切换 ===");
+        
+        // 先重置到开始房间状态
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        DungeonRoom startRoom = null;
+        
+        if (dungeonManager?.allRooms != null)
+        {
+            foreach (var room in dungeonManager.allRooms)
+            {
+                if (room != null && room.isStartRoom)
+                {
+                    startRoom = room;
+                    break;
+                }
+            }
+        }
+        
+        if (startRoom != null)
+        {
+            Debug.Log($"重置到开始房间状态: {startRoom.roomID}");
+            
+            // 重置状态
+            lastCenteredRoomId = -999;
+            lastCenterGrid = Vector2Int.zero;
+            if (roomsContainer != null)
+            {
+                roomsContainer.anchoredPosition = Vector2.zero;
+            }
+            
+            // 初始化开始房间
+            HandleRoomChanged(startRoom.roomID);
+            
+            // 等待一帧后切换到其他房间
+            StartCoroutine(SimulateDelayedSwitch());
+        }
+        else
+        {
+            Debug.LogError("未找到开始房间！");
+        }
+    }
+    
+    private System.Collections.IEnumerator SimulateDelayedSwitch()
+    {
+        yield return new WaitForSeconds(1f);
+        
+        // 找到第一个非开始房间
+        foreach (var kv in roomIdToGrid)
+        {
+            var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+            var room = dungeonManager?.GetRoomByID(kv.Key);
+            if (room != null && !room.isStartRoom)
+            {
+                Debug.Log($"模拟切换到房间 {kv.Key}");
+                HandleRoomChanged(kv.Key);
+                break;
+            }
+        }
+         }
+
+    /// <summary>
+    /// 测试返回开始房间的功能
+    /// </summary>
+    [ContextMenu("测试返回开始房间")]
+    public void TestReturnToStartRoom()
+    {
+        Debug.Log("=== 测试返回开始房间功能 ===");
+        
+        // 查找开始房间
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        DungeonRoom startRoom = null;
+        
+        if (dungeonManager?.allRooms != null)
+        {
+            foreach (var room in dungeonManager.allRooms)
+            {
+                if (room != null && room.isStartRoom)
+                {
+                    startRoom = room;
+                    break;
+                }
+            }
+        }
+        
+        if (startRoom != null)
+        {
+            Debug.Log($"找到开始房间: ID={startRoom.roomID}, 名称={startRoom.roomName}");
+            
+            // 验证房间ID是否正确
+            if (startRoom.roomID != 0)
+            {
+                Debug.LogError($"开始房间ID错误！当前ID={startRoom.roomID}，应该是0");
+            }
+            
+            // 强制更新到开始房间
+            Debug.Log("强制更新地图到开始房间...");
+            ForceUpdateToRoom(startRoom.roomID);
+            
+            // 同时更新DungeonManager
+            if (dungeonManager != null)
+            {
+                dungeonManager.SetCurrentPlayerRoom(startRoom);
+            }
+        }
+        else
+        {
+            Debug.LogError("未找到开始房间！尝试场景搜索...");
+            
+            // 尝试场景搜索
+            DungeonRoom[] allRooms = FindObjectsOfType<DungeonRoom>();
+            foreach (var room in allRooms)
+            {
+                if (room != null && room.isStartRoom)
+                {
+                    Debug.LogWarning($"场景中找到开始房间: {room.roomName}, ID={room.roomID}");
+                    ForceUpdateToRoom(room.roomID);
+                    break;
+                }
+            }
+        }
+        
+        Debug.Log("=== 测试返回开始房间完成 ===");
+    }
+
+    /// <summary>
+    /// 调试多人模式地图同步行为
+    /// </summary>
+    [ContextMenu("调试多人模式地图行为")]
+    public void DebugMultiplayerMapBehavior()
+    {
+        Debug.Log("=== 调试多人模式地图行为 ===");
+        
+        Debug.Log($"当前网络状态: 连接={PhotonNetwork.IsConnected}, 房间内={PhotonNetwork.InRoom}");
+        Debug.Log($"当前地图状态: lastCenteredRoomId={lastCenteredRoomId}");
+        
+        var dungeonManager = DungeonManager.Instance ?? FindObjectOfType<DungeonManager>();
+        if (dungeonManager != null)
+        {
+            var currentRoom = dungeonManager.currentPlayerRoom;
+            Debug.Log($"DungeonManager当前房间: {currentRoom?.roomID ?? -1} ({currentRoom?.roomName ?? "无"})");
+        }
+        
+        // 检查场景中的所有玩家
+        var allPlayers = FindObjectsOfType<PlayerController>();
+        Debug.Log($"场景中玩家数量: {allPlayers.Length}");
+        
+        foreach (var player in allPlayers)
+        {
+            if (player != null)
+            {
+                var photonView = player.GetComponent<PhotonView>();
+                bool isLocal = photonView != null ? photonView.IsMine : true;
+                Debug.Log($"玩家: {player.name}, 是本地玩家: {isLocal}, PhotonViewID: {photonView?.ViewID ?? -1}");
+            }
+        }
+        
+        // 检查本地玩家
+        var localPlayer = GameManager.Instance?.GetLocalPlayer();
+        if (localPlayer != null)
+        {
+            Debug.Log($"GameManager本地玩家: {localPlayer.name}");
+        }
+        else
+        {
+            Debug.LogWarning("GameManager未找到本地玩家");
+        }
+        
+        Debug.Log("=== 多人模式地图行为调试完成 ===");
+    }
+
+    #endregion
 } 

@@ -24,12 +24,12 @@ MonoBehaviour:
   bulletPrefab: {fileID: 3036572740431088269, guid: cf9b539cc1e0d4a3393c00ae7335397c,
     type: 3}
   bulletSpeed: 25
-  bulletDamage: 15
-  fireRate: 0.083
+  bulletDamage: 5
+  fireRate: 0.2
   maxAmmo: 100
-  reloadTime: 4
+  reloadTime: 6
   moveSpeedMultiplier: 0.6
-  aimingSpeedMultiplier: 0.3
+  aimingSpeedMultiplier: 0.2
   canBounce: 0
   maxBounces: 0
   canPenetrate: 0

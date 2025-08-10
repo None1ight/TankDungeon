@@ -1163,4 +1163,51 @@ public class GameManager : MonoBehaviourPun
         OnLevelChanged?.Invoke(level);
     }
 
+    /// <summary>
+    /// 通过GameManager发送箱子销毁的全局RPC
+    /// </summary>
+    public void DestroyBoxAtPosition(Vector3 position)
+    {
+        if (PhotonNetwork.IsConnected && PhotonNetwork.InRoom && photonView != null && photonView.ViewID != 0)
+        {
+            Debug.Log($"[GameManager] 🚀 发送全局箱子销毁RPC - 位置: {position}");
+            try
+            {
+                photonView.RPC("DestroyBoxAtPositionRPC", RpcTarget.Others, 
+                    position.x, position.y, position.z);
+                Debug.Log("[GameManager] ✅ 全局RPC发送成功");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[GameManager] ❌ 全局RPC发送失败: {e.Message}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[GameManager] ⚠️ 无法发送全局RPC，PhotonView无效");
+        }
+    }
+
+    /// <summary>
+    /// 客户端接收箱子销毁位置的全局RPC
+    /// </summary>
+    [PunRPC]
+    private void DestroyBoxAtPositionRPC(float x, float y, float z)
+    {
+        Vector3 targetPosition = new Vector3(x, y, z);
+        Debug.Log($"[GameManager] ✅ 客户端收到箱子销毁全局RPC - 位置: {targetPosition}");
+        
+        // 查找该位置附近的箱子并销毁
+        DestructibleCrate[] allCrates = FindObjectsOfType<DestructibleCrate>();
+        foreach (var crate in allCrates)
+        {
+            if (Vector3.Distance(crate.transform.position, targetPosition) < 0.1f && !crate.isDestroyed)
+            {
+                Debug.Log($"[GameManager] 🎯 找到匹配位置的箱子: {crate.name}");
+                crate.ClientReceiveDestroyCommand();
+                break;
+            }
+        }
+    }
+
 } 

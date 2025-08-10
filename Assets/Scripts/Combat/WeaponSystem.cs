@@ -341,17 +341,17 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
-    /// 开火
+    /// 开火 - 简化版本
     /// </summary>
     public void Fire(Vector3 firePosition, Vector2 direction, int shooterID)
     {
         try
-    {
-        if (!CanFire()) return;
-        
-        var weapon = CurrentWeapon;
-        string weaponID = CurrentWeaponID;
+        {
+            if (!CanFire()) return;
             
+            var weapon = CurrentWeapon;
+            string weaponID = CurrentWeaponID;
+                
             if (weapon == null)
             {
                 Debug.LogError("当前武器为空，无法开火");
@@ -370,26 +370,26 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
                 return;
             }
         
-        // 使用增强子弹系统创建子弹
-        GameObject bullet = CreateEnhancedBulletInternal(firePosition, direction, weapon, shooterID);
-        
-        if (bullet == null)
-        {
-            Debug.LogError($"武器 {weapon.weaponName} 创建子弹失败");
-            return;
-        }
-        
+            // 🔥 简化：统一的子弹创建方法
+            GameObject bullet = CreateBullet(firePosition, direction, weapon, shooterID);
+            
+            if (bullet == null)
+            {
+                Debug.LogError($"武器 {weapon.weaponName} 创建子弹失败");
+                return;
+            }
+            
             // 安全地消耗弹药
             if (weaponAmmoCount.ContainsKey(weaponID))
             {
-        weaponAmmoCount[weaponID]--;
+                weaponAmmoCount[weaponID]--;
             }
             else
             {
                 Debug.LogError($"武器 {weaponID} 的弹药数据不存在");
                 return;
             }
-            
+                
             // 计算最终射速（包含道具加成）
             float baseFireRate = weapon.GetCurrentFireRate();
             if (playerStats != null)
@@ -398,7 +398,112 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
             }
             nextFireTime = Time.time + baseFireRate;
         
-        // 播放效果
+            // 播放效果
+            PlayWeaponEffects(weapon, firePosition);
+
+            // 检查是否需要自动装弹
+            if (weaponAmmoCount.ContainsKey(weaponID) && weaponAmmoCount[weaponID] <= 0)
+            {
+                StartReload();
+            }
+            
+            Debug.Log($"发射: {weapon.weaponName}, 剩余弹药: {(weaponAmmoCount.ContainsKey(weaponID) ? weaponAmmoCount[weaponID] : 0)}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"武器开火时发生错误: {e.Message}\n堆栈跟踪: {e.StackTrace}");
+        }
+    }
+    
+    /// <summary>
+    /// 🔥 统一的子弹创建方法 - 简化版本
+    /// </summary>
+    private GameObject CreateBullet(Vector3 firePosition, Vector2 direction, WeaponData weapon, int shooterID)
+    {
+        // 计算子弹属性（包含道具加成）
+        float baseBulletSpeed = weapon.GetCurrentSpeed();
+        float baseDamage = weapon.GetCurrentDamage();
+        
+        // 应用PlayerStats道具加成
+        if (playerStats != null)
+        {
+            baseBulletSpeed = playerStats.GetFinalBulletSpeed(baseBulletSpeed);
+            baseDamage = playerStats.GetFinalDamage(baseDamage);
+        }
+        
+        // 🔥 简化决策：只检查是否有增强系统
+        var enhancements = GetComponent<WeaponSystemEnhancements>();
+        bool useEnhancedSystem = (enhancements != null && enhancements.IsAmmoModificationEnabled());
+        
+        GameObject bullet = null;
+        
+        if (useEnhancedSystem)
+        {
+            // 使用增强系统创建子弹
+            bullet = enhancements.CreateEnhancedBullet(firePosition, Quaternion.identity, baseDamage, shooterID, weapon.weaponID, baseBulletSpeed);
+            if (bullet != null)
+            {
+                SetBulletDirection(bullet, direction);
+                Debug.Log($"[增强子弹] 创建成功: {weapon.weaponName}");
+                return bullet;
+            }
+        }
+        
+        // 降级到普通子弹创建
+        bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
+        InitializeNormalBullet(bullet, weapon, baseBulletSpeed, baseDamage, shooterID, direction);
+        Debug.Log($"[普通子弹] 创建成功: {weapon.weaponName}");
+        
+        return bullet;
+    }
+    
+    /// <summary>
+    /// 初始化普通子弹
+    /// </summary>
+    private void InitializeNormalBullet(GameObject bullet, WeaponData weapon, float speed, float damage, int shooterID, Vector2 direction)
+    {
+        Bullet bulletScript = bullet.GetComponent<Bullet>();
+        if (bulletScript != null)
+        {
+            bulletScript.Initialize(speed, damage, shooterID);
+            bulletScript.SetBulletProperties(
+                weapon.GetCurrentCanBounce(),
+                weapon.GetCurrentMaxBounces(),
+                weapon.GetCurrentCanPenetrate(),
+                weapon.GetCurrentMaxPenetrations(),
+                weapon.GetCurrentBulletLifetime(),
+                weapon.destroyOnWallHit
+            );
+            bulletScript.SetDirection(direction);
+        }
+    }
+    
+    /// <summary>
+    /// 设置子弹方向（统一方法）
+    /// </summary>
+    private void SetBulletDirection(GameObject bullet, Vector2 direction)
+    {
+        // 检查增强子弹
+        EnhancedBullet enhancedScript = bullet.GetComponent<EnhancedBullet>();
+        if (enhancedScript != null)
+        {
+            enhancedScript.SetDirection(direction);
+            return;
+        }
+        
+        // 检查普通子弹
+        Bullet bulletScript = bullet.GetComponent<Bullet>();
+        if (bulletScript != null)
+        {
+            bulletScript.SetDirection(direction);
+        }
+    }
+    
+    /// <summary>
+    /// 播放武器效果
+    /// </summary>
+    private void PlayWeaponEffects(WeaponData weapon, Vector3 firePosition)
+    {
         if (weapon.muzzleFlash != null)
         {
             Instantiate(weapon.muzzleFlash, firePosition, Quaternion.identity);
@@ -407,19 +512,6 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
         if (weapon.shootSound != null)
         {
             AudioManager.Instance?.PlaySound(weapon.shootSound.name);
-        }
-
-        // 检查是否需要自动装弹
-            if (weaponAmmoCount.ContainsKey(weaponID) && weaponAmmoCount[weaponID] <= 0)
-        {
-            StartReload();
-        }
-        
-            Debug.Log($"发射: {weapon.weaponName}, 剩余弹药: {(weaponAmmoCount.ContainsKey(weaponID) ? weaponAmmoCount[weaponID] : 0)}");
-        }
-        catch (System.Exception e)
-        {
-            Debug.LogError($"武器开火时发生错误: {e.Message}\n堆栈跟踪: {e.StackTrace}");
         }
     }
     
@@ -748,82 +840,6 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
         }
     }
     #endregion
-    
-    /// <summary>
-    /// 创建增强子弹（内部方法）
-    /// </summary>
-    private GameObject CreateEnhancedBulletInternal(Vector3 firePosition, Vector2 direction, WeaponData weapon, int shooterID)
-    {
-        // 获取基础属性
-        float baseBulletSpeed = weapon.GetCurrentSpeed();
-        float baseDamage = weapon.GetCurrentDamage();
-        
-        // 应用PlayerStats道具加成
-        if (playerStats != null)
-        {
-            baseBulletSpeed = playerStats.GetFinalBulletSpeed(baseBulletSpeed);
-            baseDamage = playerStats.GetFinalDamage(baseDamage);
-        }
-        
-        // 尝试使用WeaponSystemEnhancements创建增强子弹
-        var enhancements = GetComponent<WeaponSystemEnhancements>();
-        if (enhancements != null)
-        {
-            GameObject enhancedBullet = enhancements.CreateEnhancedBullet(firePosition, Quaternion.identity, baseDamage, shooterID);
-            if (enhancedBullet != null)
-            {
-                // 检查是否是增强子弹
-                EnhancedBullet enhancedScript = enhancedBullet.GetComponent<EnhancedBullet>();
-                if (enhancedScript != null)
-                {
-                    enhancedScript.SetDirection(direction);
-                    Debug.Log($"[增强子弹] 创建增强子弹: {weapon.weaponName}");
-                    return enhancedBullet;
-                }
-                
-                // 普通子弹处理
-                Bullet bulletScript = enhancedBullet.GetComponent<Bullet>();
-                if (bulletScript != null)
-                {
-                    bulletScript.Initialize(baseBulletSpeed, baseDamage, shooterID);
-                    bulletScript.SetBulletProperties(
-                        weapon.GetCurrentCanBounce(),
-                        weapon.GetCurrentMaxBounces(),
-                        weapon.GetCurrentCanPenetrate(),
-                        weapon.GetCurrentMaxPenetrations(),
-                        weapon.GetCurrentBulletLifetime(),
-                        weapon.destroyOnWallHit
-                    );
-                    bulletScript.SetDirection(direction);
-                    Debug.Log($"[普通子弹] 通过增强系统创建: {weapon.weaponName}");
-                    return enhancedBullet;
-                }
-            }
-        }
-        
-        // 降级到直接创建普通子弹
-        GameObject bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
-        Bullet fallbackScript = bullet.GetComponent<Bullet>();
-        if (fallbackScript != null)
-        {
-            fallbackScript.Initialize(baseBulletSpeed, baseDamage, shooterID);
-            fallbackScript.SetBulletProperties(
-                weapon.GetCurrentCanBounce(),
-                weapon.GetCurrentMaxBounces(),
-                weapon.GetCurrentCanPenetrate(),
-                weapon.GetCurrentMaxPenetrations(),
-                weapon.GetCurrentBulletLifetime(),
-                weapon.destroyOnWallHit
-            );
-            fallbackScript.SetDirection(direction);
-            Debug.Log($"[降级子弹] 直接创建普通子弹: {weapon.weaponName}");
-            return bullet;
-        }
-        
-        Debug.LogError($"无法创建子弹: {weapon.weaponName}");
-        if (bullet != null) Destroy(bullet);
-        return null;
-    }
     
     /// <summary>
     /// 获取最终弹药容量（包含道具加成）

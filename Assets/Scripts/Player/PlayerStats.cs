@@ -776,6 +776,12 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         {
             AudioManager.Instance.PlayRandomTakeDamageSound();
         }
+        
+        // 🔥 添加打击感效果 - 屏幕闪红和摄像机震动
+        if (HitFeedback.Instance != null)
+        {
+            HitFeedback.Instance.Hit(damage);
+        }
     }
     
     /// <summary>

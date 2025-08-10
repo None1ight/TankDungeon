@@ -158,46 +158,37 @@ public class ItemEffect
 }
 
 /// <summary>
-/// 道具效果类型枚举
+/// 道具效果类型枚举 - 已清理未实现的效果
 /// </summary>
 public enum ItemEffectType
 {
-    // 基础属性
+    // 基础属性（已实现）
     MaxHealth,          // 最大生命值
     HealthRegen,        // 生命回复
     MoveSpeed,          // 移动速度
+    DamageReduction,    // 伤害减免
     
-    // 武器属性
+    // 武器属性（已实现）
     Damage,             // 伤害
     FireRate,           // 射速
     BulletSpeed,        // 子弹速度
     AmmoCapacity,       // 弹药容量
     ReloadSpeed,        // 装弹速度
     
-    // 特殊效果
+    // 战斗效果（已实现）
     CriticalChance,     // 暴击率
     CriticalDamage,     // 暴击伤害
-    PierceChance,       // 穿透概率
-    BounceCount,        // 弹跳次数
-    ExplosionRadius,    // 爆炸半径
     
-    // 经济属性
+    // 经济属性（已实现）
     CoinMultiplier,     // 金币倍数
     DropRateBonus,      // 掉落率加成
     ShopDiscount,       // 商店折扣
     
-    // 基础道具效果 (新增)
+    // 立即效果（已实现）
     InstantCoin,        // 立即获得金币
     InstantHealth,      // 立即恢复生命
-    DamageReduction,    // 伤害减免
-    RotationSpeed,      // 旋转速度
     
-    // 召唤物相关 (新增)
-    DroneCount,         // 浮游炮数量
-    DroneAttackRate,    // 浮游炮攻击频率
-    DroneSlowEffect,    // 浮游炮减速效果
-    
-    // 弹药改造相关 (新增)
+    // 弹药改造（已在BulletModifierSystem中实现）
     PierceCount,        // 穿透次数
     PierceDamageDecay,  // 穿透伤害衰减
     SplitCount,         // 分裂数量
@@ -206,18 +197,10 @@ public enum ItemEffectType
     SlowEffect,         // 减速效果
     FreezeChance,       // 冻结概率
     FreezeDuration,     // 冻结持续时间
+    RotationSpeed,      // 旋转速度
     
-    // 被动效果相关 (新增)
-    ChargeupDamage,     // 预热伤害加成
-    ChargeupDuration,   // 预热持续时间
-    FireRingDamage,     // 火环伤害
-    FireRingThreshold,  // 火环触发阈值
-    AfterimageTime,     // 残影持续时间
-    HatredMultiplier,   // 仇恨值倍数
-    CritPerDrone,       // 每个浮游炮的暴击率加成
-    
-    // 陷阱相关 (新增)
-    TrapSpawnChance,    // 陷阱生成概率
-    TrapStunDuration,   // 陷阱眩晕时间
-    TrapDamage          // 陷阱伤害
+    // 简单战斗效果（容易实现）
+    BounceCount,        // 弹跳次数
+    ExplosionRadius,    // 爆炸半径
+    PierceChance,       // 穿透概率
 } 

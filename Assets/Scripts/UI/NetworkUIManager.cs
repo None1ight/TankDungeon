@@ -299,6 +299,13 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log($"加入房间成功: {PhotonNetwork.CurrentRoom.Name}");
         UpdateRoomStatus($"已加入房间: {PhotonNetwork.CurrentRoom.Name}");
+        
+        // 新增：同步房间名字给所有玩家
+        if (roomShowNameText != null)
+        {
+            roomShowNameText.text = PhotonNetwork.CurrentRoom.Name;
+        }
+        
         ShowGamePanel();
         UpdatePlayerList();
         UpdateStartGameButton();

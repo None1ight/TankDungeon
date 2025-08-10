@@ -137,6 +137,16 @@ MonoBehaviour:
   - FireBulletWithFullDataRPC
   - RPC_StartWaitingForOthers
   - ValidateBulletPropertiesRPC
+  - SyncRoomUpdate
+  - FireWeaponByIDRPC
+  - SyncMapToRoom
+  - DestroyBoxAtPositionRPC
+  - TestRPC
+  - FireBurstRPC
+  - StartContinuousFireRPC
+  - StopContinuousFireRPC
+  - FireSingleBulletRPC
+  - AuthoritativeFireRPC
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1

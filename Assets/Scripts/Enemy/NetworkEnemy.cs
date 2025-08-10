@@ -698,7 +698,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     {
         if (useAnimator)
         {
-            StartCoroutine(PerformAnimationBasedAttack("BasicAttack", attackRange, attackDamage, 0.5f));
+            StartCoroutine(DelayedAttack("BasicAttack", attackRange, attackDamage, 0.4f));
         }
         else
         {
@@ -718,7 +718,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
 
         if (useAnimator)
         {
-            StartCoroutine(PerformAnimationBasedAttack("FastAttack", fastAttackRange, fastAttackDamage, 0.3f));
+            StartCoroutine(DelayedAttack("FastAttack", fastAttackRange, fastAttackDamage, 0.4f));
         }
         else
         {
@@ -737,7 +737,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
 
         if (useAnimator)
         {
-            StartCoroutine(PerformAnimationBasedAttack("TankAttack", tankAttackRange, tankAttackDamage, 0.7f));
+            StartCoroutine(DelayedAttack("TankAttack", tankAttackRange, tankAttackDamage, 0.4f));
         }
         else
         {
@@ -834,6 +834,28 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             Vector2 direction = (targetPlayer.position - transform.position).normalized;
             CreateProjectile(direction);
         }
+    }
+
+    /// <summary>
+    /// 简单的延迟攻击系统
+    /// </summary>
+    protected virtual IEnumerator DelayedAttack(string attackType, float range, float damage, float delayTime)
+    {
+        Debug.Log($"开始延迟攻击: {attackType}, 延迟: {delayTime}秒");
+        
+        // 攻击期间停止移动
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+        }
+        
+        // 等待延迟时间
+        yield return new WaitForSeconds(delayTime);
+        
+        // 创建攻击触发器
+        CreateInstantAttackTrigger(attackType, range, damage);
+        
+        Debug.Log($"延迟攻击执行完成: {attackType}");
     }
 
     /// <summary>

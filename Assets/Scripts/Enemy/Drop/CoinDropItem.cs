@@ -43,6 +43,8 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
     private float autoPickupDelay = 0.5f;
     private bool canBePickedUp = true;
 
+    // 散布种子
+    private int scatterSeed;
 
 
     private void Awake()
@@ -71,12 +73,21 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
 
     private void Start()
     {
-
-
         // 尝试从Photon实例化数据中获取信息（网络模式）
-        if (photonView != null && photonView.InstantiationData != null && photonView.InstantiationData.Length > 1)
+        if (photonView != null && photonView.InstantiationData != null && photonView.InstantiationData.Length >= 2)
         {
             coinAmount = (int)photonView.InstantiationData[0];
+            // 获取散布种子（新增）
+            scatterSeed = (int)photonView.InstantiationData[1];
+            Debug.Log($"[金币初始化] 从网络数据获取：金币数量={coinAmount}, 散布种子={scatterSeed}");
+            UpdateVisual();
+        }
+        else if (photonView != null && photonView.InstantiationData != null && photonView.InstantiationData.Length >= 1)
+        {
+            // 兼容旧版本，只有金币数量
+            coinAmount = (int)photonView.InstantiationData[0];
+            scatterSeed = GetFallbackSeed(); // 生成备用种子
+            Debug.Log($"[金币初始化] 从网络数据获取（兼容模式）：金币数量={coinAmount}, 备用种子={scatterSeed}");
             UpdateVisual();
         }
 
@@ -87,11 +98,8 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
             Destroy(effect, 1f);
         }
 
-        // 初始弹射运动（网络模式需要检查权限，本地模式直接执行）
-        if (photonView == null || photonView.IsMine)
-        {
-            ApplyInitialForce();
-        }
+        // 修复：所有客户端都执行散布效果，确保视觉一致性
+        ApplyInitialForce();
     }
 
     /// <summary>
@@ -102,16 +110,59 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
         Rigidbody2D rb = GetComponent<Rigidbody2D>();
         if (rb != null)
         {
+            // 使用网络同步的随机种子确保所有客户端散布效果一致
+            int randomSeed = GetNetworkSyncedSeed();
+            Random.InitState(randomSeed);
+            
             // 随机方向弹射
             float angle = Random.Range(0f, 360f) * Mathf.Deg2Rad;
             Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
             float force = Random.Range(1f, 3f);
 
             rb.AddForce(direction * force, ForceMode2D.Impulse);
+            
+            Debug.Log($"[金币散布] 应用散布效果 - 种子: {randomSeed}, 角度: {angle * Mathf.Rad2Deg:F1}°, 力度: {force:F2}");
 
             // 2秒后停止物理运动，转为浮动效果
             StartCoroutine(DisablePhysicsAfterDelay());
         }
+    }
+    
+    /// <summary>
+    /// 获取网络同步的随机种子
+    /// </summary>
+    private int GetNetworkSyncedSeed()
+    {
+        // 如果有传递的散布种子，优先使用
+        if (scatterSeed != 0)
+        {
+            return scatterSeed;
+        }
+        
+        // 备用方案：基于位置和ViewID生成一致的随机种子
+        return GetFallbackSeed();
+    }
+    
+    /// <summary>
+    /// 获取备用随机种子
+    /// </summary>
+    private int GetFallbackSeed()
+    {
+        Vector3 pos = transform.position;
+        int seed = Mathf.RoundToInt(pos.x * 1000) + Mathf.RoundToInt(pos.y * 1000);
+        
+        // 如果是网络对象，添加ViewID确保唯一性
+        if (photonView != null && photonView.ViewID != 0)
+        {
+            seed += photonView.ViewID;
+        }
+        else
+        {
+            // 本地对象使用时间戳
+            seed += Mathf.RoundToInt(Time.time * 100);
+        }
+        
+        return seed;
     }
 
     /// <summary>

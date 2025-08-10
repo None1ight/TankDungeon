@@ -43,6 +43,10 @@ public partial class UIManager :MonoBehaviour{
     public GameObject waitingForHostPanel;
     public Text waitingStatusText;
     
+    [Header("传送门触发按钮")]
+    [Tooltip("外部传送门触发按钮，用于显示下一关选择面板")]
+    public Button openNextLvPanelButton;
+    
     [Header("设置UI")]
     public GameObject settingsPanel;
     public Slider masterVolumeSlider;

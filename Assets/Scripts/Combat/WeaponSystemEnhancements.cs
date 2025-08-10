@@ -117,10 +117,25 @@ public class WeaponSystemEnhancements : MonoBehaviour
     /// </summary>
     public GameObject CreateEnhancedBullet(Vector3 position, Quaternion rotation, float damage, int ownerID, string weaponID)
     {
+        // 获取子弹速度（从weaponSystem获取，但这里没有道具加成）
+        float bulletSpeed = GetBulletSpeedFromWeapon(weaponID);
+        return CreateEnhancedBullet(position, rotation, damage, ownerID, weaponID, bulletSpeed);
+    }
+    
+    /// <summary>
+    /// 创建增强子弹，支持传入武器ID和预计算的速度（包含道具加成）
+    /// </summary>
+    public GameObject CreateEnhancedBullet(Vector3 position, Quaternion rotation, float damage, int ownerID, string weaponID, float bulletSpeed)
+    {
         // 如果没有指定武器ID，从当前武器获取
         if (string.IsNullOrEmpty(weaponID))
         {
             weaponID = weaponSystem?.CurrentWeaponID;
+            Debug.LogWarning($"[武器增强] 没有指定weaponID，使用当前武器: {weaponID}");
+        }
+        else
+        {
+            Debug.Log($"[武器增强] 使用指定的weaponID: {weaponID}, 速度: {bulletSpeed}");
         }
         
         // 获取应该使用的子弹预制体
@@ -135,8 +150,8 @@ public class WeaponSystemEnhancements : MonoBehaviour
         // 创建子弹实例
         GameObject bulletObj = Instantiate(bulletPrefab, position, rotation);
         
-        // 初始化子弹
-        InitializeBullet(bulletObj, damage, ownerID, weaponID);
+        // 初始化子弹（传入预计算的速度）
+        InitializeBullet(bulletObj, damage, ownerID, weaponID, bulletSpeed);
         
         return bulletObj;
     }
@@ -218,6 +233,16 @@ public class WeaponSystemEnhancements : MonoBehaviour
     /// </summary>
     private void InitializeBullet(GameObject bulletObj, float damage, int ownerID, string weaponID)
     {
+        // 从武器配置获取基础速度（没有道具加成）
+        float bulletSpeed = GetBulletSpeedFromWeapon(weaponID);
+        InitializeBullet(bulletObj, damage, ownerID, weaponID, bulletSpeed);
+    }
+    
+    /// <summary>
+    /// 初始化子弹（使用预计算的速度，包含道具加成）
+    /// </summary>
+    private void InitializeBullet(GameObject bulletObj, float damage, int ownerID, string weaponID, float bulletSpeed)
+    {
         // 检查是否是增强子弹
         EnhancedBullet enhancedBullet = bulletObj.GetComponent<EnhancedBullet>();
         if (enhancedBullet != null)
@@ -225,19 +250,16 @@ public class WeaponSystemEnhancements : MonoBehaviour
             // 获取玩家的弹药改造修改器
             var modifiers = BulletModifierSystem.GetPlayerBulletModifiers();
             
-            // 从武器配置获取速度
-            float bulletSpeed = GetBulletSpeedFromWeapon(weaponID);
-            
             // 初始化增强子弹
             enhancedBullet.InitializeEnhanced(damage, ownerID, modifiers);
             
-            // 设置子弹速度
+            // 设置子弹速度（使用传入的预计算速度，包含道具加成）
             if (bulletSpeed > 0)
             {
                 enhancedBullet.speed = bulletSpeed;
             }
             
-            Debug.Log($"[增强子弹] 武器 {weaponID} 创建增强子弹 - 分裂: {modifiers.splitCount}, 穿透: {modifiers.pierceCount}, 减速: {modifiers.slowEffect:P0}");
+            Debug.Log($"[增强子弹] 武器 {weaponID} 创建增强子弹 - 速度: {bulletSpeed}, 分裂: {modifiers.splitCount}, 穿透: {modifiers.pierceCount}, 减速: {modifiers.slowEffect:P0}");
         }
         else
         {
@@ -245,7 +267,6 @@ public class WeaponSystemEnhancements : MonoBehaviour
             Bullet normalBullet = bulletObj.GetComponent<Bullet>();
             if (normalBullet != null)
             {
-                float bulletSpeed = GetBulletSpeedFromWeapon(weaponID);
                 normalBullet.Initialize(bulletSpeed > 0 ? bulletSpeed : 10f, damage, ownerID);
                 Debug.Log($"[普通子弹] 武器 {weaponID} 创建普通子弹，速度: {bulletSpeed}, 伤害: {damage}");
             }

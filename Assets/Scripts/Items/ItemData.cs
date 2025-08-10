@@ -172,29 +172,41 @@ public class ItemData
     {
         switch (effectType)
         {
+            // 基础属性
             case ItemEffectType.MaxHealth: return "最大生命值";
             case ItemEffectType.HealthRegen: return "生命回复";
             case ItemEffectType.MoveSpeed: return "移动速度";
+            case ItemEffectType.DamageReduction: return "伤害减免";
+            
+            // 武器属性  
             case ItemEffectType.Damage: return "伤害";
             case ItemEffectType.FireRate: return "射速";
             case ItemEffectType.BulletSpeed: return "子弹速度";
             case ItemEffectType.AmmoCapacity: return "弹药容量";
             case ItemEffectType.ReloadSpeed: return "装弹速度";
+            
+            // 战斗效果
             case ItemEffectType.CriticalChance: return "暴击率";
             case ItemEffectType.CriticalDamage: return "暴击伤害";
             case ItemEffectType.PierceChance: return "穿透概率";
             case ItemEffectType.BounceCount: return "弹跳次数";
             case ItemEffectType.ExplosionRadius: return "爆炸半径";
+            
+            // 经济属性
             case ItemEffectType.CoinMultiplier: return "金币倍数";
             case ItemEffectType.DropRateBonus: return "掉落率加成";
             case ItemEffectType.ShopDiscount: return "商店折扣";
             
-            // 弹药改造效果
+            // 立即效果
+            case ItemEffectType.InstantCoin: return "立即金币";
+            case ItemEffectType.InstantHealth: return "立即生命";
+            
+            // 弹药改造
+            case ItemEffectType.PierceCount: return "穿透次数";
+            case ItemEffectType.PierceDamageDecay: return "穿透伤害衰减";
             case ItemEffectType.SplitCount: return "分裂数量";
             case ItemEffectType.SplitAngle: return "分裂角度";
             case ItemEffectType.SplitDamage: return "分裂伤害比例";
-            case ItemEffectType.PierceCount: return "穿透次数";
-            case ItemEffectType.PierceDamageDecay: return "穿透伤害衰减";
             case ItemEffectType.SlowEffect: return "减速效果";
             case ItemEffectType.FreezeChance: return "冻结概率";
             case ItemEffectType.FreezeDuration: return "冻结持续时间";

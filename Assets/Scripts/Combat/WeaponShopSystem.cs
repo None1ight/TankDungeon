@@ -10,7 +10,7 @@ public class WeaponShopSystem : MonoBehaviour
     [Header("商店设置")]
     public int dailyRefreshCost = 50; // 刷新商店的费用
     public int maxShopItems = 6; // 商店最大物品数量
-    public float upgradeDropChance = 0.7f; // 升级配件掉落概率相对于武器
+    // public float upgradeDropChance = 0.7f; // 升级配件掉落概率相对于武器 [已禁用]
     
     [Header("商店物品生成概率")]
     [Tooltip("武器在商店中出现的权重")]
@@ -527,16 +527,16 @@ public class WeaponShopSystem : MonoBehaviour
         {
             foreach (var upgrade in weapon.availableUpgrades)
             {
-                if (upgrade.upgradeLevel < upgrade.maxLevel && 
-                    upgrade.source == UpgradeSource.EnemyDrop)
-                {
-                    // 升级配件掉落权重较高
-                    float weight = upgrade.dropRate * upgradeDropChance * 100;
-                    for (int i = 0; i < Mathf.RoundToInt(weight); i++)
-                    {
-                        possibleDrops.Add(new { weapon, upgrade });
-                    }
-                }
+                // 升级配件掉落已禁用
+                // if (upgrade.upgradeLevel < upgrade.maxLevel && 
+                //     upgrade.source == UpgradeSource.EnemyDrop)
+                // {
+                //     float weight = upgrade.dropRate * 0.7f * 100;
+                //     for (int i = 0; i < Mathf.RoundToInt(weight); i++)
+                //     {
+                //         possibleDrops.Add(new { weapon, upgrade });
+                //     }
+                // }
             }
         }
         

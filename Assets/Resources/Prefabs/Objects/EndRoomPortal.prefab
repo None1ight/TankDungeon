@@ -579,7 +579,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &3336300310503233768
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1100,7 +1100,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a6e6e2721664444db548726890ef0cd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  nextLevelUIButton: {fileID: 4402632381312798966}
   statusText: {fileID: 9078336624734401441}
   statusPanel: {fileID: 6065473119168882650}
   uiCanvas: {fileID: 7513776996127053897}

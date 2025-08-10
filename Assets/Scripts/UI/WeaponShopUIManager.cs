@@ -33,19 +33,19 @@ public class WeaponShopUIManager : MonoBehaviour
         if (pv != null)
         {
             bool isMine = pv.IsMine;
-            Debug.Log($"[WeaponShopUIManager] 找到PhotonView，IsMine: {isMine}, " +
-                     $"IsConnected: {PhotonNetwork.IsConnected}, InRoom: {PhotonNetwork.InRoom}, " +
-                     $"IsMasterClient: {PhotonNetwork.IsMasterClient}");
+            // Debug.Log($"[WeaponShopUIManager] 找到PhotonView，IsMine: {isMine}, " +
+            //        $"IsConnected: {PhotonNetwork.IsConnected}, InRoom: {PhotonNetwork.InRoom}, " +
+             //        $"IsMasterClient: {PhotonNetwork.IsMasterClient}");
             
             // 关键修复：商店UI不应该受PhotonView的IsMine限制
             // 每个客户端都应该能操作自己的商店界面
-            Debug.Log("[WeaponShopUIManager] 商店UI允许所有客户端本地操作，忽略PhotonView.IsMine检查");
+            // Debug.Log("[WeaponShopUIManager] 商店UI允许所有客户端本地操作，忽略PhotonView.IsMine检查");
             return true;
         }
         
         // 如果没有PhotonView，这可能是全局UI组件
-        Debug.Log($"[WeaponShopUIManager] 未找到PhotonView，允许本地操作。" +
-                 $"网络状态 - IsConnected: {PhotonNetwork.IsConnected}, InRoom: {PhotonNetwork.InRoom}");
+       // Debug.Log($"[WeaponShopUIManager] 未找到PhotonView，允许本地操作。" +
+          //   $"网络状态 - IsConnected: {PhotonNetwork.IsConnected}, InRoom: {PhotonNetwork.InRoom}");
         return true;
     }
 

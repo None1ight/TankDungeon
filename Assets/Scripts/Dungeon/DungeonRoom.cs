@@ -213,10 +213,15 @@ public class DungeonRoom : MonoBehaviourPun
             }
             else
             {
-                // 确保DungeonManager已记录当前房间
-                if (DungeonManager.Instance != null && DungeonManager.Instance.currentPlayerRoom != this)
+                // 只有本地玩家时才确保DungeonManager已记录当前房间
+                if (IsLocalPlayer(other.gameObject))
                 {
-                    DungeonManager.Instance.SetCurrentPlayerRoom(this);
+                    var dungeonManager = GetOrCreateDungeonManager();
+                    if (dungeonManager != null && dungeonManager.currentPlayerRoom != this)
+                    {
+                        Debug.Log($"DungeonRoom(Stay): 检测到本地玩家在房间 {roomID}，但DungeonManager记录的不是当前房间，进行修正");
+                        dungeonManager.SetCurrentPlayerRoom(this);
+                    }
                 }
             }
         }
@@ -272,10 +277,23 @@ public class DungeonRoom : MonoBehaviourPun
                 specialObjectManager.OnPlayerEnterRoom();
             }
 
-            // 通知地牢管理器当前玩家所在房间
-            if (DungeonManager.Instance != null)
+            // 只有本地玩家进入房间时才通知地牢管理器更新地图
+            if (IsLocalPlayer(player))
             {
-                DungeonManager.Instance.SetCurrentPlayerRoom(this);
+                var dungeonManager = GetOrCreateDungeonManager();
+                if (dungeonManager != null)
+                {
+                    Debug.Log($"DungeonRoom: 本地玩家进入房间 {roomID} ({roomName})，通知DungeonManager");
+                    dungeonManager.SetCurrentPlayerRoom(this);
+                }
+                else
+                {
+                    Debug.LogError($"DungeonRoom: 无法获取或创建DungeonManager！无法设置当前玩家房间 {roomID}");
+                }
+            }
+            else
+            {
+                Debug.Log($"DungeonRoom: 远程玩家 {player.name} 进入房间 {roomID} ({roomName})，不更新本地地图");
             }
         }
     }
@@ -660,6 +678,24 @@ public class DungeonRoom : MonoBehaviourPun
         }
     }
 
+    /// <summary>
+    /// 测试群体传送触发条件
+    /// </summary>
+    [ContextMenu("测试群体传送触发条件")]
+    public void TestGroupTeleportTrigger()
+    {
+        Debug.Log("=== 测试群体传送触发条件 ===");
+        Debug.Log($"房间 {roomID} ({roomName})");
+        Debug.Log($"房间类型: {GetRoomTypeDescription()}");
+        Debug.Log($"是Normal房间: {IsNormalRoom()}");
+        Debug.Log($"是Boss房间: {IsBossRoom()}");
+        Debug.Log($"已被访问: {hasBeenVisited}");
+        Debug.Log($"访问次数: {visitCount}");
+        Debug.Log($"当前状态: {currentState}");
+        Debug.Log($"是否应该触发群体传送: {ShouldTriggerGroupTeleport()}");
+        Debug.Log("=== 测试完成 ===");
+    }
+
     private IEnumerator DelayedTestResult()
     {
         yield return new WaitForSeconds(1f);
@@ -719,15 +755,21 @@ public class DungeonRoom : MonoBehaviourPun
     }
 
     /// <summary>
-    /// 检查房间是否需要群体传送（Normal或Boss房间且未访问过）
+    /// 检查房间是否需要群体传送（仅未探索过的Normal房间）
     /// </summary>
     public bool ShouldTriggerGroupTeleport()
     {
-        bool isTargetRoomType = IsNormalRoom() || IsBossRoom();
+        bool isNormalRoom = IsNormalRoom(); // 只有Normal房间，不包括Boss房间
         bool isFirstVisit = !hasBeenVisited;
+        bool isNotCleared = currentState != RoomState.Cleared;
 
-        Debug.Log($"房间 {roomID} 群体传送检查: 类型匹配={isTargetRoomType}, 首次访问={isFirstVisit}");
-        return isTargetRoomType && isFirstVisit;
+        Debug.Log($"房间 {roomID} 群体传送检查: 是Normal房间={isNormalRoom}, 首次访问={isFirstVisit}, 未清理={isNotCleared}, 当前状态={currentState}");
+        
+        // 严格的群体传送条件：必须是Normal房间 且 首次访问 且 未清理
+        bool shouldTrigger = isNormalRoom && isFirstVisit && isNotCleared;
+        
+        Debug.Log($"房间 {roomID} 最终群体传送决定: {shouldTrigger}");
+        return shouldTrigger;
     }
 
     /// <summary>
@@ -742,6 +784,107 @@ public class DungeonRoom : MonoBehaviourPun
         if (isTreasureRoom) return "Treasure";
         return "Normal";
     }
+    #endregion
+
+    #region 玩家识别辅助方法
+
+    /// <summary>
+    /// 判断指定玩家是否是本地玩家
+    /// </summary>
+    /// <param name="player">玩家GameObject</param>
+    /// <returns>如果是本地玩家返回true</returns>
+    private bool IsLocalPlayer(GameObject player)
+    {
+        if (player == null) return false;
+        
+        // 检查PhotonView组件
+        PhotonView photonView = player.GetComponent<PhotonView>();
+        if (photonView != null)
+        {
+            // 联机模式：检查是否是本地拥有的玩家
+            bool isLocal = photonView.IsMine;
+            Debug.Log($"玩家 {player.name} 联机模式检查: IsMine={isLocal}");
+            return isLocal;
+        }
+        else
+        {
+            // 单机模式：通过GameManager检查是否是本地玩家
+            var gameManager = GameManager.Instance;
+            if (gameManager != null)
+            {
+                var localPlayer = gameManager.GetLocalPlayer();
+                bool isLocal = localPlayer != null && localPlayer.gameObject == player;
+                Debug.Log($"玩家 {player.name} 单机模式检查: 是本地玩家={isLocal}");
+                return isLocal;
+            }
+            else
+            {
+                Debug.LogWarning($"无法获取GameManager，假设玩家 {player.name} 是本地玩家");
+                return true; // 默认情况下假设是本地玩家
+            }
+        }
+    }
+
+    /// <summary>
+    /// 测试玩家识别功能
+    /// </summary>
+    [ContextMenu("测试玩家识别")]
+    public void TestPlayerIdentification()
+    {
+        Debug.Log("=== 测试玩家识别功能 ===");
+        Debug.Log($"房间: {roomName} (ID: {roomID})");
+        Debug.Log($"房间内玩家数量: {playersInRoom.Count}");
+        
+        foreach (var player in playersInRoom)
+        {
+            if (player != null)
+            {
+                bool isLocal = IsLocalPlayer(player);
+                var photonView = player.GetComponent<PhotonView>();
+                Debug.Log($"玩家: {player.name}, 是本地玩家: {isLocal}, PhotonViewID: {photonView?.ViewID ?? -1}, IsMine: {photonView?.IsMine ?? false}");
+            }
+        }
+        
+        Debug.Log("=== 玩家识别测试完成 ===");
+    }
+
+    #endregion
+
+    #region DungeonManager辅助方法
+
+    /// <summary>
+    /// 获取或创建DungeonManager实例
+    /// </summary>
+    /// <returns>DungeonManager实例，如果无法创建则返回null</returns>
+    private DungeonManager GetOrCreateDungeonManager()
+    {
+        // 首先尝试获取现有实例
+        if (DungeonManager.Instance != null)
+        {
+            return DungeonManager.Instance;
+        }
+
+        // 如果实例为空，尝试在场景中查找
+        var dungeonManager = FindObjectOfType<DungeonManager>();
+        if (dungeonManager != null)
+        {
+            Debug.LogWarning("DungeonRoom: 在场景中找到DungeonManager，但Instance为空，可能存在初始化问题");
+            return dungeonManager;
+        }
+
+        // 如果场景中也没有，尝试创建一个新的（仅在单机模式下）
+        if (!PhotonNetwork.IsConnected)
+        {
+            Debug.LogWarning("DungeonRoom: DungeonManager不存在，在单机模式下创建新实例");
+            var go = new GameObject("DungeonManager");
+            dungeonManager = go.AddComponent<DungeonManager>();
+            return dungeonManager;
+        }
+
+        Debug.LogError("DungeonRoom: 在联机模式下无法创建DungeonManager，请确保场景中存在DungeonManager");
+        return null;
+    }
+
     #endregion
 
     /// <summary>

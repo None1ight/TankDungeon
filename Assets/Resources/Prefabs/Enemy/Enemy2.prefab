@@ -70,6 +70,7 @@ MonoBehaviour:
   loseTargetRange: 15
   rangedAttackRange: 10
   rangedKeepMinDistance: 7
+  projectileSpeed: 5
   showRanges: 1
   showAttackRange: 1
   showAggroRange: 1
