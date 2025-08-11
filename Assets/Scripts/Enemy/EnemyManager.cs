@@ -168,7 +168,6 @@ public class EnemyManager : MonoBehaviourPun
                 Debug.Log("游戏开始，房间控制器将根据玩家进入自动生成敌人");
                 break;
                 
-            case GameManager.GameState.Paused:
             case GameManager.GameState.GameOver:
             case GameManager.GameState.Victory:
                 if (photonView.IsMine)

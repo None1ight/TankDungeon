@@ -20,6 +20,26 @@ public class Bullet : MonoBehaviourPun
     public int currentPenetrations = 0;
     public bool destroyOnWallHit = true;
 
+    [Header("分裂系统")]
+    [Tooltip("分裂数量")]
+    public int splitCount = 0;
+    [Tooltip("分裂角度范围")]
+    public float splitAngle = 60f;
+    [Tooltip("分裂子弹伤害比例")]
+    [Range(0.1f, 1f)]
+    public float splitDamageRatio = 0.5f;
+    [Tooltip("是否已经分裂过")]
+    private bool hasSplit = false;
+    [Tooltip("是否是分裂产生的子弹")]
+    private bool isSplitBullet = false;
+    
+    [Header("穿透增强")]
+    [Tooltip("穿透后伤害衰减比例")]
+    [Range(0f, 0.5f)]
+    public float pierceDamageDecay = 0.1f;
+    [Tooltip("当前伤害倍数")]
+    private float currentDamageMultiplier = 1f;
+
     [Header("视觉效果")]
     public GameObject hitEffect;
     public GameObject trailEffect;
@@ -376,8 +396,9 @@ public class Bullet : MonoBehaviourPun
     
     private void HandleEnemyCollision(NetworkEnemy enemy)
     {
-        // 计算最终伤害（包含暴击）
-        float finalDamage = damage;
+        // 🔥 修改：使用GetCurrentDamage()获取实际伤害（包含穿透衰减）
+        float baseDamage = GetCurrentDamage();
+        float finalDamage = baseDamage;
         bool isCritical = false;
         
         if (ownerStats != null && bulletSource == BulletSource.Player)
@@ -385,9 +406,9 @@ public class Bullet : MonoBehaviourPun
             // 检查暴击
             if (ownerStats.RollCriticalHit())
             {
-                finalDamage = ownerStats.CalculateCriticalDamage(damage);
+                finalDamage = ownerStats.CalculateCriticalDamage(baseDamage);
                 isCritical = true;
-                Debug.Log($"[暴击] 子弹造成暴击伤害: {finalDamage} (基础伤害: {damage})");
+                Debug.Log($"[暴击] 子弹造成暴击伤害: {finalDamage} (基础伤害: {baseDamage})");
             }
         }
         
@@ -416,6 +437,9 @@ public class Bullet : MonoBehaviourPun
         // 所有客户端都显示本地视觉效果
         ShowLocalHitEffects(enemy.transform.position, isCritical);
         
+        // 🔥 新增：触发分裂效果
+        TriggerSplitIfPossible();
+        
         // 检查穿透（包含道具加成）
         bool shouldPenetrate = canPenetrate && currentPenetrations < maxPenetrations;
         
@@ -432,6 +456,14 @@ public class Bullet : MonoBehaviourPun
         if (shouldPenetrate)
         {
             currentPenetrations++;
+            
+            // 🔥 新增：应用穿透伤害衰减
+            if (pierceDamageDecay > 0)
+            {
+                currentDamageMultiplier = Mathf.Max(0.1f, currentDamageMultiplier - pierceDamageDecay);
+                Debug.Log($"[穿透衰减] 穿透后伤害倍数: {currentDamageMultiplier}");
+            }
+            
             Debug.Log($"[子弹穿透] 子弹穿透! 穿透次数: {currentPenetrations}/{maxPenetrations}");
         }
         else
@@ -446,10 +478,10 @@ public class Bullet : MonoBehaviourPun
     /// </summary>
     private void ShowLocalHitEffects(Vector3 hitPosition, bool isCritical = false)
     {
-        // 显示伤害数字（如果UI管理器可用）
+        // 🔥 修改：使用GetCurrentDamage()显示实际伤害
         if (UIManager.Instance != null)
         {
-            UIManager.Instance.CreateDamageNumberUI(hitPosition, damage, isCritical);
+            UIManager.Instance.CreateDamageNumberUI(hitPosition, GetCurrentDamage(), isCritical);
         }
         
         // 播放命中音效
@@ -662,8 +694,33 @@ public class Bullet : MonoBehaviourPun
             PlayRpgExplosionLocal(explosionPos, explosionScale);
         }
 
-        // 主机结算爆炸伤害
-        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
+        // 伤害结算逻辑 - 确保RPG伤害不会丢失
+        bool shouldApplyDamage = false;
+        
+        if (!PhotonNetwork.IsConnected)
+        {
+            // 单机模式：直接处理伤害
+            shouldApplyDamage = true;
+            Debug.Log("[RPG伤害] 单机模式 - 执行伤害结算");
+        }
+        else if (photonView != null && photonView.ViewID > 0 && photonView.IsMine)
+        {
+            // 网络模式 - 网络子弹的拥有者处理伤害
+            shouldApplyDamage = true;
+            Debug.Log("[RPG伤害] 网络子弹拥有者 - 执行伤害结算");
+        }
+        else if (PhotonNetwork.IsConnected && (photonView == null || photonView.ViewID == 0))
+        {
+            // 网络模式 - 本地子弹（没有有效PhotonView）直接处理伤害
+            shouldApplyDamage = true;
+            Debug.Log("[RPG伤害] 本地子弹 - 执行伤害结算");
+        }
+        else
+        {
+            Debug.Log($"[RPG伤害] 跳过伤害结算 - PhotonView: {photonView != null}, ViewID: {(photonView != null ? photonView.ViewID.ToString() : "null")}, IsMine: {(photonView != null ? photonView.IsMine.ToString() : "null")}");
+        }
+        
+        if (shouldApplyDamage)
         {
             ApplyRpgExplosionDamage(explosionPos);
         }
@@ -703,10 +760,23 @@ public class Bullet : MonoBehaviourPun
     /// </summary>
     private void ApplyRpgExplosionDamage(Vector3 center)
     {
-        Debug.Log($"[RPG爆炸] 开始范围伤害结算，中心: {center}, 半径: {explosionRadius}");
+        Debug.Log($"[RPG爆炸] 开始范围伤害结算，中心: {center}, 半径: {explosionRadius}, 检测层: {explosionHitLayers.value}");
         
         var hits = Physics2D.OverlapCircleAll(center, explosionRadius, explosionHitLayers);
         Debug.Log($"[RPG爆炸] 检测到 {hits.Length} 个目标");
+        
+        // 详细列出检测到的目标
+        for (int i = 0; i < hits.Length; i++)
+        {
+            var hit = hits[i];
+            string targetType = "未知";
+            if (hit.GetComponent<NetworkEnemy>() != null) targetType = "敌人";
+            else if (hit.GetComponent<DestructibleCrate>() != null) targetType = "箱子";
+            else if (hit.GetComponent<PlayerController>() != null) targetType = "玩家";
+            else if (hit.GetComponent<TreasureChest>() != null) targetType = "宝箱";
+            
+            Debug.Log($"[RPG爆炸] 目标 {i+1}: {hit.name} ({targetType}) - Layer: {hit.gameObject.layer}");
+        }
 
         foreach (var hit in hits)
         {
@@ -717,8 +787,12 @@ public class Bullet : MonoBehaviourPun
             if (enemy != null)
             {
                 float finalDamage = CalculateExplosionDamage(center, enemy.transform.position);
-                Debug.Log($"[RPG爆炸] 对敌人 {enemy.name} 造成 {finalDamage} 伤害");
+                Debug.Log($"[RPG爆炸] 🎯 对敌人 {enemy.name} 造成 {finalDamage} 伤害 (基础爆炸伤害: {explosionDamage}, 射击者ID: {ownerID})");
+                
+                // 确保敌人确实受到伤害
+                float enemyHealthBefore = enemy.currentHealth;
                 enemy.TakeDamage(finalDamage, ownerID);
+                Debug.Log($"[RPG爆炸] 敌人 {enemy.name} 血量变化: {enemyHealthBefore} -> {enemy.currentHealth}");
                 continue;
             }
 
@@ -737,8 +811,17 @@ public class Bullet : MonoBehaviourPun
                 
                 if (PhotonNetwork.IsConnected && crate.photonView != null && crate.photonView.ViewID > 0)
                 {
-                    // 网络模式：通知主机销毁箱子
-                    crate.photonView.RPC("RequestDestroyCrateRPC", RpcTarget.MasterClient);
+                    // 网络模式：如果是主机直接销毁，如果是客户端则请求主机销毁
+                    if (PhotonNetwork.IsMasterClient)
+                    {
+                        // 主机直接销毁并广播给所有客户端
+                        crate.photonView.RPC("DestroyCrateRPC", RpcTarget.All);
+                    }
+                    else
+                    {
+                        // 客户端请求主机销毁
+                        crate.photonView.RPC("RequestDestroyCrateFromClient", RpcTarget.MasterClient, ownerID);
+                    }
                 }
                 else
                 {
@@ -783,4 +866,193 @@ public class Bullet : MonoBehaviourPun
     }
 
     #endregion
+
+    /// <summary>
+    /// 🔥 修改：从指定玩家的PlayerStats获取道具效果
+    /// </summary>
+    public void ApplyItemEffects()
+    {
+        // 🔥 重要：通过ownerID获取正确的玩家道具效果
+        PlayerStats targetPlayerStats = GetPlayerStatsById(ownerID);
+        if (targetPlayerStats == null)
+        {
+            Debug.LogWarning($"[道具效果] 无法找到玩家ID {ownerID} 的PlayerStats，跳过道具效果应用");
+            return;
+        }
+        
+        Debug.Log($"[道具效果] 找到玩家ID {ownerID} 的PlayerStats，开始应用道具效果");
+        
+        // 🔥 从PlayerStats获取道具效果值，而不是从全局ItemManager
+        int itemSplitCount = Mathf.RoundToInt(targetPlayerStats.GetItemEffectValue(ItemEffectType.SplitCount));
+        float itemSplitAngle = targetPlayerStats.GetItemEffectValue(ItemEffectType.SplitAngle);
+        float itemSplitDamage = targetPlayerStats.GetItemEffectValue(ItemEffectType.SplitDamage);
+        
+        Debug.Log($"[道具效果] 读取分裂效果 - 数量:{itemSplitCount}, 角度:{itemSplitAngle}, 伤害:{itemSplitDamage}");
+        
+        // 应用分裂效果
+        if (itemSplitCount > 0)
+        {
+            splitCount = itemSplitCount;
+            if (itemSplitAngle > 0) splitAngle = itemSplitAngle;
+            if (itemSplitDamage > 0) splitDamageRatio = itemSplitDamage;
+        }
+        
+        // 获取道具提供的穿透效果
+        int itemPierceCount = Mathf.RoundToInt(targetPlayerStats.GetItemEffectValue(ItemEffectType.PierceCount));
+        float itemPierceDecay = targetPlayerStats.GetItemEffectValue(ItemEffectType.PierceDamageDecay);
+        
+        Debug.Log($"[道具效果] 读取穿透效果 - 数量:{itemPierceCount}, 衰减:{itemPierceDecay}");
+        
+        // 应用穿透效果
+        if (itemPierceCount > 0)
+        {
+            canPenetrate = true;
+            maxPenetrations = Mathf.Max(maxPenetrations, itemPierceCount);
+        }
+        
+        if (itemPierceDecay > 0)
+        {
+            pierceDamageDecay = itemPierceDecay;
+        }
+        
+        Debug.Log($"[道具效果] 最终应用到子弹 (玩家ID:{ownerID}) - 分裂:{splitCount}, 穿透:{maxPenetrations}, 衰减:{pierceDamageDecay}");
+    }
+    
+    /// <summary>
+    /// 🔥 新增：获取当前实际伤害（包含穿透衰减）
+    /// </summary>
+    public float GetCurrentDamage()
+    {
+        return damage * currentDamageMultiplier;
+    }
+    
+    /// <summary>
+    /// 🔥 新增：标记为分裂子弹
+    /// </summary>
+    public void MarkAsSplitBullet()
+    {
+        isSplitBullet = true;
+    }
+    
+    /// <summary>
+    /// 🔥 新增：触发分裂效果（如果可能）
+    /// </summary>
+    private void TriggerSplitIfPossible()
+    {
+        // 检查分裂条件
+        if (splitCount <= 0 || hasSplit || isSplitBullet) return;
+        
+        hasSplit = true;
+        
+        // 🔥 网络同步：如果是网络子弹，通过RPC同步分裂
+        if (photonView != null && PhotonNetwork.IsConnected && photonView.IsMine)
+        {
+            photonView.RPC("SyncBulletSplit", RpcTarget.Others, transform.position, direction, splitCount, splitAngle, splitDamageRatio, GetCurrentDamage(), ownerID);
+        }
+        
+        // 本地创建分裂子弹
+        CreateSplitBullets();
+        
+        Debug.Log($"[分裂效果] 子弹分裂成 {splitCount} 个分裂子弹");
+    }
+    
+    /// <summary>
+    /// 🔥 新增：创建分裂子弹
+    /// </summary>
+    private void CreateSplitBullets()
+    {
+        if (splitCount <= 0) return;
+        
+        // 计算分裂伤害
+        float splitDamage = GetCurrentDamage() * splitDamageRatio;
+        
+        // 计算分裂角度
+        float baseAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        float angleStep = splitAngle / splitCount;
+        float startAngle = baseAngle - (splitAngle * 0.5f);
+        
+        for (int i = 0; i < splitCount; i++)
+        {
+            float currentAngle = startAngle + (angleStep * i);
+            Vector2 splitDirection = new Vector2(
+                Mathf.Cos(currentAngle * Mathf.Deg2Rad),
+                Mathf.Sin(currentAngle * Mathf.Deg2Rad)
+            ).normalized;
+            
+            // 创建分裂子弹（使用当前子弹的预制体）
+            GameObject splitBulletObj = Instantiate(gameObject, transform.position, Quaternion.identity);
+            
+            Bullet splitBullet = splitBulletObj.GetComponent<Bullet>();
+            if (splitBullet != null)
+            {
+                // 初始化分裂子弹
+                splitBullet.Initialize(speed, splitDamage, ownerID);
+                splitBullet.SetDirection(splitDirection);
+                splitBullet.MarkAsSplitBullet(); // 标记为分裂子弹，防止无限分裂
+                
+                // 复制基本属性
+                splitBullet.canPenetrate = canPenetrate;
+                splitBullet.maxPenetrations = maxPenetrations;
+                splitBullet.canBounce = canBounce;
+                splitBullet.maxBounces = maxBounces;
+                splitBullet.lifetime = lifetime;
+                
+                // 分裂子弹不再分裂
+                splitBullet.splitCount = 0;
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 🔥 新增：网络同步分裂RPC
+    /// </summary>
+    [PunRPC]
+    private void SyncBulletSplit(Vector3 position, Vector2 direction, int count, float angle, float damageRatio, float baseDamage, int shooterID)
+    {
+        // 在其他客户端创建分裂子弹
+        Debug.Log($"[网络同步] 接收分裂同步 - 位置:{position}, 数量:{count}");
+        
+        float splitDamage = baseDamage * damageRatio;
+        float baseAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        float angleStep = angle / count;
+        float startAngle = baseAngle - (angle * 0.5f);
+        
+        for (int i = 0; i < count; i++)
+        {
+            float currentAngle = startAngle + (angleStep * i);
+            Vector2 splitDirection = new Vector2(
+                Mathf.Cos(currentAngle * Mathf.Deg2Rad),
+                Mathf.Sin(currentAngle * Mathf.Deg2Rad)
+            ).normalized;
+            
+            GameObject splitBulletObj = Instantiate(gameObject, position, Quaternion.identity);
+            Bullet splitBullet = splitBulletObj.GetComponent<Bullet>();
+            if (splitBullet != null)
+            {
+                splitBullet.Initialize(speed, splitDamage, shooterID);
+                splitBullet.SetDirection(splitDirection);
+                splitBullet.MarkAsSplitBullet();
+                splitBullet.splitCount = 0; // 分裂子弹不再分裂
+            }
+        }
+    }
+
+    /// <summary>
+    /// 🔥 新增：通过玩家ID获取PlayerStats
+    /// </summary>
+    private PlayerStats GetPlayerStatsById(int playerID)
+    {
+        // 查找所有PlayerController，找到匹配ID的玩家
+        PlayerController[] players = FindObjectsOfType<PlayerController>();
+        foreach (var player in players)
+        {
+            if (player.playerID == playerID)
+            {
+                return player.GetComponent<PlayerStats>();
+            }
+        }
+        
+        Debug.LogWarning($"[道具效果] 未找到玩家ID {playerID} 的PlayerController");
+        return null;
+    }
 } 

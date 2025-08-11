@@ -511,10 +511,21 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
             Destroy(effect, 1f);
         }
 
-        // 调用掉落系统处理拾取（不传递gameObject避免在RPC中被销毁）
-        if (EnemyDropSystem.Instance != null)
+        // 🔥 修复：只有拾取者的客户端才添加金币
+        // 检查当前客户端是否是拾取者
+        if (playerView.IsMine)
         {
-            EnemyDropSystem.Instance.HandleCoinPickupLocal(coinAmount);
+            // 只有拾取者的客户端添加金币
+            if (EnemyDropSystem.Instance != null)
+            {
+                EnemyDropSystem.Instance.HandleCoinPickupLocal(coinAmount);
+                Debug.Log($"[金币掉落] 拾取者获得金币: {coinAmount}");
+            }
+        }
+        else
+        {
+            // 其他客户端只播放视觉效果，不添加金币
+            Debug.Log($"[金币掉落] 非拾取者客户端，只播放视觉效果");
         }
 
         // 清空金币数量，防止再次拾取
@@ -592,10 +603,22 @@ public class CoinDropItem : MonoBehaviourPun, IPunObservable
             Destroy(effect, 1f);
         }
 
-        // 调用掉落系统处理拾取
-        if (EnemyDropSystem.Instance != null)
+        // 🔥 修复：只有本地玩家才添加金币
+        // 检查拾取者是否是当前本地玩家
+        PlayerController localPlayer = LocalPlayerHelper.GetLocalPlayer();
+        if (localPlayer != null && localPlayer.name == playerName)
         {
-            EnemyDropSystem.Instance.HandleCoinPickup(coinAmount, gameObject);
+            // 只有拾取者（本地玩家）才添加金币
+            if (EnemyDropSystem.Instance != null)
+            {
+                EnemyDropSystem.Instance.HandleCoinPickup(coinAmount, gameObject);
+                Debug.Log($"[金币掉落] 本地玩家拾取者获得金币: {coinAmount}");
+            }
+        }
+        else
+        {
+            // 其他客户端只播放视觉效果，不添加金币
+            Debug.Log($"[金币掉落] 非本地玩家拾取，当前客户端只播放视觉效果");
         }
 
         // 清空金币数量，防止再次拾取

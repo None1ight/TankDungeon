@@ -342,34 +342,39 @@ public class EndRoomPortal : MonoBehaviourPun
         
         // 设置外部传送门按钮的可交互性和显示状态
         uiManager.SetEndPortalButtonState(canProceed, this);
-        
-        Debug.Log($"[EndRoomPortal] 通知UIManager状态变化: canProceed={canProceed}");
     }
     
     /// <summary>
     /// 判断是否应该显示传送门功能UI
+    /// 多人模式：只有房主且所有玩家都在触发器内时才显示
+    /// 单人模式：只要玩家在触发器内就显示
     /// </summary>
     private bool ShouldShowPortalUI()
     {
         if (GameManager.Instance == null) return false;
         
-        // 多人模式下只有房主可以操作按钮
         if (GameManager.Instance.isMultiplayer)
         {
-            // 非房主不能操作按钮
-            if (!PhotonNetwork.IsMasterClient) return false;
+            // 多人模式下必须满足两个条件：
+            // 1. 当前客户端是房主
+            // 2. 所有活跃玩家都在触发器范围内
             
-            if (!requireAllPlayersInRange)
+            if (!PhotonNetwork.IsMasterClient)
             {
-                // 如果不需要所有玩家在范围内，只要有玩家在范围内就可以操作
-                return playersInRange.Count > 0;
+                // 非房主永远不能显示操作按钮
+                return false;
             }
-            else
-            {
-                // 需要所有活跃玩家都在范围内
-                int totalActivePlayers = GameManager.Instance.activePlayers.Count;
-                return totalActivePlayers > 0 && playersInRange.Count >= totalActivePlayers;
-            }
+            
+            // 获取所有活跃玩家数量
+            int totalActivePlayers = GameManager.Instance.activePlayers.Count;
+            int playersInRangeCount = playersInRange.Count;
+            
+            // 必须所有玩家都在范围内才能显示按钮（requireAllPlayersInRange强制为true的逻辑）
+            bool allPlayersInRange = totalActivePlayers > 0 && playersInRangeCount >= totalActivePlayers;
+            
+            Debug.Log($"[传送门] 房主检查通过, 玩家数量检查: {playersInRangeCount}/{totalActivePlayers}, 结果: {allPlayersInRange}");
+            
+            return allPlayersInRange;
         }
         else
         {
@@ -389,32 +394,28 @@ public class EndRoomPortal : MonoBehaviourPun
         
         if (GameManager.Instance.isMultiplayer)
         {
+            int totalActivePlayers = GameManager.Instance.activePlayers.Count;
+            int playersInRangeCount = playersInRange.Count;
+            
             // 检查是否为房主
             if (!PhotonNetwork.IsMasterClient)
             {
-                // 非房主显示等待房主的提示
-                textToShow = waitingForMasterText;
+                // 非房主：显示等待房主的提示，同时显示玩家进度
+                textToShow = $"{waitingForMasterText}\n({playersInRangeCount}/{totalActivePlayers} 玩家已到达)";
             }
-            else if (requireAllPlayersInRange)
+            else
             {
-                int totalActivePlayers = GameManager.Instance.activePlayers.Count;
-                int playersInRangeCount = playersInRange.Count;
-                
+                // 房主：检查是否所有玩家都已到达
                 if (playersInRangeCount >= totalActivePlayers && totalActivePlayers > 0)
                 {
-                    // 所有玩家都在范围内，房主可以操作
+                    // 所有玩家都在范围内，房主可以操作传送门
                     textToShow = readyToNextLevelText;
                 }
                 else
                 {
-                    // 等待其他玩家
-                    textToShow = $"{waitingForPlayersText} ({playersInRangeCount}/{totalActivePlayers})";
+                    // 还有玩家未到达，显示等待提示
+                    textToShow = $"{waitingForPlayersText}\n({playersInRangeCount}/{totalActivePlayers} 玩家已到达)";
                 }
-            }
-            else
-            {
-                // 不需要所有玩家都在范围内，房主可以操作
-                textToShow = readyToNextLevelText;
             }
         }
         else
@@ -539,5 +540,14 @@ public class EndRoomPortal : MonoBehaviourPun
         {
             Debug.LogWarning("Canvas未设置为WorldSpace模式或Canvas引用为空");
         }
+    }
+    
+    /// <summary>
+    /// 强制重新评估UI可见性（用于房主权限变化时的状态同步）
+    /// </summary>
+    public void ForceUpdateUIVisibility()
+    {
+        Debug.Log("[传送门] 外部触发UI状态重新评估");
+        UpdateUIVisibility();
     }
 } 

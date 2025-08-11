@@ -21,10 +21,10 @@ MonoBehaviour:
   effects:
   - effectType: 2
     value: 0.2
-    description: "\u589E\u52A0\u79FB\u52A8\u901F\u5EA6"
+    description: "\u589E\u52A0\u79FB\u52A8\u901F\u5EA6\u6BD4\u7387"
   - effectType: 19
     value: 0.15
-    description: "\u589E\u52A0\u65CB\u8F6C\u901F\u5EA6"
+    description: "\u589E\u52A0\u65CB\u8F6C\u901F\u5EA6\u6BD4\u7387"
   canStack: 1
   maxStacks: 3
   canDrop: 1

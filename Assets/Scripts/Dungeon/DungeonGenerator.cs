@@ -202,6 +202,9 @@ public class DungeonGenerator : MonoBehaviour
     
     private void ClearDungeon()
     {
+        // 首先清理场景中残留的特殊物体（ShopTrigger和TreasureChest）
+        ClearSpecialObjects();
+        
         if (rooms != null)
         {
             foreach (var room in rooms.Values)
@@ -223,6 +226,43 @@ public class DungeonGenerator : MonoBehaviour
         
         rooms?.Clear();
         connections?.Clear();
+    }
+    
+    /// <summary>
+    /// 清理场景中所有特殊物体，解决客户端物体残留问题
+    /// </summary>
+    private void ClearSpecialObjects()
+    {
+        try
+        {
+            // 查找并销毁所有ShopTrigger
+            var shopTriggers = FindObjectsOfType<ShopTrigger>();
+            foreach (var shopTrigger in shopTriggers)
+            {
+                if (shopTrigger != null)
+                {
+                    Debug.Log($"清理残留的ShopTrigger: {shopTrigger.name}");
+                    DestroyImmediate(shopTrigger.gameObject);
+                }
+            }
+            
+            // 查找并销毁所有TreasureChest
+            var treasureChests = FindObjectsOfType<TreasureChest>();
+            foreach (var chest in treasureChests)
+            {
+                if (chest != null)
+                {
+                    Debug.Log($"清理残留的TreasureChest: {chest.name}");
+                    DestroyImmediate(chest.gameObject);
+                }
+            }
+            
+            Debug.Log($"特殊物体清理完成 - ShopTrigger: {shopTriggers.Length}个, TreasureChest: {treasureChests.Length}个");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"清理特殊物体时出错: {e.Message}");
+        }
     }
     
     // 公共接口方法（

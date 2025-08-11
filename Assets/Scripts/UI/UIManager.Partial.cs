@@ -21,8 +21,10 @@ public partial class UIManager :MonoBehaviour{
     
     [Tooltip("用于显示血量数字，例如 85/120。可留空以不显示数字。")]
     public Text healthValueText;
+    
+    [Tooltip("🔥用于显示道具属性加成，例如 +25% 伤害")]
+    public Text playerStatsText;
 
-    // 新增：金币数缓存，减少每帧无意义的UI刷新
     [HideInInspector]
     public int _lastCoinShown = int.MinValue;
 

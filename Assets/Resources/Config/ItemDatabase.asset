@@ -16,22 +16,16 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3d7830fb363c249c483b4b72376fba51, type: 2}
   - {fileID: 11400000, guid: cbcc0e6facbd042499bb3f887467bc7a, type: 2}
   - {fileID: 11400000, guid: 876e456e78af24d39820b23bcbb6ee91, type: 2}
-  - {fileID: 11400000, guid: 0168d065da4b34f8e91fcf9e33e59596, type: 2}
   - {fileID: 11400000, guid: 116a0e72e656f4b70914b15d067ea592, type: 2}
   - {fileID: 11400000, guid: da8978878fe4f430b9b931c3ebf92eb2, type: 2}
   - {fileID: 11400000, guid: 19d678a3b7bf8415b81d5a66a0551a78, type: 2}
   - {fileID: 11400000, guid: 0fa0a3727388241999952bac4e38417a, type: 2}
-  - {fileID: 11400000, guid: 0a795c9dbaf324538acdea08a5113240, type: 2}
-  - {fileID: 11400000, guid: 868986027015d4a66bf14333ed5c6d43, type: 2}
-  - {fileID: 11400000, guid: 8e63a7c3a53824defb83bfc84def0dd7, type: 2}
   - {fileID: 11400000, guid: 526dff240ae554f18898451c42508e7b, type: 2}
-  - {fileID: 11400000, guid: f2fdb8c5aafd64eb4be3868524fb6f19, type: 2}
   - {fileID: 11400000, guid: e84651a197fa146f5b6b8bbe50941dbf, type: 2}
   - {fileID: 11400000, guid: 7ed2d64795b554722a09e28c64733478, type: 2}
   - {fileID: 11400000, guid: 93241c81ec87f4c859eafed586681284, type: 2}
   - {fileID: 11400000, guid: b14d01c96ba5b4b01881dae56791bd7d, type: 2}
   - {fileID: 11400000, guid: 84041f75f06c5461184898a6c449f90e, type: 2}
-  - {fileID: 11400000, guid: 12fc082b1c4764e3a831f8d4e0b3767d, type: 2}
   startingItems: []
   baseDropChance: 0.3
   bossDropMultiplier: 2

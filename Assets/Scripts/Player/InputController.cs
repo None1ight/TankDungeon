@@ -23,6 +23,10 @@ public class InputController : MonoBehaviour
     public JoystickProvider aimJoystick;
     public float autoFireThreshold = 0.5f;
     
+    // 添加炮塔方向记忆
+    private Vector2 lastAimDirection = Vector2.right; // 记录最后的瞄准方向
+    public float aimDeadZone = 0.1f; // 瞄准死区阈值
+    
     [Header("全局控制")]
     public KeyCode pauseKey = KeyCode.Escape;
     public KeyCode showControlsKey = KeyCode.F1;
@@ -153,10 +157,18 @@ public class InputController : MonoBehaviour
 
     private Vector2 GetJoystickAimDirection()
     {
-        if (aimJoystick == null) return Vector2.right;
+        if (aimJoystick == null) return lastAimDirection;
         
         Vector2 direction = aimJoystick.Direction;
-        return direction.magnitude > 0.1f ? direction.normalized : Vector2.right;
+        
+        // 如果摇杆输入超过死区阈值，更新最后的瞄准方向
+        if (direction.magnitude > aimDeadZone)
+        {
+            lastAimDirection = direction.normalized;
+        }
+        
+        // 总是返回最后记录的方向，这样炮塔就不会自动回正
+        return lastAimDirection;
     }
 
     public bool IsPlayerFirePressed(int playerID)
@@ -190,9 +202,37 @@ public class InputController : MonoBehaviour
                        $"左摇杆 - 移动坦克\n" +
                        $"右摇杆 - 瞄准炮台\n" +
                        $"推动右摇杆 - 自动射击\n" +
+                       $"炮台会保持最后瞄准方向\n" +
                        $"{switchModeKey} - 切换控制模式";
             default:
                 return "未知控制模式";
         }
+    }
+    
+    /// <summary>
+    /// 设置当前瞄准方向（用于初始化或重置）
+    /// </summary>
+    public void SetAimDirection(Vector2 direction)
+    {
+        if (direction.magnitude > 0.1f)
+        {
+            lastAimDirection = direction.normalized;
+        }
+    }
+    
+    /// <summary>
+    /// 重置瞄准方向为默认值（向右）
+    /// </summary>
+    public void ResetAimDirection()
+    {
+        lastAimDirection = Vector2.right;
+    }
+    
+    /// <summary>
+    /// 获取当前记录的瞄准方向
+    /// </summary>
+    public Vector2 GetLastAimDirection()
+    {
+        return lastAimDirection;
     }
 } 

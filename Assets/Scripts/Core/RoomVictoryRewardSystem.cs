@@ -109,7 +109,8 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         {
             Weapon,
             Item,
-            WeaponUpgrade
+            WeaponUpgrade,
+            WeaponUnlock
         }
     }
     #endregion
@@ -182,6 +183,19 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     {
         currentRoomID = roomId;
         InitializeMultiplayerWaitingSystem();
+        
+        // 🔥 修复：立即锁定房间门，防止玩家在选择期间离开
+        if (PhotonNetwork.IsConnected && PhotonNetwork.CurrentRoom != null && PhotonNetwork.PlayerList.Length > 1)
+        {
+            // 多人游戏：立即锁定门
+            if (PhotonNetwork.IsMasterClient && DoorNetworkManager.Instance != null)
+            {
+                Debug.Log($"房间清理完成，立即锁定房间 {roomId} 的门（防止玩家在选择期间离开）");
+                DoorNetworkManager.Instance.LockRoomDoors(roomId);
+            }
+            isWaitingForOtherPlayers = true; // 设置等待状态
+        }
+        
         StartCoroutine(DelayedShowRewardSelection());
     }
     
@@ -651,11 +665,36 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
                 {
                     WeaponUpgradeSystem.Instance.UnlockWeapon(option.itemId);
                     
-                    // 同步新武器解锁状态
-                    if (PhotonNetwork.IsConnected && photonView != null)
-                    {
-                        photonView.RPC("SyncWeaponUnlock", RpcTarget.Others, option.itemId);
-                    }
+                    // 🔥 修复：移除武器解锁同步RPC
+                    // 武器解锁应该只影响本地玩家，不应该同步给其他玩家
+                    Debug.Log($"[奖励系统] 本地玩家解锁武器: {option.itemId} (不同步给其他玩家)");
+                    
+                    // 原本的错误代码：会导致全队都解锁相同武器
+                    // if (PhotonNetwork.IsConnected && photonView != null)
+                    // {
+                    //     photonView.RPC("SyncWeaponUnlock", RpcTarget.Others, option.itemId);
+                    // }
+                }
+                else
+                {
+                    Debug.LogError("WeaponUpgradeSystem.Instance is null");
+                }
+                break;
+                
+            case RewardOption.RewardType.WeaponUnlock:
+                if (WeaponUpgradeSystem.Instance != null)
+                {
+                    WeaponUpgradeSystem.Instance.UnlockWeapon(option.itemId);
+                    
+                    // 🔥 修复：移除武器解锁同步RPC
+                    // 武器解锁应该只影响本地玩家，不应该同步给其他玩家
+                    Debug.Log($"[奖励系统] 本地玩家解锁武器: {option.itemId} (不同步给其他玩家)");
+                    
+                    // 原本的错误代码：会导致全队都解锁相同武器
+                    // if (PhotonNetwork.IsConnected && photonView != null)
+                    // {
+                    //     photonView.RPC("SyncWeaponUnlock", RpcTarget.Others, option.itemId);
+                    // }
                 }
                 else
                 {
@@ -668,11 +707,15 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
                 {
                     UpgradeWeapon(option.itemId);
                     
-                    // 同步武器升级属性
-                    if (PhotonNetwork.IsConnected && photonView != null)
-                    {
-                        SyncWeaponUpgrade(option.itemId);
-                    }
+                    // 🔥 修复：移除武器升级同步RPC
+                    // 武器升级奖励应该只影响本地玩家，不应该同步给其他玩家
+                    Debug.Log($"[奖励系统] 本地玩家获得武器升级: {option.itemId} (不同步给其他玩家)");
+                    
+                    // 原本的错误代码：会导致全队都获得相同武器升级
+                    // if (PhotonNetwork.IsConnected && photonView != null)
+                    // {
+                    //     SyncWeaponUpgrade(option.itemId);
+                    // }
                 }
                 catch (System.Exception e)
                 {
@@ -687,11 +730,15 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
                     {
                         ItemManager.Instance.AddItem(option.itemId);
                         
-                        // 同步道具获得
-                        if (PhotonNetwork.IsConnected && photonView != null)
-                        {
-                            photonView.RPC("SyncItemAdd", RpcTarget.Others, option.itemId);
-                        }
+                        // 🔥 修复：移除道具奖励的RPC同步
+                        // 奖励道具应该只给选择的玩家，不应该同步给其他玩家
+                        Debug.Log($"[奖励系统] 玩家获得道具奖励: {option.itemId} (仅本地玩家)");
+                        
+                        // 原本的错误代码：会导致全队都获得奖励
+                        // if (PhotonNetwork.IsConnected && photonView != null)
+                        // {
+                        //     photonView.RPC("SyncItemAdd", RpcTarget.Others, option.itemId);
+                        // }
                     }
                     catch (System.Exception e)
                     {
@@ -751,7 +798,6 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
     private void InitializeMultiplayerWaitingSystem()
     {
         playerSelectionStatus.Clear();
-        isWaitingForOtherPlayers = false;
         
         // 确保隐藏等待UI
         HideWaitingUI();
@@ -771,22 +817,17 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         if (!PhotonNetwork.IsConnected || PhotonNetwork.CurrentRoom == null)
         {
             Debug.Log("单人模式，跳过多人等待系统初始化");
+            isWaitingForOtherPlayers = false;
             return;
         }
         
-        // 初始化所有玩家的选择状态为false
+        // 🔥 修复：多人游戏时初始化所有玩家状态并设置等待状态
         foreach (var player in PhotonNetwork.PlayerList)
         {
             playerSelectionStatus[player.NickName] = false;
         }
         
         Debug.Log($"初始化多人等待系统，房间ID: {currentRoomID}，玩家数量: {PhotonNetwork.PlayerList.Length}");
-        
-        // 调试信息：显示所有玩家
-        foreach (var kvp in playerSelectionStatus)
-        {
-            Debug.Log($"  - 玩家: {kvp.Key}, 状态: {kvp.Value}");
-        }
     }
     
     private void OnPlayerCompletedSelection(string playerName)
@@ -826,14 +867,12 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
             Debug.Log("所有玩家都完成了奖励选择，解锁房间门");
             OnAllPlayersCompletedSelection();
         }
-        else if (completedCount > 0 && !isWaitingForOtherPlayers)
+        else if (completedCount > 0)
         {
-            // 有玩家完成了选择，但不是全部，开始等待状态
-            StartWaitingForOthers();
-        }
-        else if (isWaitingForOtherPlayers)
-        {
-            // 已经在等待状态，检查当前玩家是否应该显示等待界面
+            // 🔥 修复：简化等待逻辑，门已经在房间清理时锁定了
+            Debug.Log($"已有 {completedCount} 个玩家完成选择，继续等待其他玩家");
+            
+            // 检查当前玩家是否应该显示等待界面
             string localPlayerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
             bool localPlayerCompleted = playerSelectionStatus.ContainsKey(localPlayerName) && 
                                        playerSelectionStatus[localPlayerName];
@@ -846,20 +885,15 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
             {
                 HideWaitingUI();
             }
+            
+            UpdateWaitingUI();
         }
     }
     
     private void StartWaitingForOthers()
     {
-        isWaitingForOtherPlayers = true;
-        
-        // 只有主机锁定门并通知所有客户端
-        if (PhotonNetwork.IsMasterClient && photonView != null)
-        {
-            photonView.RPC("RPC_StartWaitingForOthers", RpcTarget.All, currentRoomID);
-        }
-        
-        Debug.Log("开始等待其他玩家完成奖励选择");
+        // 🔥 修复：门已经在OnRoomCleared时锁定了，这里只需要设置状态
+        Debug.Log("继续等待其他玩家完成奖励选择（门已锁定）");
     }
     
     private void OnAllPlayersCompletedSelection()
@@ -1180,29 +1214,7 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         // 其他玩家收到完成通知
     }
     
-    [PunRPC]
-    private void RPC_StartWaitingForOthers(int roomID)
-    {
-        Debug.Log($"收到RPC：开始等待其他玩家，锁定房间 {roomID} 的门");
-        
-        // 锁定房间门
-        if (DoorNetworkManager.Instance != null)
-        {
-            DoorNetworkManager.Instance.LockRoomDoors(roomID);
-        }
-        
-        isWaitingForOtherPlayers = true;
-        
-        // 检查当前玩家是否应该显示等待UI
-        string localPlayerName = PhotonNetwork.LocalPlayer?.NickName ?? "SinglePlayer";
-        bool localPlayerCompleted = playerSelectionStatus.ContainsKey(localPlayerName) && 
-                                   playerSelectionStatus[localPlayerName];
-        
-        if (localPlayerCompleted)
-        {
-            ShowWaitingUI();
-        }
-    }
+    // 🔥 修复：移除不再需要的RPC方法，门锁定已在OnRoomCleared中处理
     
     [PunRPC]
     private void RPC_PlayerCompletedSelection(string playerName)
@@ -1263,14 +1275,14 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         weaponData.maxAmmo = maxAmmo;
     }
     
-    [PunRPC]
-    private void SyncItemAdd(string itemId)
-    {
-        if (ItemManager.Instance != null)
-        {
-            ItemManager.Instance.AddItem(itemId);
-        }
-    }
+    // [PunRPC] // 移除此RPC，因为奖励道具现在只给本地玩家
+    // private void SyncItemAdd(string itemId)
+    // {
+    //     if (ItemManager.Instance != null)
+    //     {
+    //         ItemManager.Instance.AddItem(itemId);
+    //     }
+    // }
     #endregion
 
     #region 公共接口
@@ -1360,6 +1372,38 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         HideWaitingUI();
         isWaitingForOtherPlayers = false;
         Debug.Log("已隐藏等待UI");
+    }
+    
+    [ContextMenu("验证门锁定修复")]
+    public void DebugVerifyDoorLockFix()
+    {
+        Debug.Log("=== 验证门锁定修复状态 ===");
+        Debug.Log($"当前房间ID: {currentRoomID}");
+        Debug.Log($"是否等待其他玩家: {isWaitingForOtherPlayers}");
+        Debug.Log($"是否选择激活: {isSelectionActive}");
+        
+        if (DoorNetworkManager.Instance != null && currentRoomID != -1)
+        {
+            var doorState = DoorNetworkManager.Instance.GetRoomDoorState(currentRoomID);
+            Debug.Log($"当前房间门状态: {doorState}");
+            
+            if (PhotonNetwork.IsConnected && PhotonNetwork.PlayerList.Length > 1)
+            {
+                bool shouldBeLocked = isWaitingForOtherPlayers || isSelectionActive;
+                bool isActuallyLocked = doorState == DoorState.Locked;
+                Debug.Log($"门应该锁定: {shouldBeLocked}, 实际锁定: {isActuallyLocked}");
+                
+                if (shouldBeLocked && !isActuallyLocked)
+                {
+                    Debug.LogError("❌ 门锁定状态不正确！应该锁定但未锁定");
+                }
+                else if (shouldBeLocked && isActuallyLocked)
+                {
+                    Debug.Log("✅ 门锁定状态正确");
+                }
+            }
+        }
+        Debug.Log("=== 验证完成 ===");
     }
     
     [ContextMenu("测试门锁定功能")]

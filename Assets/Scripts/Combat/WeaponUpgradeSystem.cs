@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Photon.Pun;
 
 /// <summary>
 /// 武器升级系统 - 基于ScriptableObject配置的运行时管理器
 /// </summary>
-public class WeaponUpgradeSystem : MonoBehaviour
+public class WeaponUpgradeSystem : MonoBehaviourPun
 {
     // 武器升级事件
     public static event System.Action<string> OnWeaponUpgraded;
@@ -49,6 +50,13 @@ public class WeaponUpgradeSystem : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            
+            // 🔥 新增：确保有PhotonView组件用于网络同步
+            if (photonView == null)
+            {
+                gameObject.AddComponent<PhotonView>();
+            }
+            
             InitializeSystem();
         }
         else
@@ -178,6 +186,16 @@ public class WeaponUpgradeSystem : MonoBehaviour
             
             Debug.Log($"解锁武器: {weapon.weaponName}");
             
+            // 🔥 修复：移除武器解锁同步RPC
+            // 玩家拥有的武器应该是独立的，不应该同步给其他玩家
+            Debug.Log($"[武器解锁] 本地玩家解锁武器 (不同步给其他玩家)");
+            
+            // 原本的错误代码：会导致全队都解锁相同武器
+            // if (PhotonNetwork.IsConnected && photonView != null)
+            // {
+            //     photonView.RPC("SyncWeaponUnlock", RpcTarget.Others, weaponID);
+            // }
+            
             // 通知武器系统装备新武器
             var weaponSystem = FindObjectOfType<WeaponSystem>();
             if (weaponSystem != null)
@@ -198,6 +216,32 @@ public class WeaponUpgradeSystem : MonoBehaviour
         Debug.Log($"武器 {weapon.weaponName} 已经拥有");
         return false;
     }
+    
+    /// <summary>
+    /// 🔥 新增：同步武器解锁RPC
+    /// </summary>
+    // [PunRPC] // 移除武器升级同步RPC，升级现在只影响本地玩家
+    // private void SyncWeaponUpgrade(string weaponID, string upgradeName, int newLevel, int newCoinAmount)
+    // {
+    //     Debug.Log($"[网络同步] 接收武器升级: {weaponID} - {upgradeName} 等级 {newLevel}");
+    //     
+    //     var weapon = GetWeaponData(weaponID);
+    //     if (weapon != null)
+    //     {
+    //         var upgrade = weapon.availableUpgrades.Find(u => u.upgradeName == upgradeName);
+    //         if (upgrade != null)
+    //         {
+    //             upgrade.upgradeLevel = newLevel;
+    //             upgrade.isObtained = true;
+    //             playerCoins = newCoinAmount; // 同步金币状态
+    //             
+    //             // 触发武器升级事件
+    //             TriggerWeaponUpgradeEvent(weaponID);
+    //             
+    //             Debug.Log($"[网络同步] 武器升级已应用: {weapon.weaponName} - {upgradeName} (等级 {newLevel})");
+    //         }
+    //     }
+    // }
     
     /// <summary>
     /// 检查武器是否已拥有
@@ -248,11 +292,46 @@ public class WeaponUpgradeSystem : MonoBehaviour
         
         Debug.Log($"购买升级: {weapon.weaponName} - {upgrade.upgradeName} (等级 {upgrade.upgradeLevel})");
         
+        // 🔥 修复：移除武器升级同步RPC
+        // 武器升级属性应该只影响本地玩家，不应该同步给其他玩家
+        Debug.Log($"[武器升级] 本地玩家升级完成 (不同步给其他玩家)");
+        
+        // 原本的错误代码：会导致全队都获得相同升级
+        // if (PhotonNetwork.IsConnected && photonView != null)
+        // {
+        //     photonView.RPC("SyncWeaponUpgrade", RpcTarget.Others, weaponID, upgradeName, upgrade.upgradeLevel, playerCoins);
+        // }
+        
         // 触发武器升级事件
         TriggerWeaponUpgradeEvent(weaponID);
         
         return true;
     }
+    
+    /// <summary>
+    /// 🔥 新增：同步武器升级RPC
+    /// </summary>
+              // [PunRPC] // 移除武器解锁同步RPC，解锁现在只影响本地玩家
+     // private void SyncWeaponUnlock(string weaponID)
+     // {
+     //     Debug.Log($"[网络同步] 接收武器解锁: {weaponID}");
+     //     
+     //     var weapon = GetWeaponData(weaponID);
+     //     if (weapon != null && !IsWeaponOwned(weaponID))
+     //     {
+     //         ownedWeaponIDs.Add(weaponID);
+     //         weapon.isObtained = true;
+     //         
+     //         // 通知武器系统装备新武器
+     //         var weaponSystem = FindObjectOfType<WeaponSystem>();
+     //         if (weaponSystem != null)
+     //         {
+     //             weaponSystem.OnWeaponUnlocked(weaponID);
+     //         }
+     //         
+     //         Debug.Log($"[网络同步] 武器解锁已应用: {weapon.weaponName}");
+     //     }
+     // }
     
     /// <summary>
     /// 获得随机武器或升级（怪物掉落）
@@ -343,6 +422,16 @@ public class WeaponUpgradeSystem : MonoBehaviour
         
         playerCoins += finalAmount;
         
+        // 🔥 修复：移除金币同步RPC
+        // 金币应该是每个玩家独立的，不应该同步给其他玩家
+        Debug.Log($"[金币系统] 本地玩家获得金币 (不同步给其他玩家)");
+        
+        // 原本的错误代码：会导致全队金币同步
+        // if (PhotonNetwork.IsConnected && photonView != null)
+        // {
+        //     photonView.RPC("SyncCoins", RpcTarget.Others, playerCoins);
+        // }
+        
         if (multiplier > 1f)
         {
             Debug.Log($"💰 获得金币: {amount} × {multiplier:F2} = {finalAmount}, 总计: {playerCoins}");
@@ -361,6 +450,17 @@ public class WeaponUpgradeSystem : MonoBehaviour
         if (playerCoins >= amount)
         {
             playerCoins -= amount;
+            
+            // 🔥 修复：移除金币同步RPC
+            // 消费金币也应该只影响本地玩家
+            Debug.Log($"[金币系统] 本地玩家消费金币 (不同步给其他玩家)");
+            
+            // 原本的错误代码：会导致全队金币同步
+            // if (PhotonNetwork.IsConnected && photonView != null)
+            // {
+            //     photonView.RPC("SyncCoins", RpcTarget.Others, playerCoins);
+            // }
+            
             Debug.Log($"💸 消耗金币: {amount}, 剩余: {playerCoins}");
             return true;
         }
@@ -370,6 +470,13 @@ public class WeaponUpgradeSystem : MonoBehaviour
             return false;
         }
     }
+    
+    // [PunRPC] // 移除金币同步RPC，金币现在只影响本地玩家
+    // private void SyncCoins(int newCoinAmount)
+    // {
+    //     playerCoins = newCoinAmount;
+    //     Debug.Log($"[网络同步] 金币已同步: {playerCoins}");
+    // }
     
     /// <summary>
     /// 检查是否有足够的金币

@@ -22,6 +22,9 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     public bool isInvulnerable = false;        // 是否无敌
     public float invulnerabilityTime = 0.5f;   // 受伤后的无敌时间
 
+    // 🔥 透明度协程管理
+    private Coroutine activeTransparencyCoroutine = null;
+
     [Header("道具属性加成")]
     [Space(5)]
     [Tooltip("基础属性加成")]
@@ -51,6 +54,18 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     public float coinMultiplier = 1f;          // 金币倍数
     public float dropRateMultiplier = 1f;      // 掉落率倍数
     public float shopDiscountBonus = 0f;       // 商店折扣加成
+
+    [Header("🔥 新增：子弹特效属性")]
+    [Tooltip("分裂子弹数量")]
+    public int bulletSplitCount = 0;
+    [Tooltip("分裂角度")]
+    public float bulletSplitAngle = 60f;
+    [Tooltip("分裂伤害比例")]
+    public float bulletSplitDamageRatio = 0.5f;
+    [Tooltip("穿透次数")]
+    public int bulletPierceCount = 0;
+    [Tooltip("穿透伤害衰减")]
+    public float bulletPierceDamageDecay = 0f;
 
     
     // 内部状态
@@ -111,20 +126,78 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
-    /// 更新UI显示
+    /// 更新UI（仅限本地玩家）
     /// </summary>
     private void UpdateUI()
     {
-        // 只有本地玩家才更新UI血条和金币 
-        if (IsLocalPlayer())
-        {
-            if (UIManager.Instance != null)
-            {
-                UIManager.Instance.UpdateHealthBar(currentHealth, maxHealth);
-                UIManager.Instance.UpdateCoin(WeaponUpgradeSystem.Instance.playerCoins);
-            }
+        if (!IsLocalPlayer()) return;
 
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.UpdateHealthBar(currentHealth, maxHealth);
+            UIManager.Instance.UpdateCoin(WeaponUpgradeSystem.Instance.playerCoins);
+            
+            // 🔥 新增：更新属性显示
+            UpdatePlayerStatsDisplay();
         }
+
+    }
+    
+    /// <summary>
+    /// 🔥 新增：更新玩家属性显示UI
+    /// </summary>
+    private void UpdatePlayerStatsDisplay()
+    {
+        if (UIManager.Instance == null || UIManager.Instance.playerStatsText == null) return;
+        
+        // 构建属性显示文本
+        var statsText = "道具效果:\n";
+        
+        // 获取当前的属性倍数
+        if (damageMultiplier > 1f)
+            statsText += $"伤害 +{(damageMultiplier - 1f) * 100:F0}%\n";
+            
+        if (fireRateMultiplier != 1f)
+        {
+            if (fireRateMultiplier < 1f)
+                statsText += $"射速 +{(1f - fireRateMultiplier) * 100:F0}%\n"; // 射速倍数小于1表示更快
+            else
+                statsText += $"射速 -{(fireRateMultiplier - 1f) * 100:F0}%\n";
+        }
+            
+        if (bulletSpeedMultiplier > 1f)
+            statsText += $"弹速 +{(bulletSpeedMultiplier - 1f) * 100:F0}%\n";
+            
+        if (ammoCapacityMultiplier > 1f)
+            statsText += $"弹药 +{(ammoCapacityMultiplier - 1f) * 100:F0}%\n";
+            
+        if (moveSpeedMultiplier > 1f)
+            statsText += $"移速 +{(moveSpeedMultiplier - 1f) * 100:F0}%\n";
+            
+        if (healthRegenRate > 0f)
+            statsText += $"回血 +{healthRegenRate:F1}/s\n";
+            
+        if (damageReductionBonus > 0f) // Changed from damageReduction to damageReductionBonus
+            statsText += $"减伤 {damageReductionBonus * 100:F0}%\n";
+        
+        // 如果没有任何效果，显示默认文本
+        if (statsText == "道具效果:\n")
+        {
+            statsText = "无道具效果";
+        }
+        
+        UIManager.Instance.playerStatsText.text = statsText.TrimEnd('\n');
+    }
+    
+    /// <summary>
+    /// 🔥 新增：强制更新UI（外部调用）
+    /// </summary>
+    public void ForceUpdateUI()
+    {
+        if (!IsLocalPlayer()) return;
+        
+        UpdateUI();
+        Debug.Log("PlayerStats: 强制刷新UI完成");
     }
     
     /// <summary>
@@ -175,8 +248,12 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
             }
             else
             {
-                // 短暂无敌
-                StartCoroutine(TemporaryInvulnerability());
+                // 🔥 修复：停止之前的透明度效果，启动新的
+                if (activeTransparencyCoroutine != null)
+                {
+                    StopCoroutine(activeTransparencyCoroutine);
+                }
+                activeTransparencyCoroutine = StartCoroutine(TemporaryInvulnerability());
             }
         }
         
@@ -593,27 +670,38 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
         if (renderers.Length > 0)
         {
+            // 🔥 修复：保存所有原始颜色，确保正确恢复
+            Color[] originalColors = new Color[renderers.Length];
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                originalColors[i] = renderers[i].color;
+            }
+            
             for (float t = 0; t < protectionTime; t += 0.2f)
             {
                 // 切换透明度
                 float alpha = (t % 0.4f < 0.2f) ? 0.5f : 1f;
                 
-                foreach (var renderer in renderers)
+                for (int i = 0; i < renderers.Length; i++)
                 {
-                    Color color = renderer.color;
+                    if (renderers[i] != null)
+                    {
+                        Color color = originalColors[i];
                     color.a = alpha;
-                    renderer.color = color;
+                        renderers[i].color = color;
+                    }
                 }
                 
                 yield return new WaitForSeconds(0.2f);
             }
             
-            // 恢复完全不透明
-            foreach (var renderer in renderers)
+            // 🔥 关键修复：恢复所有原始颜色
+            for (int i = 0; i < renderers.Length; i++)
             {
-                Color color = renderer.color;
-                color.a = 1f;
-                renderer.color = color;
+                if (renderers[i] != null)
+                {
+                    renderers[i].color = originalColors[i];
+                }
             }
         }
         else
@@ -622,7 +710,35 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         }
         
         isInvulnerable = false;
+        activeTransparencyCoroutine = null;
         Debug.Log("重生无敌保护结束");
+    }
+    
+    /// <summary>
+    /// 强制恢复所有渲染器的透明度（安全机制）
+    /// </summary>
+    public void ForceRestoreTransparency()
+    {
+        // 🔥 简化：停止任何活跃的透明度协程
+        if (activeTransparencyCoroutine != null)
+        {
+            StopCoroutine(activeTransparencyCoroutine);
+            activeTransparencyCoroutine = null;
+        }
+        
+        // 强制恢复所有渲染器透明度
+        SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
+        foreach (var renderer in renderers)
+        {
+            if (renderer != null)
+            {
+                Color color = renderer.color;
+                color.a = 1f;
+                renderer.color = color;
+            }
+        }
+        
+        Debug.Log($"强制恢复玩家 {playerController?.playerID} 的透明度");
     }
     
     /// <summary>
@@ -647,20 +763,43 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     {
         isInvulnerable = true;
         
-        // 闪烁效果
-        SpriteRenderer renderer = GetComponentInChildren<SpriteRenderer>();
-        if (renderer != null)
+        // 🔥 修复：使用所有渲染器进行闪烁效果，确保透明度正确恢复
+        SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
+        if (renderers.Length > 0)
         {
-            Color originalColor = renderer.color;
+            // 保存所有原始颜色
+            Color[] originalColors = new Color[renderers.Length];
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                originalColors[i] = renderers[i].color;
+            }
             
+            // 闪烁效果
             for (float t = 0; t < invulnerabilityTime; t += 0.1f)
             {
-                renderer.color = new Color(originalColor.r, originalColor.g, originalColor.b, 
-                                          t % 0.2f < 0.1f ? 0.5f : 1f);
+                float alpha = t % 0.2f < 0.1f ? 0.5f : 1f;
+                
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] != null)
+                    {
+                        Color color = originalColors[i];
+                        color.a = alpha;
+                        renderers[i].color = color;
+                    }
+                }
+                
                 yield return new WaitForSeconds(0.1f);
             }
             
-            renderer.color = originalColor;
+            // 🔥 关键修复：确保所有渲染器恢复原始颜色
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    renderers[i].color = originalColors[i];
+                }
+            }
         }
         else
         {
@@ -668,6 +807,7 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         }
         
         isInvulnerable = false;
+        activeTransparencyCoroutine = null;
     }
     
     #region 网络同步视觉效果
@@ -871,6 +1011,20 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
         Debug.Log($"经济属性已更新 - 金币: x{coinMult}, 掉落率: x{dropRateMult}, 商店折扣: {shopDiscountBonus * 100}%");
     }
     
+    /// <summary>
+    /// 🔥 新增：设置子弹特效奖励
+    /// </summary>
+    public void SetBulletEffectBonuses(int splitCount, float splitAngle, float splitDamageRatio, int pierceCount, float pierceDamageDecay)
+    {
+        bulletSplitCount = splitCount;
+        bulletSplitAngle = splitAngle;
+        bulletSplitDamageRatio = splitDamageRatio;
+        bulletPierceCount = pierceCount;
+        bulletPierceDamageDecay = pierceDamageDecay;
+        
+        Debug.Log($"[PlayerStats] 设置子弹特效 - 分裂:{splitCount}, 角度:{splitAngle}, 伤害比例:{splitDamageRatio}, 穿透:{pierceCount}, 衰减:{pierceDamageDecay}");
+    }
+
     /// <summary>
     /// 应用最大生命值变化
     /// </summary>
@@ -1116,15 +1270,113 @@ public class PlayerStats : MonoBehaviourPun, IPunObservable
     {
         if (stream.IsWriting)
         {
-            // 发送数据到其他客户端
+            // 发送数据
             stream.SendNext(currentHealth);
+            stream.SendNext(maxHealth);
+            stream.SendNext(isDead);
+            
+            // 🔥 新增：同步子弹特效属性
+            stream.SendNext(bulletSplitCount);
+            stream.SendNext(bulletSplitAngle);
+            stream.SendNext(bulletSplitDamageRatio);
+            stream.SendNext(bulletPierceCount);
+            stream.SendNext(bulletPierceDamageDecay);
         }
         else
         {
-            // 从其他客户端接收数据
-            currentHealth = (float)stream.ReceiveNext();
+            // 接收数据
+            float networkHealth = (float)stream.ReceiveNext();
+            float networkMaxHealth = (float)stream.ReceiveNext();
+            bool networkIsDead = (bool)stream.ReceiveNext();
+            
+            // 🔥 新增：接收子弹特效属性
+            int networkSplitCount = (int)stream.ReceiveNext();
+            float networkSplitAngle = (float)stream.ReceiveNext();
+            float networkSplitDamageRatio = (float)stream.ReceiveNext();
+            int networkPierceCount = (int)stream.ReceiveNext();
+            float networkPierceDamageDecay = (float)stream.ReceiveNext();
+            
+            // 应用接收到的数据
+            currentHealth = networkHealth;
+            maxHealth = networkMaxHealth;
+            isDead = networkIsDead;
+            
+            // 🔥 应用子弹特效属性
+            bulletSplitCount = networkSplitCount;
+            bulletSplitAngle = networkSplitAngle;
+            bulletSplitDamageRatio = networkSplitDamageRatio;
+            bulletPierceCount = networkPierceCount;
+            bulletPierceDamageDecay = networkPierceDamageDecay;
         }
     }
     
     #endregion
+
+    /// <summary>
+    /// 🔥 新增：获取当前玩家的道具效果值
+    /// </summary>
+    public float GetItemEffectValue(ItemEffectType effectType)
+    {
+        // 检查ItemManager是否存在
+        if (ItemManager.Instance == null)
+        {
+            return 0f;
+        }
+        
+        // 🔥 重要：只有本地玩家才能从ItemManager获取效果值
+        // 远程玩家的道具效果已经通过PlayerStats的属性同步了
+        if (IsLocalPlayer())
+        {
+            return ItemManager.Instance.GetEffectValue(effectType);
+        }
+        else
+        {
+            // 🔥 对于远程玩家，从同步的PlayerStats属性中获取
+            return GetSyncedEffectValue(effectType);
+        }
+    }
+    
+    /// <summary>
+    /// 🔥 新增：从同步的PlayerStats属性获取效果值
+    /// </summary>
+    private float GetSyncedEffectValue(ItemEffectType effectType)
+    {
+        // 将PlayerStats的同步属性转换回道具效果值
+        switch (effectType)
+        {
+            case ItemEffectType.SplitCount:
+                return bulletSplitCount;
+                
+            case ItemEffectType.SplitAngle:
+                return bulletSplitAngle;
+                
+            case ItemEffectType.SplitDamage:
+                return bulletSplitDamageRatio;
+                
+            case ItemEffectType.PierceCount:
+                return bulletPierceCount;
+                
+            case ItemEffectType.PierceDamageDecay:
+                return bulletPierceDamageDecay;
+                
+            // 对于已经同步的基础属性，可以从倍数计算回原始值
+            case ItemEffectType.Damage:
+                return damageMultiplier - 1f;
+                
+            case ItemEffectType.FireRate:
+                return 1f - fireRateMultiplier; // 射速的逻辑是相反的
+                
+            case ItemEffectType.BulletSpeed:
+                return bulletSpeedMultiplier - 1f;
+                
+            case ItemEffectType.AmmoCapacity:
+                return ammoCapacityMultiplier - 1f;
+                
+            case ItemEffectType.MoveSpeed:
+                return moveSpeedMultiplier - 1f;
+                
+            default:
+                return 0f;
+        }
+    }
 } 

@@ -15,7 +15,6 @@ public class WeaponConfigAsset : ScriptableObject
     [Tooltip("唯一标识符，不能重复")]
     public string weaponID = "weapon_001";
     
-    [Tooltip("武器基础图标（0级）")]
     public Sprite weaponIcon;
     
     [Tooltip("武器升级图标数组（1级、2级、3级）")]

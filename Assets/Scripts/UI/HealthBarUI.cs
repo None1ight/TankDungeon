@@ -15,9 +15,7 @@ public class HealthBarUI : MonoBehaviour
         canvas = GetComponent<Canvas>();
         mainCamera = Camera.main;
         
-        
-        // 如果没有指定敌人Transform，尝试从父对象获取
-        if (enemyTransform == null && transform.parent != null)
+                if (enemyTransform == null && transform.parent != null)
         {
             enemyTransform = transform.parent;
         }

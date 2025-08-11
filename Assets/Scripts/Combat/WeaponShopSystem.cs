@@ -456,6 +456,17 @@ public class WeaponShopSystem : MonoBehaviour
         {
             Debug.Log($"购买道具成功: {itemConfig.itemName}");
             
+            // 🔥 新增：触发UI刷新
+            var localPlayer = LocalPlayerHelper.GetLocalPlayer();
+            if (localPlayer != null)
+            {
+                var playerStats = localPlayer.GetComponent<PlayerStats>();
+                if (playerStats != null)
+                {
+                    playerStats.ForceUpdateUI();
+                }
+            }
+            
             // 播放购买音效（如果需要）
             if (AudioManager.Instance != null)
             {

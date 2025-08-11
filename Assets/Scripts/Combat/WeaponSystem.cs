@@ -254,6 +254,12 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
                     playerController.UpdateTurretSprite(weapon.weaponID);
                     Debug.Log($"[WeaponSystem] 更新炮台Sprite: {weapon.weaponName}");
                 }
+                
+                // 🔥 新增：播放武器切换测试音效（只有本地玩家听到）
+                if (AudioManager.Instance != null && (photonView == null || photonView.IsMine))
+                {
+                    AudioManager.Instance.PlayWeaponSwitchTestSound(weapon);
+                }
                 else
                 {
                     Debug.LogWarning("[WeaponSystem] playerController为空，无法更新炮台外观");
@@ -431,41 +437,14 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
             baseDamage = playerStats.GetFinalDamage(baseDamage);
         }
         
-        // 🔥 简化决策：只检查是否有增强系统
-        var enhancements = GetComponent<WeaponSystemEnhancements>();
-        bool useEnhancedSystem = (enhancements != null && enhancements.IsAmmoModificationEnabled());
+        // 🔥 简化：直接创建普通子弹并应用道具效果
+        GameObject bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
         
-        GameObject bullet = null;
-        
-        if (useEnhancedSystem)
-        {
-            // 使用增强系统创建子弹
-            bullet = enhancements.CreateEnhancedBullet(firePosition, Quaternion.identity, baseDamage, shooterID, weapon.weaponID, baseBulletSpeed);
-            if (bullet != null)
-            {
-                SetBulletDirection(bullet, direction);
-                Debug.Log($"[增强子弹] 创建成功: {weapon.weaponName}");
-                return bullet;
-            }
-        }
-        
-        // 降级到普通子弹创建
-        bullet = Instantiate(weapon.bulletPrefab, firePosition, Quaternion.identity);
-        InitializeNormalBullet(bullet, weapon, baseBulletSpeed, baseDamage, shooterID, direction);
-        Debug.Log($"[普通子弹] 创建成功: {weapon.weaponName}");
-        
-        return bullet;
-    }
-    
-    /// <summary>
-    /// 初始化普通子弹
-    /// </summary>
-    private void InitializeNormalBullet(GameObject bullet, WeaponData weapon, float speed, float damage, int shooterID, Vector2 direction)
-    {
         Bullet bulletScript = bullet.GetComponent<Bullet>();
         if (bulletScript != null)
         {
-            bulletScript.Initialize(speed, damage, shooterID);
+            // 基础初始化
+            bulletScript.Initialize(baseBulletSpeed, baseDamage, shooterID);
             bulletScript.SetBulletProperties(
                 weapon.GetCurrentCanBounce(),
                 weapon.GetCurrentMaxBounces(),
@@ -474,29 +453,21 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
                 weapon.GetCurrentBulletLifetime(),
                 weapon.destroyOnWallHit
             );
+            
+            // 🔥 新增：应用道具系统的增强效果
+            bulletScript.ApplyItemEffects();
+            
+            // 设置方向
             bulletScript.SetDirection(direction);
+            
+            Debug.Log($"[子弹创建] 成功创建子弹: {weapon.weaponName}, 伤害: {baseDamage}, 速度: {baseBulletSpeed}");
         }
-    }
-    
-    /// <summary>
-    /// 设置子弹方向（统一方法）
-    /// </summary>
-    private void SetBulletDirection(GameObject bullet, Vector2 direction)
-    {
-        // 检查增强子弹
-        EnhancedBullet enhancedScript = bullet.GetComponent<EnhancedBullet>();
-        if (enhancedScript != null)
+        else
         {
-            enhancedScript.SetDirection(direction);
-            return;
+            Debug.LogError($"子弹预制体 {weapon.bulletPrefab.name} 缺少Bullet脚本!");
         }
         
-        // 检查普通子弹
-        Bullet bulletScript = bullet.GetComponent<Bullet>();
-        if (bulletScript != null)
-        {
-            bulletScript.SetDirection(direction);
-        }
+        return bullet;
     }
     
     /// <summary>
@@ -504,14 +475,21 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
     /// </summary>
     private void PlayWeaponEffects(WeaponData weapon, Vector3 firePosition)
     {
+        // 视觉效果：所有客户端都显示
         if (weapon.muzzleFlash != null)
         {
             Instantiate(weapon.muzzleFlash, firePosition, Quaternion.identity);
         }
 
-        if (weapon.shootSound != null)
+        // 🔥 关键修复：音效只在本地玩家播放，避免听到队友射击音效
+        if (AudioManager.Instance != null && (photonView == null || photonView.IsMine))
         {
-            AudioManager.Instance?.PlaySound(weapon.shootSound.name);
+            AudioManager.Instance.PlayWeaponShootSound(weapon);
+            Debug.Log($"[WeaponSystem] 播放本地武器音效: {weapon.weaponName}, PhotonView: {photonView?.ViewID}, IsMine: {photonView?.IsMine}");
+        }
+        else
+        {
+            Debug.Log($"[WeaponSystem] 跳过远程武器音效: {weapon.weaponName}, PhotonView: {photonView?.ViewID}, IsMine: {photonView?.IsMine}");
         }
     }
     
@@ -533,9 +511,10 @@ public class WeaponSystem : MonoBehaviourPun, IPunObservable
         weaponReloadStatus[weaponID] = true;
         weaponReloadTimer[weaponID] = weapon.GetCurrentReloadTime();
 
-        if (weapon.reloadSound != null)
+        // 🔥 修复：装弹音效只在本地玩家播放
+        if (AudioManager.Instance != null && (photonView == null || photonView.IsMine))
         {
-            AudioManager.Instance?.PlaySound(weapon.reloadSound.name);
+            AudioManager.Instance.PlayWeaponReloadSound(weapon);
         }
         
         Debug.Log($"开始装弹: {weapon.weaponName}");

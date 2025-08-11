@@ -59,12 +59,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 5
-  rotationSpeed: 180
-  turretRotationSpeed: 200
-  bulletPrefab: {fileID: 0}
   firePoint: {fileID: 6483180821318002901}
-  fireRate: 0.5
-  bulletSpeed: 10
   playerID: 1
   isAlive: 1
   deathMoveSpeedMultiplier: 0.2
@@ -78,7 +73,6 @@ MonoBehaviour:
   moveRightKey: 100
   fireKey: 32
   useMouseAiming: 1
-  useAutoFire: 0
   bodyFollowsMovement: 1
   turretFollowsMouse: 1
   smoothRotation: 1
@@ -251,6 +245,11 @@ MonoBehaviour:
   coinMultiplier: 1
   dropRateMultiplier: 1
   shopDiscountBonus: 0
+  bulletSplitCount: 0
+  bulletSplitAngle: 60
+  bulletSplitDamageRatio: 0.5
+  bulletPierceCount: 0
+  bulletPierceDamageDecay: 0
 --- !u!114 &7909137868081762591
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -26,6 +26,40 @@ public partial class UIManager : MonoBehaviour
     {
         // 延迟订阅，确保GameManager已经初始化
         StartCoroutine(DelayedSubscribe());
+        
+        // 🔥 新增：订阅道具事件来更新UI
+        SubscribeToItemEvents();
+    }
+    
+    /// <summary>
+    /// 🔥 新增：订阅道具事件
+    /// </summary>
+    private void SubscribeToItemEvents()
+    {
+        ItemManager.OnItemAdded += OnItemChanged;
+        ItemManager.OnItemRemoved += OnItemChanged;
+        ItemManager.OnItemStackChanged += OnItemChanged;
+        
+        Debug.Log("UIManager: 已订阅道具事件");
+    }
+    
+    /// <summary>
+    /// 🔥 新增：道具变化时的UI更新回调
+    /// </summary>
+    private void OnItemChanged(ItemData item)
+    {
+        Debug.Log($"UIManager: 道具变化，更新UI - {item.itemName}");
+        
+        // 触发PlayerStats的UI更新
+        var localPlayer = LocalPlayerHelper.GetLocalPlayer();
+        if (localPlayer != null)
+        {
+            var playerStats = localPlayer.GetComponent<PlayerStats>();
+            if (playerStats != null)
+            {
+                playerStats.ForceUpdateUI();
+            }
+        }
     }
     
     private IEnumerator DelayedSubscribe()
@@ -50,6 +84,11 @@ public partial class UIManager : MonoBehaviour
         {
             GameManager.OnGameStateChanged -= OnGameStateChanged;
         }
+        
+        // 🔥 新增：取消订阅道具事件
+        ItemManager.OnItemAdded -= OnItemChanged;
+        ItemManager.OnItemRemoved -= OnItemChanged;
+        ItemManager.OnItemStackChanged -= OnItemChanged;
     }
     
     private void InitializeUI()
@@ -615,9 +654,9 @@ public partial class UIManager : MonoBehaviour
     private EndRoomPortal currentEndPortal;
     
     /// <summary>
-    /// 设置EndRoomPortal按钮状态
+    /// 设置传送门按钮状态
     /// </summary>
-    /// <param name="canProceed">是否可以进行下一关</param>
+    /// <param name="canProceed">是否可以进入下一关（来自EndRoomPortal的条件检查）</param>
     /// <param name="endPortal">当前的EndRoomPortal引用</param>
     public void SetEndPortalButtonState(bool canProceed, EndRoomPortal endPortal)
     {
@@ -628,17 +667,24 @@ public partial class UIManager : MonoBehaviour
         {
             bool shouldShow = canProceed && endPortal != null;
             
-            // 多人模式下额外检查房主权限
+            // 多人模式下需要额外验证房主权限
+            // 这里进行双重检查，确保逻辑一致性
             if (GameManager.Instance != null && GameManager.Instance.isMultiplayer)
             {
-                shouldShow = shouldShow && PhotonNetwork.IsMasterClient;
+                bool isMasterClient = PhotonNetwork.IsMasterClient;
+                shouldShow = shouldShow && isMasterClient;
+                
+                Debug.Log($"[传送门按钮] 多人模式状态检查: canProceed={canProceed}, isMasterClient={isMasterClient}, 最终shouldShow={shouldShow}");
+            }
+            else
+            {
+                Debug.Log($"[传送门按钮] 单人模式状态检查: canProceed={canProceed}, shouldShow={shouldShow}");
             }
             
             openNextLvPanelButton.gameObject.SetActive(shouldShow);
             openNextLvPanelButton.interactable = shouldShow;
             
-            
-           Debug.Log($"外部传送门按钮状态更新: 显示={shouldShow}, 可交互={shouldShow}");
+            Debug.Log($"外部传送门按钮状态更新: 显示={shouldShow}, 可交互={shouldShow}");
         }
         
         // 原有的nextLevelButton逻辑保持不变（用于Victory面板中）
@@ -1412,19 +1458,26 @@ public partial class UIManager : MonoBehaviour
         if (openNextLvPanelButton != null && currentEndPortal != null && 
             GameManager.Instance != null && GameManager.Instance.isMultiplayer)
         {
-            bool shouldShow = openNextLvPanelButton.gameObject.activeSelf;
+            bool currentlyVisible = openNextLvPanelButton.gameObject.activeSelf;
             bool isMasterClient = PhotonNetwork.IsMasterClient;
             
-            // 如果房主状态发生变化，更新按钮状态
-            if (shouldShow && !isMasterClient)
+            // 如果房主状态发生变化，需要重新评估按钮状态
+            if (currentlyVisible && !isMasterClient)
             {
-                // 不再是房主，隐藏按钮
+                // 不再是房主，立即隐藏按钮
                 openNextLvPanelButton.gameObject.SetActive(false);
+                Debug.Log("[传送门按钮] 房主权限丢失，隐藏按钮");
             }
-            else if (!shouldShow && isMasterClient && GameManager.Instance.currentGameState == GameManager.GameState.Playing)
+            else if (!currentlyVisible && isMasterClient && GameManager.Instance.currentGameState == GameManager.GameState.Playing)
             {
-                // 成为房主且传送门激活，显示按钮
-                SetEndPortalButtonState(true, currentEndPortal);
+                // 成为新房主，需要重新检查传送门状态
+                // 让EndRoomPortal重新评估是否应该显示按钮
+                Debug.Log("[传送门按钮] 获得房主权限，重新检查传送门状态");
+                if (currentEndPortal != null)
+                {
+                    // 触发传送门重新评估UI状态
+                    currentEndPortal.ForceUpdateUIVisibility();
+                }
             }
         }
         

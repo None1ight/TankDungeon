@@ -32,6 +32,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     public LayerMask playerLayer;
 
     [Header("范围设置")]
+    [Tooltip("索敌/仇恨范围")]
     public float aggroRange = 10f;            // 索敌/仇恨范围
     public float loseTargetRange = 15f;       // 失去目标范围（通常是aggroRange的1.5倍）
 
@@ -54,9 +55,6 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     public bool showLoseTargetRange = false;  // 显示失去目标范围（灰色）
 
     [Header("AI设置")]
-    public bool useAdvancedAI = false;
-    public float pursuitTime = 3f;
-    public float wanderRadius = 5f;
     public float patrolSpeed = 1.5f;
 
     [Header("动画设置")]
@@ -311,8 +309,6 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             attackRange *= difficultySettings.attackRangeMultiplier;
             aggroRange *= difficultySettings.detectionRangeMultiplier;
             attackCooldown *= difficultySettings.attackCooldownMultiplier;
-
-            useAdvancedAI = difficultySettings.enableAdvancedAI;
             dropRateModifier *= difficultySettings.dropRateMultiplier;
 #pragma warning restore CS0618
         }
@@ -341,10 +337,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         {
             rangedAttackRange *= config.attackRangeMultiplier;
         }
-
-        // 应用特殊行为设置
-        useAdvancedAI = config.enableAdvancedAI;
-
+        
         // 应用掉落设置
         dropRateModifier *= config.dropRateMultiplier;
 
@@ -841,7 +834,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
     /// </summary>
     protected virtual IEnumerator DelayedAttack(string attackType, float range, float damage, float delayTime)
     {
-        Debug.Log($"开始延迟攻击: {attackType}, 延迟: {delayTime}秒");
+        Debug.Log($"开始延迟攻击: {attackType}, 延迟: {delayTime}秒, 目标: {(targetPlayer != null ? targetPlayer.name : "无")}");
         
         // 攻击期间停止移动
         if (rb != null)
@@ -852,10 +845,28 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         // 等待延迟时间
         yield return new WaitForSeconds(delayTime);
         
-        // 创建攻击触发器
-        CreateInstantAttackTrigger(attackType, range, damage);
+        // 检查目标是否仍然存在且在范围内
+        if (targetPlayer != null)
+        {
+            float distanceToTarget = Vector2.Distance(transform.position, targetPlayer.position);
+            Debug.Log($"延迟后检查距离: {distanceToTarget}, 攻击范围: {range}");
+            
+            if (distanceToTarget <= range)
+            {
+                Debug.Log($"目标在范围内，执行攻击: {attackType}");
+                CreateInstantAttackTrigger(attackType, range, damage);
+            }
+            else
+            {
+                Debug.Log($"目标超出攻击范围，取消攻击: {attackType}, 距离: {distanceToTarget}, 范围: {range}");
+            }
+        }
+        else
+        {
+            Debug.Log($"目标丢失，取消攻击: {attackType}");
+        }
         
-        Debug.Log($"延迟攻击执行完成: {attackType}");
+        Debug.Log($"延迟攻击处理完成: {attackType}");
     }
 
     /// <summary>
@@ -959,7 +970,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         CreateAttackWarningEffect(attackTrigger, range);
 
         // 短暂延迟后销毁触发器
-        StartCoroutine(DestroyAttackTriggerAfterDelay(attackTrigger, 0.1f));
+        StartCoroutine(DestroyAttackTriggerAfterDelay(attackTrigger, 0.3f));
     }
     
     /// <summary>

@@ -15,9 +15,12 @@ public class ItemManager : MonoBehaviourPun
     public ItemDatabase itemDatabase;
 
     [Header("玩家道具")]
-    [Tooltip("玩家当前拥有的道具")]
-    [SerializeField] private List<ItemData> playerItems = new List<ItemData>();
-
+    [Tooltip("所有玩家的道具数据 - 按玩家ID分离存储")]
+    [SerializeField] private Dictionary<int, List<ItemData>> allPlayersItems = new Dictionary<int, List<ItemData>>();
+    
+    [Tooltip("本地玩家ID")]
+    private int localPlayerID = -1;
+    
     [Header("道具效果")]
     [Tooltip("是否自动应用道具效果")]
     public bool autoApplyEffects = true;
@@ -26,10 +29,16 @@ public class ItemManager : MonoBehaviourPun
     public static event Action<ItemData> OnItemAdded;
     public static event Action<ItemData> OnItemRemoved;
     public static event Action<ItemData> OnItemStackChanged;
-
-    // 缓存的效果值
-    private Dictionary<ItemEffectType, float> cachedEffects = new Dictionary<ItemEffectType, float>();
+    
+    // 缓存的效果值 - 按玩家分离
+    private Dictionary<int, Dictionary<ItemEffectType, float>> allPlayersCachedEffects = new Dictionary<int, Dictionary<ItemEffectType, float>>();
     private bool effectsCacheDirty = true;
+    
+    // 🔥 便捷属性：获取本地玩家的道具列表
+    private List<ItemData> playerItems => GetPlayerItems(localPlayerID);
+    
+    // 🔥 便捷属性：获取本地玩家的效果缓存
+    private Dictionary<ItemEffectType, float> cachedEffects => GetPlayerCachedEffects(localPlayerID);
     
     // 玩家组件缓存
     private PlayerStats playerStats;
@@ -51,8 +60,105 @@ public class ItemManager : MonoBehaviourPun
 
     private void Start()
     {
+        // 初始化本地玩家ID
+        InitializeLocalPlayerID();
+        
+        // 初始化道具管理器
         InitializeItemManager();
     }
+    
+    #region 🔥 新增：按玩家分离的数据管理
+    
+    /// <summary>
+    /// 初始化本地玩家ID
+    /// </summary>
+    private void InitializeLocalPlayerID()
+    {
+        PlayerController localPlayer = LocalPlayerHelper.GetLocalPlayer();
+        if (localPlayer != null)
+        {
+            localPlayerID = localPlayer.playerID;
+            Debug.Log($"ItemManager: 初始化本地玩家ID = {localPlayerID}");
+            
+            // 确保本地玩家有道具列表
+            if (!allPlayersItems.ContainsKey(localPlayerID))
+            {
+                allPlayersItems[localPlayerID] = new List<ItemData>();
+            }
+            
+            // 确保本地玩家有效果缓存
+            if (!allPlayersCachedEffects.ContainsKey(localPlayerID))
+            {
+                allPlayersCachedEffects[localPlayerID] = new Dictionary<ItemEffectType, float>();
+            }
+        }
+        else
+        {
+            Debug.LogWarning("ItemManager: 无法获取本地玩家ID");
+        }
+    }
+    
+    /// <summary>
+    /// 获取指定玩家的道具列表
+    /// </summary>
+    private List<ItemData> GetPlayerItems(int playerID)
+    {
+        if (!allPlayersItems.ContainsKey(playerID))
+        {
+            allPlayersItems[playerID] = new List<ItemData>();
+        }
+        return allPlayersItems[playerID];
+    }
+    
+    /// <summary>
+    /// 获取指定玩家的效果缓存
+    /// </summary>
+    private Dictionary<ItemEffectType, float> GetPlayerCachedEffects(int playerID)
+    {
+        if (!allPlayersCachedEffects.ContainsKey(playerID))
+        {
+            allPlayersCachedEffects[playerID] = new Dictionary<ItemEffectType, float>();
+        }
+        return allPlayersCachedEffects[playerID];
+    }
+    
+    /// <summary>
+    /// 确保本地玩家ID已初始化（动态初始化）
+    /// </summary>
+    private bool EnsureLocalPlayerID()
+    {
+        if (localPlayerID != -1) return true; // 已经初始化
+        
+        Debug.Log("[道具系统] 尝试动态初始化本地玩家ID...");
+        
+        PlayerController localPlayer = LocalPlayerHelper.GetLocalPlayer();
+        if (localPlayer != null)
+        {
+            localPlayerID = localPlayer.playerID;
+            Debug.Log($"[道具系统] 动态初始化成功 - 本地玩家ID: {localPlayerID}");
+            
+            // 确保本地玩家有道具列表
+            if (!allPlayersItems.ContainsKey(localPlayerID))
+            {
+                allPlayersItems[localPlayerID] = new List<ItemData>();
+            }
+            
+            // 确保本地玩家有效果缓存
+            if (!allPlayersCachedEffects.ContainsKey(localPlayerID))
+            {
+                allPlayersCachedEffects[localPlayerID] = new Dictionary<ItemEffectType, float>();
+            }
+            
+            return true;
+        }
+        else
+        {
+            Debug.LogWarning("[道具系统] 无法获取本地玩家，初始化失败");
+            return false;
+        }
+    }
+    
+    #endregion
 
     private void InitializeItemManager()
     {
@@ -100,7 +206,16 @@ public class ItemManager : MonoBehaviourPun
     public bool AddItem(ItemData newItem, bool networkSync = true)
     {
         if (newItem == null) return false;
-
+        
+        // 🔥 修复：动态确保本地玩家ID已初始化
+        if (!EnsureLocalPlayerID())
+        {
+            Debug.LogError("[道具添加] 无法初始化本地玩家ID，道具添加失败！");
+            return false;
+        }
+        
+        Debug.Log($"[道具添加] 本地玩家ID: {localPlayerID}, 准备添加道具: {newItem.itemName}");
+        
         // 检查是否已有相同道具
         var existingItem = GetItem(newItem.itemID);
         if (existingItem != null && existingItem.canStack)
@@ -164,6 +279,13 @@ public class ItemManager : MonoBehaviourPun
     /// </summary>
     public bool RemoveItem(string itemID, int amount = 1, bool networkSync = true)
     {
+        // 🔥 修复：确保本地玩家ID已初始化
+        if (!EnsureLocalPlayerID())
+        {
+            Debug.LogWarning("[道具移除] 无法初始化本地玩家ID，移除失败");
+            return false;
+        }
+        
         var item = GetItem(itemID);
         if (item == null) return false;
 
@@ -239,6 +361,13 @@ public class ItemManager : MonoBehaviourPun
     /// </summary>
     public float GetEffectValue(ItemEffectType effectType)
     {
+        // 🔥 修复：确保本地玩家ID已初始化
+        if (!EnsureLocalPlayerID())
+        {
+            Debug.LogWarning("[道具效果查询] 无法初始化本地玩家ID，返回默认值0");
+            return 0f;
+        }
+        
         if (effectsCacheDirty)
         {
             RefreshEffectsCache();
@@ -260,6 +389,13 @@ public class ItemManager : MonoBehaviourPun
     /// </summary>
     private void RefreshEffectsCache()
     {
+        // 🔥 修复：确保本地玩家ID已初始化
+        if (!EnsureLocalPlayerID())
+        {
+            Debug.LogWarning("[效果缓存刷新] 无法初始化本地玩家ID，跳过缓存刷新");
+            return;
+        }
+        
         cachedEffects.Clear();
 
         foreach (var item in playerItems)
@@ -289,6 +425,7 @@ public class ItemManager : MonoBehaviourPun
     {
         if (componentsInitialized) return;
         
+        // 🔥 重要修改：ItemManager应该只管理本地玩家的道具
         // 使用LocalPlayerHelper查找本地玩家组件
         PlayerController localPlayer = LocalPlayerHelper.GetLocalPlayer();
         if (localPlayer != null)
@@ -300,6 +437,7 @@ public class ItemManager : MonoBehaviourPun
             {
                 componentsInitialized = true;
                 Debug.Log($"ItemManager: 本地玩家组件初始化完成 - 玩家ID: {playerController.playerID}");
+                Debug.Log($"ItemManager: 确认只管理本地玩家 {playerController.playerID} 的道具");
             }
             else
             {
@@ -338,6 +476,22 @@ public class ItemManager : MonoBehaviourPun
     {
         if (playerStats == null) return;
         
+        // 🔥 修复：确保本地玩家ID已初始化
+        if (!EnsureLocalPlayerID())
+        {
+            Debug.LogWarning("[道具效果应用] 无法初始化本地玩家ID，跳过效果应用");
+            return;
+        }
+        
+        // 验证只应用本地玩家的道具效果
+        Debug.Log($"[道具效果应用] 本地玩家ID: {localPlayerID}, 玩家组件ID: {playerController?.playerID}");
+        Debug.Log($"[道具效果应用] 本地玩家道具数量: {playerItems?.Count ?? 0}");
+        
+        if (localPlayerID != playerController?.playerID)
+        {
+            Debug.LogWarning($"[道具效果应用] 玩家ID不匹配！本地ID: {localPlayerID}, 组件ID: {playerController?.playerID}");
+        }
+        
         // 基础属性
         float maxHealthBonus = GetEffectValue(ItemEffectType.MaxHealth);
         float healthRegenBonus = GetEffectValue(ItemEffectType.HealthRegen);
@@ -363,34 +517,45 @@ public class ItemManager : MonoBehaviourPun
         float dropRateBonus = GetEffectValue(ItemEffectType.DropRateBonus);
         float shopDiscountBonus = GetEffectValue(ItemEffectType.ShopDiscount);
         
-        // 应用到PlayerStats
-        playerStats.SetBasicBonuses(
-            maxHealthBonus, 
-            healthRegenBonus, 
-            1f + moveSpeedBonus, 
-            damageReductionBonus
-        );
+        // 🔥 新增：子弹特效属性
+        int splitCount = Mathf.RoundToInt(GetEffectValue(ItemEffectType.SplitCount));
+        float splitAngle = GetEffectValue(ItemEffectType.SplitAngle);
+        float splitDamageRatio = GetEffectValue(ItemEffectType.SplitDamage);
+        int pierceCount = Mathf.RoundToInt(GetEffectValue(ItemEffectType.PierceCount));
+        float pierceDamageDecay = GetEffectValue(ItemEffectType.PierceDamageDecay);
         
-        playerStats.SetWeaponBonuses(
-            1f + damageBonus, 
-            1f + fireRateBonus, 
-            1f + bulletSpeedBonus, 
-            1f + ammoCapacityBonus, 
-            1f + reloadSpeedBonus
-        );
+        // 🔥 修复：使用PlayerStats的正确方法来设置基础属性
+        // 这样能确保血量正确重新计算而不是累加
+        playerStats.SetBasicBonuses(maxHealthBonus, healthRegenBonus, 1f + moveSpeedBonus, damageReductionBonus);
         
-        playerStats.SetSpecialEffectBonuses(
-            criticalChanceBonus, 
-            1f + criticalDamageBonus, 
-            pierceChanceBonus, 
-            Mathf.RoundToInt(bounceCountBonus),
-            1f + explosionRadiusBonus
-        );
+        Debug.Log($"[道具效果] 玩家 {playerController?.playerID} 基础属性已应用: 血量+{maxHealthBonus}, 回复+{healthRegenBonus}, 速度x{1f + moveSpeedBonus}, 减伤+{damageReductionBonus}");
         
-        playerStats.SetEconomicBonuses(
-            1f + coinMultiplier, 
-            1f + dropRateBonus, 
-            shopDiscountBonus
+        // 武器属性
+        playerStats.damageMultiplier = 1f + damageBonus;
+        playerStats.fireRateMultiplier = 1f - fireRateBonus; // 注意：fireRate是间隔时间，所以减法是加速
+        playerStats.bulletSpeedMultiplier = 1f + bulletSpeedBonus;
+        playerStats.ammoCapacityMultiplier = 1f + ammoCapacityBonus;
+        playerStats.reloadSpeedMultiplier = 1f + reloadSpeedBonus;
+        
+        // 特殊效果
+        playerStats.criticalChanceBonus = criticalChanceBonus;
+        playerStats.criticalDamageMultiplier = 1f + criticalDamageBonus;
+        playerStats.pierceChanceBonus = pierceChanceBonus;
+        playerStats.bounceCountBonus = Mathf.RoundToInt(bounceCountBonus);
+        playerStats.explosionRadiusMultiplier = 1f + explosionRadiusBonus;
+        
+        // 经济属性
+        playerStats.coinMultiplier = 1f + coinMultiplier;
+        playerStats.dropRateMultiplier = 1f + dropRateBonus;
+        playerStats.shopDiscountBonus = shopDiscountBonus;
+        
+        // 🔥 子弹特效属性
+        playerStats.SetBulletEffectBonuses(
+            splitCount,
+            splitAngle > 0 ? splitAngle : 60f, // 默认角度
+            splitDamageRatio > 0 ? splitDamageRatio : 0.5f, // 默认伤害比例
+            pierceCount,
+            pierceDamageDecay
         );
     }
     
@@ -466,33 +631,35 @@ public class ItemManager : MonoBehaviourPun
     [PunRPC]
     private void SyncItemAdd(string itemID, int stacks)
     {
-        if (itemDatabase == null) return;
-
-        var itemConfig = itemDatabase.GetItemConfig(itemID);
-        if (itemConfig != null)
-        {
-            var itemData = itemConfig.ToItemData();
-            itemData.currentStacks = stacks;
-            AddItem(itemData, false); // 不触发网络同步
-        }
+        Debug.Log($"[网络同步] 接收道具添加通知: {itemID} x{stacks} (不应用到本地ItemManager)");
+        
+        // 🔥 重要：不再直接添加到本地ItemManager
+        // 这个RPC只是为了通知，实际道具效果通过PlayerStats同步
+        // 每个客户端只管理自己的道具，通过PlayerStats网络同步来获取其他玩家的效果
+        
+        Debug.Log($"[网络同步] 道具添加通知已接收，效果将通过PlayerStats同步");
     }
 
     [PunRPC]
     private void SyncItemRemove(string itemID)
     {
-        RemoveItem(itemID, 999, false); // 移除所有层数，不触发网络同步
+        Debug.Log($"[网络同步] 接收道具移除通知: {itemID} (不应用到本地ItemManager)");
+        
+        // 🔥 重要：不再直接移除本地道具
+        // 同样只是通知，效果通过PlayerStats同步
+        
+        Debug.Log($"[网络同步] 道具移除通知已接收，效果将通过PlayerStats同步");
     }
 
     [PunRPC]
     private void SyncItemStack(string itemID, int newStacks)
     {
-        var item = GetItem(itemID);
-        if (item != null)
-        {
-            item.currentStacks = newStacks;
-            effectsCacheDirty = true;
-            OnItemStackChanged?.Invoke(item);
-        }
+        Debug.Log($"[网络同步] 接收道具堆叠更新通知: {itemID} -> {newStacks} (不应用到本地ItemManager)");
+        
+        // 🔥 重要：不再直接修改本地道具堆叠
+        // 效果通过PlayerStats同步
+        
+        Debug.Log($"[网络同步] 道具堆叠通知已接收，效果将通过PlayerStats同步");
     }
     #endregion
 

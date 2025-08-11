@@ -13,22 +13,22 @@ MonoBehaviour:
   m_Name: EnemyDifficultyConfig
   m_EditorClassIdentifier: 
   currentLevel: 1
-  healthMultiplier: 1
+  healthMultiplier: 2
   damageMultiplier: 1
   speedMultiplier: 1
-  attackRangeMultiplier: 1
+  attackRangeMultiplier: 1.12
   detectionRangeMultiplier: 1
-  spawnRateMultiplier: 1
-  maxEnemiesMultiplier: 1
+  spawnRateMultiplier: 2
+  maxEnemiesMultiplier: 2
   eliteChanceMultiplier: 1
   experienceMultiplier: 1
   dropRateMultiplier: 1
   enableRareDrops: 0
   enemyTypeWeights:
-    basicEnemyWeight: 0.1
+    basicEnemyWeight: 0.3
     fastEnemyWeight: 0.3
-    tankEnemyWeight: 0.3
-    rangedEnemyWeight: 0.3
+    tankEnemyWeight: 0
+    rangedEnemyWeight: 0.4
     bossEnemyWeight: 0
   enableAdvancedAI: 0
   enableGroupBehavior: 0

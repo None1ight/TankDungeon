@@ -19,8 +19,8 @@ MonoBehaviour:
   itemType: 2
   rarity: 0
   effects:
-  - effectType: 16
-    value: 50
+  - effectType: 14
+    value: 100
     description: "\u7ACB\u5373\u83B7\u5F97\u91D1\u5E01"
   canStack: 1
   maxStacks: 99

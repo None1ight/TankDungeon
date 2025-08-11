@@ -10,14 +10,9 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     
     [Header("坦克设置")]
     public float moveSpeed = 5f;
-    public float rotationSpeed = 180f;
-    public float turretRotationSpeed = 360f;
     
     [Header("射击设置")]
-    public GameObject bulletPrefab;
     public Transform firePoint;
-    public float fireRate = 0.5f;
-    public float bulletSpeed = 10f;
     
     [Header("玩家状态")]
     public int playerID = 0;
@@ -30,11 +25,6 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     [SerializeField] private bool canShootWhenDead = false;          // 死亡后是否能射击
     [SerializeField] private float deathAlpha = 0.5f;               // 死亡后透明度
     
-    // 公共属性用于外部访问 只读
-    public float DeathMoveSpeedMultiplier => deathMoveSpeedMultiplier;
-    public bool CanShootWhenDead => canShootWhenDead;
-    public float DeathAlpha => deathAlpha;
-    
     [Header("坦克组件")]
     public Transform tankBody;
     public Transform turret;
@@ -46,14 +36,13 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     public KeyCode moveRightKey = KeyCode.D;
     public KeyCode fireKey = KeyCode.Space;
     public bool useMouseAiming = true;
-    public bool useAutoFire = false;
     
     [Header("旋转设置")]
     public bool bodyFollowsMovement = true;  // 坦克身体是否跟随移动方向
     public bool turretFollowsMouse = true;   // 炮台是否跟随鼠标
     public bool smoothRotation = true;       // 是否平滑旋转
-    public float bodyRotationSpeed = 8f;     // 身体旋转速度倍数（从5f提高到8f）
-    public float turretRotationSpeed2 = 12f; // 炮台旋转速度倍数（从8f提高到12f）
+    public float bodyRotationSpeed = 8f;     
+    public float turretRotationSpeed2 = 12f; 
     
     [Header("调试设置")]
     public bool forceEnableControl = true;
@@ -246,6 +235,9 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         Debug.Log($"PlayerController Start - 坦克身体: {tankBody != null}, 炮台: {turret != null}");
 
         rb.freezeRotation = true;
+        
+        // 🔥 确保游戏开始时所有渲染器都是完全不透明的
+        EnsureFullOpacity();
         
         // 在多人游戏模式下，确保所有玩家都能看到正确的炮台
         if (isMultiplayerGame() && weaponSystem != null && weaponSystem.CurrentWeapon != null)
@@ -711,7 +703,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         }
         
         if (isMultiplayerGame() && photonView != null && photonView.IsMine)
-        {
+            {
             bool isHighFireRate = IsHighFireRateWeapon();
             
             // 🔥 主机权威：只有本地玩家执行真实射击
@@ -740,19 +732,19 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
                     if (ShouldSendBulletRPC())
                     {
                         photonView.RPC("AuthoritativeFireRPC", RpcTarget.Others, 
-                            firePosition.x, firePosition.y, 
-                            direction.x, direction.y, 
+                        firePosition.x, firePosition.y, 
+                        direction.x, direction.y, 
                             currentWeaponID, playerID);
                         lastBulletRpcTime = Time.time;
                         Debug.Log($"[权威同步] 高射速武器射击信息: {currentWeaponID}");
-                    }
-                    else
-                    {
-                        Debug.Log($"[频率控制] 跳过射击信息RPC");
-                    }
                 }
-                else
+                    else
                 {
+                        Debug.Log($"[频率控制] 跳过射击信息RPC");
+                }
+            }
+            else
+            {
                     // 普通武器：立即发送射击信息RPC
                     photonView.RPC("AuthoritativeFireRPC", RpcTarget.Others, 
                         firePosition.x, firePosition.y, 
@@ -769,17 +761,17 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         else if (!isMultiplayerGame())
         {
             // 单人模式：直接射击
-            try
-            {
-                weaponSystem.Fire(firePosition, direction, playerID);
+                try
+                {
+                    weaponSystem.Fire(firePosition, direction, playerID);
                 Debug.Log($"[单人模式] 玩家ID: {playerID} 使用武器: {currentWeaponID}");
-            }
-            catch (System.Exception e)
-            {
+                }
+                catch (System.Exception e)
+                {
                 Debug.LogError($"单人模式射击失败: {e.Message}");
+                }
             }
         }
-    }
     
     /// <summary>
     /// 启动连续射击状态
@@ -986,12 +978,12 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             StartCoroutine(ExecuteBurstFire(positions, directions, weaponID, shooterID, bulletCount));
             
             Debug.Log($"[连发同步] Player {playerID} 开始执行 {bulletCount} 发连发射击");
-        }
-        catch (System.Exception e)
-        {
+            }
+            catch (System.Exception e)
+            {
             Debug.LogError($"Player {playerID}: FireBurstRPC 执行失败: {e.Message}");
+            }
         }
-    }
     
     /// <summary>
     /// 执行连发射击协程
@@ -1070,10 +1062,10 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         }
         
         try
-        {
-            Vector3 position = new Vector3(posX, posY, 0);
-            Vector2 direction = new Vector2(dirX, dirY);
-            
+    {
+        Vector3 position = new Vector3(posX, posY, 0);
+        Vector2 direction = new Vector2(dirX, dirY);
+        
             // 基础安全检查
             if (weaponSystem == null)
             {
@@ -1089,7 +1081,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             
             // 验证武器索引
             if (weaponIndex < 0 || weaponIndex >= weaponSystem.equippedWeaponIDs.Count)
-            {
+        {
                 Debug.LogWarning($"Player {playerID}: FireWeaponRPC - 武器索引无效: {weaponIndex}");
                 weaponIndex = Mathf.Clamp(weaponIndex, 0, weaponSystem.equippedWeaponIDs.Count - 1);
             }
@@ -1121,9 +1113,9 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         if (photonView != null && photonView.IsMine)
         {
             Debug.LogWarning($"[RPC警告] 本地玩家收到自己的射击RPC，跳过执行");
-            return;
-        }
-        
+                return;
+            }
+            
         try
         {
             Vector3 position = new Vector3(posX, posY, 0);
@@ -1344,6 +1336,31 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
+    /// 确保所有渲染器完全不透明（游戏开始时的安全检查）
+    /// </summary>
+    private void EnsureFullOpacity()
+    {
+        SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
+        bool hasTransparency = false;
+        
+        foreach (SpriteRenderer renderer in renderers)
+        {
+            if (renderer != null && renderer.color.a < 1.0f)
+            {
+                Color color = renderer.color;
+                color.a = 1.0f;
+                renderer.color = color;
+                hasTransparency = true;
+            }
+        }
+        
+        if (hasTransparency)
+        {
+            Debug.Log($"玩家 {playerID} 游戏开始时检测到透明度异常，已修复为完全不透明");
+        }
+    }
+    
+    /// <summary>
     /// 玩家复活
     /// </summary>
     public void Revive()
@@ -1355,6 +1372,12 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         
         // 恢复视觉效果
         RestoreAliveVisualEffects();
+        
+        // 🔥 安全机制：强制恢复透明度
+        if (playerStats != null)
+        {
+            playerStats.ForceRestoreTransparency();
+        }
         
         // 通知网络其他玩家
         if (isMultiplayerGame() && photonView != null && photonView.IsMine)
@@ -1381,7 +1404,6 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     }
     
     public void SetMouseAiming(bool enabled) => useMouseAiming = enabled;
-    public void SetAutoFire(bool enabled) => useAutoFire = enabled;
     
     /// <summary>
     /// 更新炮台外观
@@ -1898,10 +1920,10 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
                 }
             }
             
-            // 播放射击音效（通过AudioManager）
-            if (weaponData.shootSound != null && AudioManager.Instance != null)
+            // 🔥 修复：只有本地玩家播放射击音效，避免听到队友射击声
+            if (AudioManager.Instance != null && photonView != null && photonView.IsMine)
             {
-                AudioManager.Instance.PlaySound(weaponData.shootSound.name);
+                AudioManager.Instance.PlayWeaponShootSound(weaponData);
             }
             
             Debug.Log($"[视觉效果] 播放连续射击视觉: {weaponData.weaponName} (ID: {weaponID})");
@@ -1997,7 +2019,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
     }
 
     /// <summary>
-    /// 权威射击RPC - 只负责视觉效果，不创建真实子弹避免伤害重复
+    /// 权威射击RPC - 创建视觉子弹（利用现有主机权威伤害保护）
     /// </summary>
     [PunRPC]
     void AuthoritativeFireRPC(float posX, float posY, float dirX, float dirY, string weaponID, int shooterID)
@@ -2022,14 +2044,64 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
                 return;
             }
             
-            // 🔥 关键：只播放视觉效果，不创建真实子弹（避免伤害重复）
+            // 🔥 解决方案：创建视觉子弹 + 播放视觉效果
+            // 伤害保护：Bullet.cs已有主机权威保护，只有MasterClient处理伤害
+            CreateVisualBullet(weaponData, position, direction, shooterID);
             PlayWeaponVisualEffects(weaponData, position, direction);
             
-            Debug.Log($"[权威射击] Player {playerID} 播放射击视觉效果: {weaponData.weaponName} (ID: {weaponID})");
+            Debug.Log($"[权威射击] Player {playerID} 创建视觉子弹（主机权威伤害保护）: {weaponData.weaponName} (ID: {weaponID})");
         }
         catch (System.Exception e)
         {
             Debug.LogError($"Player {playerID}: AuthoritativeFireRPC 执行失败: {e.Message}");
+        }
+    }
+    
+    /// <summary>
+    /// 创建视觉子弹（远程玩家用，依赖主机权威伤害保护）
+    /// </summary>
+    private void CreateVisualBullet(WeaponData weaponData, Vector3 position, Vector2 direction, int shooterID)
+    {
+        try
+        {
+            if (weaponSystem == null)
+            {
+                Debug.LogWarning($"[视觉子弹] 武器系统为空，无法创建视觉子弹");
+                return;
+            }
+            
+            // 🔥 重要：确保远程客户端切换到正确的武器
+            bool weaponSwitched = weaponSystem.SwitchToWeaponByID(weaponData.weaponID);
+            if (!weaponSwitched)
+            {
+                Debug.LogWarning($"Player {playerID}: 视觉子弹无法切换到武器 {weaponData.weaponID}");
+                
+                // 尝试装备武器
+                if (WeaponUpgradeSystem.Instance != null && WeaponUpgradeSystem.Instance.IsWeaponOwned(weaponData.weaponID))
+                {
+                    weaponSystem.EquipWeapon(weaponData.weaponID);
+                    weaponSwitched = weaponSystem.SwitchToWeaponByID(weaponData.weaponID);
+                }
+            }
+            
+            // 🔥 严格验证当前武器是否正确
+            if (weaponSystem.CurrentWeaponID != weaponData.weaponID)
+            {
+                Debug.LogError($"Player {playerID}: 视觉子弹武器切换失败! 期望: {weaponData.weaponID}({weaponData.weaponName}), 实际: {weaponSystem.CurrentWeaponID}");
+                return;
+            }
+            
+            // 🔥 关键：使用WeaponSystem.Fire创建子弹
+            // 伤害安全：Bullet.cs的OnTriggerEnter2D已有主机权威检查
+            // if (PhotonNetwork.IsMasterClient) { enemy.TakeDamage(...) } 
+            // 远程客户端创建的子弹不会处理伤害！
+            weaponSystem.Fire(position, direction, shooterID);
+            
+            Debug.Log($"[视觉子弹] 成功创建视觉子弹（主机权威伤害保护）: {weaponData.weaponName}, 射手: {shooterID}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[视觉子弹] 创建失败: {e.Message}");
         }
     }
     
@@ -2052,10 +2124,10 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
                 }
             }
             
-            // 播放射击音效
-            if (weaponData.shootSound != null && AudioManager.Instance != null)
+            // 🔥 修复：只有本地玩家播放射击音效，避免听到队友射击声
+            if (AudioManager.Instance != null && photonView != null && photonView.IsMine)
             {
-                AudioManager.Instance.PlaySound(weaponData.shootSound.name);
+                AudioManager.Instance.PlayWeaponShootSound(weaponData);
             }
             
             Debug.Log($"[视觉效果] 播放武器射击效果: {weaponData.weaponName}");

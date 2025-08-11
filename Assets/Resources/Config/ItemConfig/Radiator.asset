@@ -14,14 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   itemID: radiator
   itemName: "\u6563\u70ED\u5668"
-  description: "\u9AD8\u6548\u6563\u70ED\u7CFB\u7EDF\uFF0C\u63D0\u9AD840%\u5C04\u51FB\u901F\u7387\u3002"
+  description: "\u9AD8\u6548\u6563\u70ED\u7CFB\u7EDF\uFF0C\u63D0\u9AD810%\u5C04\u51FB\u901F\u7387\u548C10%\u7684\u4F24\u5BB3\u3002"
   itemIcon: {fileID: 21300000, guid: bc33909f9ce8f487b9a043cb21f6a3df, type: 3}
   itemType: 0
   rarity: 0
   effects:
-  - effectType: 4
-    value: 0.4
+  - effectType: 5
+    value: 0.1
     description: "\u589E\u52A0\u5C04\u51FB\u901F\u7387"
+  - effectType: 4
+    value: 0.1
+    description: "\u589E\u52A0\u5C04\u51FB\u4F24\u5BB3"
   canStack: 1
   maxStacks: 4
   canDrop: 1

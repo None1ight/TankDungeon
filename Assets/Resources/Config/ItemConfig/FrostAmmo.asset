@@ -19,10 +19,10 @@ MonoBehaviour:
   itemType: 5
   rarity: 2
   effects:
-  - effectType: 28
+  - effectType: 22
     value: 0.15
     description: "\u51CF\u901F\u6548\u679C\u5F3A\u5EA6"
-  - effectType: 30
+  - effectType: 23
     value: 2
     description: "\u51CF\u901F\u6301\u7EED\u65F6\u95F4"
   - effectType: 29

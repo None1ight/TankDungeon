@@ -19,7 +19,7 @@ MonoBehaviour:
   itemType: 0
   rarity: 0
   effects:
-  - effectType: 6
+  - effectType: 7
     value: 0.5
     description: "\u589E\u52A0\u5F39\u836F\u4E0A\u9650"
   canStack: 1

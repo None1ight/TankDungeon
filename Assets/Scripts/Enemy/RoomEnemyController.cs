@@ -114,7 +114,7 @@ public class RoomEnemyController : MonoBehaviourPun
         
         if (maxEnemies <= 0)
         {
-            maxEnemies = 3;
+            maxEnemies = 5;
             Debug.LogWarning($"房间 {roomID} 最大敌人数量无效，设置为默认值: {maxEnemies}");
         }
         

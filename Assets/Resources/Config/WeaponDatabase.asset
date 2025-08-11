@@ -19,16 +19,16 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1d8bbd587d3134a739c6ec613b2a554b, type: 2}
   startingWeapons:
   - {fileID: 11400000, guid: 6e54397b8d3fe47b3a9bdffa3415d0d9, type: 2}
-  initialPlayerCoins: 1000
-  coinsPerEnemy: 60
+  initialPlayerCoins: 700
+  coinsPerEnemy: 80
   baseDropChance: 0.12
   bossDropMultiplier: 3
   eliteDropMultiplier: 2
   globalDamageMultiplier: 1
-  globalFireRateMultiplier: 1
+  globalFireRateMultiplier: 0.8
   globalAmmoMultiplier: 1
   unlockAllWeaponsOnStart: 0
   giveMaxCoinsOnStart: 0
-  enableDetailedLogging: 1
+  enableDetailedLogging: 0
   totalWeaponsCount: 4
   startingWeaponsCount: 1

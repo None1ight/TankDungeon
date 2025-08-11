@@ -66,8 +66,8 @@ MonoBehaviour:
   playerLayer:
     serializedVersion: 2
     m_Bits: 1024
-  aggroRange: 10
-  loseTargetRange: 15
+  aggroRange: 15
+  loseTargetRange: 22
   rangedAttackRange: 10
   rangedKeepMinDistance: 7
   projectileSpeed: 5
@@ -75,9 +75,6 @@ MonoBehaviour:
   showAttackRange: 1
   showAggroRange: 1
   showLoseTargetRange: 0
-  useAdvancedAI: 0
-  pursuitTime: 3
-  wanderRadius: 5
   patrolSpeed: 1.5
   useAnimator: 1
   dropRateModifier: 1

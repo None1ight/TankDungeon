@@ -526,8 +526,8 @@ public class WeaponPanel : MonoBehaviour
         }
         else
         {
-            colors.normalColor = Color.green; // 弹药已满时显示绿色
-            colors.disabledColor = Color.green;
+            //colors.normalColor = Color.green; // 弹药已满时显示绿色
+           // colors.disabledColor = Color.green;
         }
         reloadButton.colors = colors;
     }

@@ -14,18 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   itemID: fuel_barrel
   itemName: "\u71C3\u6599\u6876"
-  description: "\u9AD8\u8F9B\u70F7\u71C3\u6599\uFF0C\u63D0\u9AD820%\u79FB\u52A8\u901F\u5EA6\u3002"
+  description: "\u9AD8\u8F9B\u70F7\u71C3\u6599\uFF0C\u63D0\u9AD830%\u79FB\u52A8\u901F\u5EA6\u3002"
   itemIcon: {fileID: 21300000, guid: 1c3cfd90c757a476e9771e67a8e63ceb, type: 3}
   itemType: 0
   rarity: 0
   effects:
   - effectType: 2
-    value: 0.2
-    description: "\u589E\u52A0\u79FB\u52A8\u901F\u5EA6"
+    value: 0.3
+    description: "\u589E\u52A0\u79FB\u52A8\u901F\u5EA6\u901F\u7387"
   canStack: 1
   maxStacks: 3
   canDrop: 1
-  cost: 100
+  cost: 300
   dropWeight: 30
   pickupSound: {fileID: 0}
   effectPrefab: {fileID: 0}

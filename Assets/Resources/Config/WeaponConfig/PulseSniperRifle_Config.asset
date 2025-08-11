@@ -37,8 +37,8 @@ MonoBehaviour:
   bulletLifetime: 12
   destroyOnWallHit: 1
   muzzleFlash: {fileID: 0}
-  shootSound: {fileID: 0}
-  reloadSound: {fileID: 0}
+  shootSound: {fileID: 8300000, guid: 0128f30f0bbe44d558c4416db4e4ea55, type: 3}
+  reloadSound: {fileID: 8300000, guid: 0e3c51d2097e243db8de9d6ade95c966, type: 3}
   source: 1
   cost: 1600
   dropRate: 0.06

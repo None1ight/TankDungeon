@@ -609,6 +609,49 @@ public class DestructibleCrate : MonoBehaviourPun, IPunObservable
     }
     
     /// <summary>
+    /// 客户端请求销毁RPC（带射击者ID）- 只有主机接收
+    /// </summary>
+    [PunRPC]
+    private void RequestDestroyCrateFromClient(int shooterID)
+    {
+        // 只有主机处理这个请求
+        if (PhotonNetwork.IsMasterClient)
+        {
+            Debug.Log($"[箱子同步] 主机收到客户端销毁请求，射击者ID: {shooterID}");
+            
+            // 防止重复销毁
+            if (!isDestroyed)
+            {
+                // 主机处理销毁和掉落物生成
+                ProcessMasterDestroy();
+            }
+        }
+    }
+    
+    /// <summary>
+    /// 广播销毁箱子RPC - 所有客户端接收
+    /// </summary>
+    [PunRPC]
+    private void DestroyCrateRPC()
+    {
+        Debug.Log($"[箱子同步] 收到销毁广播RPC: {gameObject.name}");
+        
+        // 防止重复销毁
+        if (!isDestroyed)
+        {
+            // 客户端只执行视觉效果，主机执行完整销毁
+            if (PhotonNetwork.IsMasterClient)
+            {
+                DestroyCrate(); // 主机执行完整销毁（包含掉落物）
+            }
+            else
+            {
+                DestroyCrateVisualOnly(); // 客户端只执行视觉效果
+            }
+        }
+    }
+    
+    /// <summary>
     /// 客户端视觉效果RPC - 只有客户端执行，不生成掉落物
     /// </summary>
     [PunRPC]

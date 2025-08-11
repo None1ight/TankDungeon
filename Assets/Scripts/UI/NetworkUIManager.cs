@@ -23,6 +23,11 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     public InputField roomNameInput;
     public Text roomStatusText;
 
+    // 新增：房间操作状态管理
+    private bool isJoiningRoom = false;
+    private bool isCreatingRoom = false;
+    private Coroutine joinRoomCoroutine;
+
     [Header("游戏房间联机界面")]
     public GameObject gameConnectPanel;
     public Text roomShowNameText;
@@ -63,6 +68,9 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
     private void OnDestroy()
     {
+        // 重置所有房间操作状态
+        ResetAllRoomStates();
+        
         // 取消注册Photon回调
         PhotonNetwork.RemoveCallbackTarget(this);
     }
@@ -180,51 +188,224 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
     public void CreateRoom()
     {
-        if (PhotonNetwork.IsConnectedAndReady)
+        // 防止重复点击
+        if (isCreatingRoom)
         {
-            string roomName = roomNameInput?.text ?? "TankBattle";
-            int maxPlayers = Mathf.RoundToInt(maxPlayersSlider?.value ?? 4);
-
-            RoomOptions roomOptions = new RoomOptions
-            {
-                MaxPlayers = maxPlayers,
-                IsVisible = true,
-                IsOpen = true
-            };
-            roomShowNameText.text = roomName;
-            PhotonNetwork.CreateRoom(roomName, roomOptions);
-            UpdateRoomStatus("正在创建房间...");
+            Debug.Log("正在创建房间中，忽略重复点击");
+            return;
         }
-    }
 
-    public void JoinRoom()
-    {
-        // 详细的状态检查
-        if (!PhotonNetwork.IsConnected)
+        // 检查连接状态
+        if (!PhotonNetwork.IsConnectedAndReady)
         {
-            Debug.LogWarning("未连接到Photon服务器");
             UpdateRoomStatus("请先连接到服务器");
             return;
         }
 
-        if (!PhotonNetwork.IsConnectedAndReady)
+        // 获取房间设置
+        string roomName = roomNameInput?.text ?? "TankBattle";
+        if (string.IsNullOrWhiteSpace(roomName))
         {
-            Debug.LogWarning("客户端未准备好，可能还在连接中");
-            UpdateRoomStatus("正在连接中，请稍候...");
+            UpdateRoomStatus("请输入房间名");
             return;
         }
 
+        int maxPlayers = Mathf.RoundToInt(maxPlayersSlider?.value ?? 4);
+
+        // 开始创建房间
+        isCreatingRoom = true;
+        UpdateCreateButtonState(false);
+
+        RoomOptions roomOptions = new RoomOptions
+        {
+            MaxPlayers = maxPlayers,
+            IsVisible = true,
+            IsOpen = true
+        };
+        
+        roomShowNameText.text = roomName;
+        PhotonNetwork.CreateRoom(roomName, roomOptions);
+        UpdateRoomStatus("正在创建房间...");
+    }
+
+    public void JoinRoom()
+    {
+        // 防止重复点击
+        if (isJoiningRoom)
+        {
+            Debug.Log("正在加入房间中，忽略重复点击");
+            return;
+        }
+
+        // 获取房间名
+        string roomName = roomNameInput?.text ?? "TankBattle";
+        if (string.IsNullOrWhiteSpace(roomName))
+        {
+            UpdateRoomStatus("请输入房间名");
+            return;
+        }
+
+        // 开始加入房间流程
+        isJoiningRoom = true;
+        UpdateJoinButtonState(false); // 禁用按钮
+        
+        // 启动加入房间协程
+        if (joinRoomCoroutine != null)
+        {
+            StopCoroutine(joinRoomCoroutine);
+        }
+        joinRoomCoroutine = StartCoroutine(JoinRoomProcess(roomName));
+    }
+
+    // 新增：加入房间流程协程
+    private IEnumerator JoinRoomProcess(string roomName)
+    {
+        Debug.Log($"开始加入房间流程: {roomName}");
+        UpdateRoomStatus("正在处理加入房间请求...");
+
+        // 第一步：检查并连接到Photon服务器
+        if (!PhotonNetwork.IsConnected)
+        {
+            Debug.Log("未连接到Photon服务器，开始连接");
+            UpdateRoomStatus("正在连接到服务器...");
+            
+            // 自动连接
+            ConnectToServer();
+            
+            // 等待连接完成，最多等待10秒
+            float connectTimeout = 10f;
+            while (!PhotonNetwork.IsConnectedAndReady && connectTimeout > 0)
+            {
+                yield return new WaitForSeconds(0.1f);
+                connectTimeout -= 0.1f;
+            }
+
+            if (!PhotonNetwork.IsConnectedAndReady)
+            {
+                UpdateRoomStatus("连接服务器失败，请稍后重试");
+                ResetJoinRoomState();
+                yield break;
+            }
+        }
+
+        // 第二步：确保在大厅中
         if (!PhotonNetwork.InLobby)
         {
-            Debug.LogWarning("未在大厅中，正在加入大厅");
-            PhotonNetwork.JoinLobby();
+            Debug.Log("未在大厅中，正在加入大厅");
             UpdateRoomStatus("正在加入大厅...");
-            return;
+            PhotonNetwork.JoinLobby();
+
+            // 等待加入大厅，最多等待5秒
+            float lobbyTimeout = 5f;
+            while (!PhotonNetwork.InLobby && lobbyTimeout > 0)
+            {
+                yield return new WaitForSeconds(0.1f);
+                lobbyTimeout -= 0.1f;
+            }
+
+            if (!PhotonNetwork.InLobby)
+            {
+                UpdateRoomStatus("加入大厅失败，请稍后重试");
+                ResetJoinRoomState();
+                yield break;
+            }
         }
 
-        string roomName = roomNameInput?.text ?? "TankBattle";
-        PhotonNetwork.JoinRoom(roomName);
-        UpdateRoomStatus("正在加入房间...");
+        // 第三步：加入房间
+        Debug.Log($"尝试加入房间: {roomName}");
+        UpdateRoomStatus($"正在加入房间 '{roomName}'...");
+        
+        bool joinResult = PhotonNetwork.JoinRoom(roomName);
+        if (!joinResult)
+        {
+            UpdateRoomStatus("加入房间失败：无法发送请求");
+            ResetJoinRoomState();
+            yield break;
+        }
+
+        // 等待加入房间结果，最多等待8秒
+        float joinTimeout = 8f;
+        bool joinCompleted = false;
+        
+        while (joinTimeout > 0 && !joinCompleted)
+        {
+            if (PhotonNetwork.InRoom)
+            {
+                // 成功加入房间
+                Debug.Log($"成功加入房间: {PhotonNetwork.CurrentRoom.Name}");
+                joinCompleted = true;
+                break;
+            }
+            
+            yield return new WaitForSeconds(0.1f);
+            joinTimeout -= 0.1f;
+        }
+
+        if (!joinCompleted)
+        {
+            UpdateRoomStatus("加入房间超时，请稍后重试");
+            ResetJoinRoomState();
+        }
+        // 如果成功加入，OnJoinedRoom回调会处理后续逻辑
+    }
+
+    // 新增：重置加入房间状态
+    private void ResetJoinRoomState()
+    {
+        isJoiningRoom = false;
+        UpdateJoinButtonState(true); // 恢复按钮
+        
+        if (joinRoomCoroutine != null)
+        {
+            StopCoroutine(joinRoomCoroutine);
+            joinRoomCoroutine = null;
+        }
+    }
+
+    // 新增：重置创建房间状态
+    private void ResetCreateRoomState()
+    {
+        isCreatingRoom = false;
+        UpdateCreateButtonState(true); // 恢复按钮
+    }
+
+    // 新增：重置所有房间操作状态
+    private void ResetAllRoomStates()
+    {
+        ResetJoinRoomState();
+        ResetCreateRoomState();
+    }
+
+    // 新增：更新加入按钮状态
+    private void UpdateJoinButtonState(bool interactable)
+    {
+        if (joinRoomButton != null)
+        {
+            joinRoomButton.interactable = interactable;
+            
+            // 更新按钮文本
+            Text buttonText = joinRoomButton.GetComponentInChildren<Text>();
+            if (buttonText != null)
+            {
+                buttonText.text = interactable ? "加入房间" : "加入中...";
+            }
+        }
+    }
+
+    // 新增：更新创建按钮状态
+    private void UpdateCreateButtonState(bool interactable)
+    {
+        if (createRoomButton != null)
+        {
+            createRoomButton.interactable = interactable;
+            
+            // 更新按钮文本
+            Text buttonText = createRoomButton.GetComponentInChildren<Text>();
+            if (buttonText != null)
+            {
+                buttonText.text = interactable ? "创建房间" : "创建中...";
+            }
+        }
     }
 
     public void JoinRandomRoom()
@@ -266,6 +447,10 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log($"与Photon服务器断开连接: {cause}");
         UpdateConnectionStatus("连接断开");
+        
+        // 重置所有房间操作状态
+        ResetAllRoomStates();
+        
         ShowConnectionPanel();
     }
 
@@ -293,6 +478,9 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log("房间创建成功");
         UpdateRoomStatus("房间创建成功");
+        
+        // 重置创建房间状态
+        ResetCreateRoomState();
     }
 
     public void OnJoinedRoom()
@@ -305,6 +493,9 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             roomShowNameText.text = PhotonNetwork.CurrentRoom.Name;
         }
+        
+        // 重置加入房间状态
+        ResetJoinRoomState();
         
         ShowGamePanel();
         UpdatePlayerList();
@@ -331,12 +522,18 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.LogError($"创建房间失败: {message} (代码: {returnCode})");
         UpdateRoomStatus($"创建房间失败: {message}");
+        
+        // 重置创建房间状态
+        ResetCreateRoomState();
     }
 
     public void OnJoinRoomFailed(short returnCode, string message)
     {
         Debug.LogError($"加入房间失败: {message} (代码: {returnCode})");
         UpdateRoomStatus($"加入房间失败: {message}");
+        
+        // 重置加入房间状态
+        ResetJoinRoomState();
     }
 
     public void OnJoinRandomFailed(short returnCode, string message)

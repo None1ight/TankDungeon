@@ -562,8 +562,8 @@ MonoBehaviour:
   - {fileID: 4992206887588435241}
   - {fileID: 704947185057917815}
   - {fileID: 5441939147005525638}
-  maxEnemies: 5
-  spawnDelay: 1
+  maxEnemies: 10
+  spawnDelay: 0.6
   spawnInterval: 3
   playerInRoom: 0
   roomCleared: 0

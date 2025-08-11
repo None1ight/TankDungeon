@@ -73,6 +73,15 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         }
     }
     
+    private void OnDestroy()
+    {
+        // 停止所有可能运行的协程
+        StopAllCoroutines();
+        
+        // 清理生成的物体列表
+        spawnedObjects.Clear();
+    }
+    
     /// <summary>
     /// 玩家进入房间时触发
     /// </summary>
@@ -95,6 +104,45 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
             {
                 ConfigureRoomObjects();
             }
+        }
+        
+        // 无论哪种模式，都验证一下生成物体的父物体设置（防止网络同步问题）
+        StartCoroutine(ValidateSpawnedObjectsParent());
+    }
+    
+    /// <summary>
+    /// 验证所有生成物体的父物体设置是否正确
+    /// </summary>
+    private IEnumerator ValidateSpawnedObjectsParent()
+    {
+        // 延迟一点时间，确保所有网络同步完成
+        yield return new WaitForSeconds(1.0f);
+        
+        if (objectMode != RoomObjectMode.SpawnPrefabs) yield break;
+        
+        int fixedCount = 0;
+        for (int i = spawnedObjects.Count - 1; i >= 0; i--)
+        {
+            var obj = spawnedObjects[i];
+            if (obj == null)
+            {
+                // 移除已销毁的物体引用
+                spawnedObjects.RemoveAt(i);
+                continue;
+            }
+            
+            // 检查父物体是否正确设置
+            if (obj.transform.parent != transform)
+            {
+                obj.transform.SetParent(transform, true);
+                fixedCount++;
+                Debug.Log($"验证修复：生成物体 {obj.name} 的父物体设置");
+            }
+        }
+        
+        if (fixedCount > 0)
+        {
+            Debug.Log($"房间 {name} 验证修复了 {fixedCount} 个生成物体的父物体设置");
         }
     }
     
@@ -276,10 +324,19 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
             if (spawnedObject != null)
             {
                 var spawnedView = spawnedObject.GetComponent<PhotonView>();
-                SetParentForSpawnedObjectOnAllClients(spawnedView);
-                
                 spawnedObjects.Add(spawnedObject);
                 ConfigureSpawnedObject(spawnedObject, roomID);
+                
+                // 立即在主机上设置父物体
+                spawnedObject.transform.SetParent(transform, true);
+                Debug.Log($"主机立即设置生成物体 {spawnedObject.name} 的父物体为房间 {name}");
+                
+                // 通过RPC确保所有客户端也设置正确的父物体
+                if (spawnedView != null && photonView != null)
+                {
+                    photonView.RPC("RPC_EnsureObjectParent", RpcTarget.Others, spawnedView.ViewID, photonView.ViewID);
+                }
+                
                 Debug.Log($"房间 {roomID} ({roomTypeName}) 成功生成特殊物体: {prefab.name}");
             }
         }
@@ -290,33 +347,49 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
     }
     
     /// <summary>
-    /// 在所有客户端为生成的物体设置父物体为当前房间
+    /// 确保物体父物体设置正确的RPC（仅发送给其他客户端）
     /// </summary>
-    private void SetParentForSpawnedObjectOnAllClients(PhotonView spawnedView)
-    {
-        if (spawnedView == null)
-        {
-            Debug.LogError("生成的物体缺少 PhotonView 组件，无法设置父物体");
-            return;
-        }
-        if (photonView == null || photonView.ViewID == 0)
-        {
-            Debug.LogError("房间对象缺少有效 PhotonView，无法设置生成物体的父物体");
-            return;
-        }
-        photonView.RPC("RPC_SetSpawnedObjectParent", RpcTarget.AllBuffered, spawnedView.ViewID, photonView.ViewID);
-    }
-    
     [PunRPC]
-    private void RPC_SetSpawnedObjectParent(int spawnedViewID, int roomManagerViewID)
+    private void RPC_EnsureObjectParent(int spawnedViewID, int roomManagerViewID)
     {
+        // 使用简单的查找和设置，不使用协程
         var spawned = PhotonView.Find(spawnedViewID);
         var roomManager = PhotonView.Find(roomManagerViewID);
-        if (spawned == null || roomManager == null) return;
         
-        Transform spawnedTransform = spawned.transform;
-        Transform roomTransform = roomManager.transform;
-        spawnedTransform.SetParent(roomTransform, true);
+        if (spawned != null && roomManager != null)
+        {
+            // 直接设置父物体
+            spawned.transform.SetParent(roomManager.transform, true);
+            Debug.Log($"客户端通过RPC设置生成物体 {spawned.name} 的父物体为房间 {roomManager.name}");
+        }
+        else
+        {
+            // 如果立即找不到，启动简单的重试机制
+            StartCoroutine(RetrySetParent(spawnedViewID, roomManagerViewID, 3)); // 最多重试3次
+        }
+    }
+    
+    /// <summary>
+    /// 简单的重试机制，最多重试几次
+    /// </summary>
+    private IEnumerator RetrySetParent(int spawnedViewID, int roomManagerViewID, int maxRetries)
+    {
+        for (int i = 0; i < maxRetries; i++)
+        {
+            yield return new WaitForSeconds(0.2f); // 每次间隔0.2秒
+            
+            var spawned = PhotonView.Find(spawnedViewID);
+            var roomManager = PhotonView.Find(roomManagerViewID);
+            
+            if (spawned != null && roomManager != null)
+            {
+                spawned.transform.SetParent(roomManager.transform, true);
+                Debug.Log($"客户端重试成功：设置生成物体 {spawned.name} 的父物体为房间 {roomManager.name} (重试次数: {i + 1})");
+                yield break; // 成功后退出
+            }
+        }
+        
+        Debug.LogWarning($"客户端重试失败：无法设置ViewID {spawnedViewID} 的父物体 (重试了 {maxRetries} 次)");
     }
     
     /// <summary>
@@ -527,5 +600,61 @@ public class SpecialRoomObjectManager : MonoBehaviourPun
         {
             HideAllRoomObjects();
         }
+    }
+    
+    /// <summary>
+    /// 验证并修复所有生成物体的父物体设置
+    /// </summary>
+    [ContextMenu("验证父物体设置")]
+    public void ValidateAndFixParentSettings()
+    {
+        if (objectMode != RoomObjectMode.SpawnPrefabs) return;
+        
+        int fixedCount = 0;
+        for (int i = spawnedObjects.Count - 1; i >= 0; i--)
+        {
+            var obj = spawnedObjects[i];
+            if (obj == null)
+            {
+                // 移除已销毁的物体引用
+                spawnedObjects.RemoveAt(i);
+                continue;
+            }
+            
+            // 检查父物体是否正确设置
+            if (obj.transform.parent != transform)
+            {
+                obj.transform.SetParent(transform, true);
+                fixedCount++;
+                Debug.Log($"修复了生成物体 {obj.name} 的父物体设置");
+            }
+        }
+        
+        if (fixedCount > 0)
+        {
+            Debug.Log($"共修复了 {fixedCount} 个生成物体的父物体设置");
+        }
+        else
+        {
+            Debug.Log("所有生成物体的父物体设置都正确");
+        }
+    }
+    
+    /// <summary>
+    /// 获取当前房间所有正确设置父物体的生成物体数量
+    /// </summary>
+    public int GetValidSpawnedObjectsCount()
+    {
+        if (objectMode != RoomObjectMode.SpawnPrefabs) return 0;
+        
+        int validCount = 0;
+        foreach (var obj in spawnedObjects)
+        {
+            if (obj != null && obj.transform.parent == transform)
+            {
+                validCount++;
+            }
+        }
+        return validCount;
     }
 } 

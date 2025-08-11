@@ -147,6 +147,12 @@ MonoBehaviour:
   - StopContinuousFireRPC
   - FireSingleBulletRPC
   - AuthoritativeFireRPC
+  - SyncCoins
+  - SyncWeaponUpgrade
+  - SyncBulletSplit
+  - RequestDestroyCrateFromClient
+  - RPC_SetSpawnedObjectParentImmediate
+  - RPC_EnsureObjectParent
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 1
