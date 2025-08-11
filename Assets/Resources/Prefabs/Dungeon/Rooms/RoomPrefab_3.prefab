@@ -500,16 +500,14 @@ MonoBehaviour:
   roomType: 0
   enemyPrefabs:
   - {fileID: 8166661677112973660, guid: c93f5d51b2c74477682906c54fae8512, type: 3}
-  - {fileID: 4744074878900627064, guid: 248936d4d097a460cbad9876ff5eeb62, type: 3}
-  - {fileID: 1797151974517015902, guid: 1570bac13d405450eb0b22542c1fa565, type: 3}
   spawnPoints:
-  - {fileID: 5287931104090334809}
-  - {fileID: 6244171213063003585}
-  - {fileID: 1005397358750289656}
-  - {fileID: 7010909620882459000}
-  maxEnemies: 10
-  spawnDelay: 0.6
-  spawnInterval: 3
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  maxEnemies: 4
+  spawnDelay: 1
+  spawnInterval: 3.75
   playerInRoom: 0
   roomCleared: 0
   spawningActive: 0
@@ -532,9 +530,9 @@ MonoBehaviour:
   autoCreateSpawnPoints: 1
   spawnPointCount: 4
   basicEnemyWeight: 0.4
-  fastEnemyWeight: 0.3
-  tankEnemyWeight: 0.2
-  rangedEnemyWeight: 0.1
+  fastEnemyWeight: 0.4
+  tankEnemyWeight: 0
+  rangedEnemyWeight: 0.2
   bossEnemyWeight: 0
   useCustomSettings: 0
   customSettings:

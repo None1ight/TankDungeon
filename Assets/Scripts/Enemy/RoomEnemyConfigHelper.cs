@@ -359,14 +359,14 @@ public class RoomEnemyConfigHelper : MonoBehaviour
     {
         return roomType switch
         {
-            RoomType.Easy => new RoomPreset { baseMaxEnemies = 3, baseSpawnDelay = 2f, baseSpawnInterval = 4f },
+            RoomType.Easy => new RoomPreset { baseMaxEnemies = 5, baseSpawnDelay = 2f, baseSpawnInterval = 4f },
             RoomType.Normal => new RoomPreset { baseMaxEnemies = 5, baseSpawnDelay = 1f, baseSpawnInterval = 3f },
             RoomType.Hard => new RoomPreset { baseMaxEnemies = 7, baseSpawnDelay = 0.5f, baseSpawnInterval = 2f },
             RoomType.Boss => new RoomPreset { baseMaxEnemies = 1, baseSpawnDelay = 2f, baseSpawnInterval = 10f },
             RoomType.Horde => new RoomPreset { baseMaxEnemies = 10, baseSpawnDelay = 0.2f, baseSpawnInterval = 1f },
             RoomType.Mixed => new RoomPreset { baseMaxEnemies = 6, baseSpawnDelay = 1f, baseSpawnInterval = 2.5f },
             RoomType.Sniper => new RoomPreset { baseMaxEnemies = 4, baseSpawnDelay = 1.5f, baseSpawnInterval = 4f },
-            RoomType.Tank => new RoomPreset { baseMaxEnemies = 3, baseSpawnDelay = 2f, baseSpawnInterval = 6f },
+            RoomType.Tank => new RoomPreset { baseMaxEnemies = 5, baseSpawnDelay = 2f, baseSpawnInterval = 6f },
             RoomType.Speed => new RoomPreset { baseMaxEnemies = 6, baseSpawnDelay = 0.5f, baseSpawnInterval = 2f },
             _ => new RoomPreset { baseMaxEnemies = 5, baseSpawnDelay = 1f, baseSpawnInterval = 3f }
         };
@@ -422,7 +422,7 @@ public class RoomEnemyConfigHelper : MonoBehaviour
 /// </summary>
 public class RoomPreset
 {
-    public int baseMaxEnemies = 5;
+    public int baseMaxEnemies = 7;
     public float baseSpawnDelay = 1f;
     public float baseSpawnInterval = 3f;
     
