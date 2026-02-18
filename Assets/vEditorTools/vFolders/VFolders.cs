@@ -97,7 +97,7 @@ namespace VFolders
                 var maxScrollPos = 20;
 
 
-                var scrollPos = window.GetMemberValue(isOneColumn ? "m_AssetTree" : "m_FolderTree").GetMemberValue<UnityEditor.IMGUI.Controls.TreeViewState>("state").scrollPos.y;
+                var scrollPos = window.GetMemberValue(isOneColumn ? "m_AssetTree" : "m_FolderTree").GetMemberValue<UnityEditor.IMGUI.Controls.TreeViewState<EntityId>>("state").scrollPos.y;
 
                 var opacity = ((scrollPos - minScrollPos) / (maxScrollPos - minScrollPos)).Clamp01();
 
@@ -288,7 +288,7 @@ namespace VFolders
         }
 
         static void ProjectWindowItemOnGUI(string _, Rect __) => OnSomeGUI();
-        static void HierarchyWindowItemOnGUI(int _, Rect __) => OnSomeGUI();
+        static void HierarchyWindowItemOnGUI(EntityId _, Rect __) => OnSomeGUI();
 
         static System.Action toCallInGUI;
 
@@ -316,7 +316,7 @@ namespace VFolders
 
 
 
-        static void ItemGUI(Rect itemRect, string guid, int instanceId)
+        static void ItemGUI(Rect itemRect, string guid, EntityId instanceId)
         {
             EditorWindow window;
 
@@ -378,12 +378,12 @@ namespace VFolders
 
         static void ItemGUI_2021_3_and_older(string guid, Rect itemRect)
         {
-            var instanceId = typeof(AssetDatabase).InvokeMethod<int>("GetMainAssetOrInProgressProxyInstanceID", guid.ToPath());
+            var instanceId = typeof(AssetDatabase).InvokeMethod<EntityId>("GetMainAssetOrInProgressProxyEntityId", guid.ToPath());
 
             ItemGUI(itemRect, guid, instanceId);
 
         }
-        static void ItemGUI_2022_1_and_newer(int instanceId, Rect itemRect)
+        static void ItemGUI_2022_1_and_newer(EntityId instanceId, Rect itemRect)
         {
             var guid = AssetDatabase.GetAssetPath(instanceId).ToGuid();
 
@@ -886,7 +886,7 @@ namespace VFolders
 
         }
 
-        public static TreeViewItem lastHoveredTreeItem;
+        public static TreeViewItem<EntityId> lastHoveredTreeItem;
 
         public static Rect lastHoveredRowRect_screenSpace;
 
@@ -1354,8 +1354,8 @@ namespace VFolders
                 // gui
 
 #if UNITY_2022_1_OR_NEWER
-                EditorApplication.projectWindowItemInstanceOnGUI -= ItemGUI_2022_1_and_newer;
-                EditorApplication.projectWindowItemInstanceOnGUI = ItemGUI_2022_1_and_newer + EditorApplication.projectWindowItemInstanceOnGUI;
+                EditorApplication.projectWindowItemByEntityIdOnGUI -= ItemGUI_2022_1_and_newer;
+                EditorApplication.projectWindowItemByEntityIdOnGUI = ItemGUI_2022_1_and_newer + EditorApplication.projectWindowItemByEntityIdOnGUI;
 #else
                 EditorApplication.projectWindowItemOnGUI -= ItemGUI_2021_3_and_older;
                 EditorApplication.projectWindowItemOnGUI = ItemGUI_2021_3_and_older + EditorApplication.projectWindowItemOnGUI;
@@ -1368,8 +1368,8 @@ namespace VFolders
                 EditorApplication.projectWindowItemOnGUI -= ProjectWindowItemOnGUI;
                 EditorApplication.projectWindowItemOnGUI += ProjectWindowItemOnGUI;
 
-                EditorApplication.hierarchyWindowItemOnGUI -= HierarchyWindowItemOnGUI;
-                EditorApplication.hierarchyWindowItemOnGUI += HierarchyWindowItemOnGUI;
+                EditorApplication.hierarchyWindowItemByEntityIdOnGUI -= HierarchyWindowItemOnGUI;
+                EditorApplication.hierarchyWindowItemByEntityIdOnGUI += HierarchyWindowItemOnGUI;
 
                 EditorApplication.delayCall -= DelayCallLoop;
                 EditorApplication.delayCall += DelayCallLoop;

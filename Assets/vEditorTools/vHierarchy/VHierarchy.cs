@@ -42,14 +42,14 @@ namespace VHierarchy
                     if (!curEvent.isRepaint) return;
 
 #if UNITY_2021_1_OR_NEWER
-                    var dragSelectionList = treeViewController?.GetFieldValue("m_DragSelection")?.GetFieldValue<List<int>>("m_List");
+                    var dragSelectionList = treeViewController?.GetFieldValue("m_DragSelection")?.GetFieldValue<List<EntityId>>("m_List");
 #else
-                    var dragSelectionList = treeViewController?.GetFieldValue<List<int>>("m_DragSelection");
+                    var dragSelectionList = treeViewController?.GetFieldValue<List<EntityId>>("m_DragSelection");
 #endif
 
                     var dragging = dragSelectionList != null && dragSelectionList.Any();
 
-                    isRowSelected = dragging ? (dragSelectionList.Contains(go.GetInstanceID())) : Selection.Contains(go);
+                    isRowSelected = dragging ? (dragSelectionList.Contains(go.GetEntityId())) : Selection.Contains(go);
 
                 }
                 void set_isRowBeingRenamed()
@@ -692,14 +692,14 @@ namespace VHierarchy
                 var expandedChildren = new List<GameObject>();
 
                 foreach (var iid in expandedIds)
-                    if (EditorUtility.InstanceIDToObject(iid) is GameObject expandedGo && expandedGo.scene == scene)
+                    if (EditorUtility.EntityIdToObject(iid) is GameObject expandedGo && expandedGo.scene == scene)
                         if (expandedGo.transform.parent)
                             expandedChildren.Add(expandedGo);
                         else
                             expandedRoots.Add(expandedGo);
 
                 expandQueue_toCollapseAfterAnimation = expandedChildren;
-                expandQueue_toAnimate = expandedRoots.Select(r => new ExpandQueueEntry { instanceId = r.GetInstanceID(), expand = false })
+                expandQueue_toAnimate = expandedRoots.Select(r => new ExpandQueueEntry { instanceId = r.GetEntityId(), expand = false })
                                                      .OrderBy(r => VisibleRowIndex(r.instanceId)).ToList();
 
                 EditorApplication.RepaintHierarchyWindow();
@@ -739,7 +739,7 @@ namespace VHierarchy
 
         }
 
-        static void RowGUI(int instanceId, Rect rowRect)
+        static void RowGUI(EntityId instanceId, Rect rowRect)
         {
             if (EditorWindow.focusedWindow is EditorWindow focusedWindow)
                 if (focusedWindow.GetType() == t_SceneHierarchyWindow && focusedWindow != hierarchyWindow)
@@ -752,14 +752,14 @@ namespace VHierarchy
             if (expandedIds == null)
                 UpdateExpandedIdsList();
 
-            if (EditorUtility.InstanceIDToObject(instanceId) is GameObject go)
+            if (EditorUtility.EntityIdToObject(instanceId) is GameObject go)
                 GameObjectRowGUI(go, rowRect);
             else
             {
                 var iScene = -1;
 
                 for (int i = 0; i < EditorSceneManager.sceneCount; i++)
-                    if (EditorSceneManager.GetSceneAt(i).GetHashCode() == instanceId)
+                    if (EditorSceneManager.GetSceneAt(i).GetHashCode() == instanceId.GetHashCode())
                         iScene = i;
 
                 if (iScene != -1)
@@ -805,7 +805,7 @@ namespace VHierarchy
 
                 if (hoveredGo.transform.childCount == 0) return;
 
-                SetExpandedWithAnimation(hoveredGo.GetInstanceID(), !expandedIds.Contains(hoveredGo.GetInstanceID()));
+                SetExpandedWithAnimation(hoveredGo.GetEntityId(), !expandedIds.Contains(hoveredGo.GetEntityId()));
 
                 EditorApplication.RepaintHierarchyWindow();
 
@@ -856,14 +856,14 @@ namespace VHierarchy
                 var expandedChildren = new List<GameObject>();
 
                 foreach (var iid in expandedIds)
-                    if (EditorUtility.InstanceIDToObject(iid) is GameObject expandedGo)
+                    if (EditorUtility.EntityIdToObject(iid) is GameObject expandedGo)
                         if (expandedGo.transform.parent)
                             expandedChildren.Add(expandedGo);
                         else
                             expandedRoots.Add(expandedGo);
 
                 expandQueue_toCollapseAfterAnimation = expandedChildren;
-                expandQueue_toAnimate = expandedRoots.Select(r => new ExpandQueueEntry { instanceId = r.GetInstanceID(), expand = false })
+                expandQueue_toAnimate = expandedRoots.Select(r => new ExpandQueueEntry { instanceId = r.GetEntityId(), expand = false })
                                                      .OrderBy(r => VisibleRowIndex(r.instanceId)).ToList();
 
                 EditorApplication.RepaintHierarchyWindow();
@@ -889,12 +889,12 @@ namespace VHierarchy
                 var toCollapse = new List<GameObject>();
 
                 foreach (var iid in expandedIds.ToList())
-                    if (EditorUtility.InstanceIDToObject(iid) is GameObject expandedGo && !parents.Contains(expandedGo) && expandedGo != hoveredGo)
+                    if (EditorUtility.EntityIdToObject(iid) is GameObject expandedGo && !parents.Contains(expandedGo) && expandedGo != hoveredGo)
                         toCollapse.Add(expandedGo);
 
 
-                expandQueue_toAnimate = toCollapse.Select(r => new ExpandQueueEntry { instanceId = r.GetInstanceID(), expand = false })
-                                                  .Append(new ExpandQueueEntry { instanceId = hoveredGo.GetInstanceID(), expand = true })
+                expandQueue_toAnimate = toCollapse.Select(r => new ExpandQueueEntry { instanceId = r.GetEntityId(), expand = false })
+                                                  .Append(new ExpandQueueEntry { instanceId = hoveredGo.GetEntityId(), expand = true })
                                                   .OrderBy(r => VisibleRowIndex(r.instanceId)).ToList();
 
                 EditorApplication.RepaintHierarchyWindow();
@@ -945,7 +945,7 @@ namespace VHierarchy
                 if (!expandQueue_toCollapseAfterAnimation.Any()) return;
 
                 foreach (var r in expandQueue_toCollapseAfterAnimation)
-                    SetExpanded(r.GetInstanceID(), false);
+                    SetExpanded(r.GetEntityId(), false);
 
                 expandQueue_toCollapseAfterAnimation.Clear();
 
@@ -965,26 +965,26 @@ namespace VHierarchy
         static List<ExpandQueueEntry> expandQueue_toAnimate = new List<ExpandQueueEntry>();
         static List<GameObject> expandQueue_toCollapseAfterAnimation = new List<GameObject>();
 
-        struct ExpandQueueEntry { public int instanceId; public bool expand; }
+        struct ExpandQueueEntry { public EntityId instanceId; public bool expand; }
 
 
         static void UpdateExpandedIdsList() // delayCall loop
         {
-            expandedIds = hierarchyWindow?.GetFieldValue("m_SceneHierarchy")?.GetFieldValue("m_TreeViewState")?.GetPropertyValue<List<int>>("expandedIDs") ?? new List<int>();
+            expandedIds = hierarchyWindow?.GetFieldValue("m_SceneHierarchy")?.GetFieldValue("m_TreeViewState")?.GetPropertyValue<List<EntityId>>("expandedIDs") ?? new List<EntityId>();
 
             EditorApplication.delayCall -= UpdateExpandedIdsList;
             EditorApplication.delayCall += UpdateExpandedIdsList;
 
         }
 
-        static List<int> expandedIds = new List<int>();
+        static List<EntityId> expandedIds = new List<EntityId>();
 
-        static bool IsExpanded(GameObject go) => expandedIds.Contains(go.GetInstanceID());
+        static bool IsExpanded(GameObject go) => expandedIds.Contains(go.GetEntityId());
         static bool IsVisible(GameObject go) => !go.transform.parent || (IsExpanded(go.transform.parent.gameObject) && IsVisible(go.transform.parent.gameObject));
 
-        static void SetExpandedWithAnimation(int instanceId, bool expanded) => treeViewController.InvokeMethod("ChangeFoldingForSingleItem", instanceId, expanded);
-        static void SetExpanded(int instanceId, bool expanded) => treeViewController.GetPropertyValue("data").InvokeMethod("SetExpanded", instanceId, expanded); // static void SetExpanded(int instanceId, bool expanded) => hierarchyWindow.InvokeMethod("SetExpanded", instanceId, expanded);
-        static int VisibleRowIndex(int instanceId) => treeViewController.GetPropertyValue("data").InvokeMethod<int>("GetRow", instanceId);
+        static void SetExpandedWithAnimation(EntityId instanceId, bool expanded) => treeViewController.InvokeMethod("ChangeFoldingForSingleItem", instanceId, expanded);
+        static void SetExpanded(EntityId instanceId, bool expanded) => treeViewController.GetPropertyValue("data").InvokeMethod("SetExpanded", instanceId, expanded); // static void SetExpanded(int instanceId, bool expanded) => hierarchyWindow.InvokeMethod("SetExpanded", instanceId, expanded);
+        static int VisibleRowIndex(EntityId instanceId) => treeViewController.GetPropertyValue("data").InvokeMethod<int>("GetRow", instanceId);
 
 
 
@@ -1040,7 +1040,7 @@ namespace VHierarchy
                 SceneIdMap sceneIdMap = null;
 
                 var currentSceneGuid = go.scene.path.ToGuid();
-                var originalSceneGuid = cache.originalSceneGuids_byInstanceId.GetValueOrDefault(go.GetInstanceID()) ?? currentSceneGuid;
+                var originalSceneGuid = cache.originalSceneGuids_byInstanceId.GetValueOrDefault(go.GetEntityId()) ?? currentSceneGuid;
 
 
                 void getSceneDataFromComponents()
@@ -1094,7 +1094,7 @@ namespace VHierarchy
                     if (currentSceneGuid != originalSceneGuid) return;
 
 
-                    var curInstanceIdsHash = go.scene.GetRootGameObjects().FirstOrDefault()?.GetInstanceID() ?? 0;
+                    var curInstanceIdsHash = go.scene.GetRootGameObjects().FirstOrDefault()?.GetEntityId().GetHashCode() ?? 0;
                     var curGlobalIdsHash = sceneData.goDatas_byGlobalId.Keys.Aggregate(0, (hash, r) => hash ^= r.GetHashCode());
 
                     if (sceneIdMap.instanceIdsHash == curInstanceIdsHash && sceneIdMap.globalIdsHash == curGlobalIdsHash) return;
@@ -1111,10 +1111,10 @@ namespace VHierarchy
                     }
                     void fillIdMap()
                     {
-                        sceneIdMap.globalIds_byInstanceId = new SerializableDictionary<int, GlobalID>();
+                        sceneIdMap.globalIds_byInstanceId = new SerializableDictionary<EntityId, GlobalID>();
 
                         for (int i = 0; i < instanceIds.Length; i++)
-                            if (instanceIds[i] != 0)
+                            if (instanceIds[i] != EntityId.None)
                                 sceneIdMap.globalIds_byInstanceId[instanceIds[i]] = globalIds[i];
 
                     }
@@ -1139,7 +1139,7 @@ namespace VHierarchy
                 {
                     if (sceneData == null) return;
                     if (sceneIdMap == null) return;
-                    if (!sceneIdMap.globalIds_byInstanceId.TryGetValue(go.GetInstanceID(), out var globalId)) return;
+                    if (!sceneIdMap.globalIds_byInstanceId.TryGetValue(go.GetEntityId(), out var globalId)) return;
 
                     sceneData.goDatas_byGlobalId.TryGetValue(globalId, out goData);
 
@@ -1281,7 +1281,7 @@ namespace VHierarchy
                     var sourceGoGlobalId = sourceGo.GetGlobalID();
                     var sourcePrefabGuid = sourceGoGlobalId.guid;
 
-                    cache.prefabInstanceGlobalIds_byInstanceIds[go.GetInstanceID()] = sourceGoGlobalId;
+                    cache.prefabInstanceGlobalIds_byInstanceIds[go.GetEntityId()] = sourceGoGlobalId;
 
 
                     data.sceneDatas_byGuid.TryGetValue(sourcePrefabGuid, out sceneData);
@@ -1310,7 +1310,7 @@ namespace VHierarchy
                 if (goData != null) return;
 
 
-                if (!cache.prefabInstanceGlobalIds_byInstanceIds.TryGetValue(go.GetInstanceID(), out var globalId)) return;
+                if (!cache.prefabInstanceGlobalIds_byInstanceIds.TryGetValue(go.GetEntityId(), out var globalId)) return;
 
                 var prefabGuid = globalId.guid;
 
@@ -1495,8 +1495,8 @@ namespace VHierarchy
 
             void subscribe()
             {
-                EditorApplication.hierarchyWindowItemOnGUI -= RowGUI;
-                EditorApplication.hierarchyWindowItemOnGUI = RowGUI + EditorApplication.hierarchyWindowItemOnGUI;
+                EditorApplication.hierarchyWindowItemByEntityIdOnGUI -= RowGUI;
+                EditorApplication.hierarchyWindowItemByEntityIdOnGUI = RowGUI + EditorApplication.hierarchyWindowItemByEntityIdOnGUI;
 
                 EditorApplication.update -= RepaintOnAlt;
                 EditorApplication.update += RepaintOnAlt;

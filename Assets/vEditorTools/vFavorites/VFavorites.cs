@@ -1003,12 +1003,12 @@ namespace VFavorites
                 var folderAsset = AssetDatabase.LoadAssetAtPath<Object>(path);
 
                 if (browser.GetFieldValue<int>("m_ViewMode") == 1)
-                    browser.InvokeMethod("SetFolderSelection", new[] { folderAsset.GetInstanceID() }, false);
+                    browser.InvokeMethod("SetFolderSelection", new[] { folderAsset.GetEntityId() }, false);
                 else
                 {
                     Selection.activeObject = folderAsset;
 
-                    browser.GetMemberValue("m_AssetTree")?.GetPropertyValue("data")?.InvokeMethod("SetExpanded", folderAsset.GetInstanceID(), true);
+                    browser.GetMemberValue("m_AssetTree")?.GetPropertyValue("data")?.InvokeMethod("SetExpanded", folderAsset.GetEntityId(), true);
 
                 }
 
@@ -1722,7 +1722,7 @@ namespace VFavorites
                 lockedBrowser = wrappedBrowser;
 
                 EditorPrefsCached.SetInt("vFavorites-lockedBrowserHash", lockedBrowser.GetHashCode());
-                EditorPrefsCached.SetInt("vFavorites-lockedBrowserDockAreaInstanceId", lockedBrowser.GetMemberValue<Object>("m_Parent").GetInstanceID());
+                EditorPrefsCached.SetString("vFavorites-lockedBrowserDockAreaInstanceId", EntityId.ToULong(lockedBrowser.GetMemberValue<Object>("m_Parent").GetEntityId()).ToString());
 
                 curEvent.Use();
 
@@ -1736,7 +1736,7 @@ namespace VFavorites
                 lockedBrowser = null;
 
                 EditorPrefsCached.SetInt("vFavorites-lockedBrowserHash", 0);
-                EditorPrefsCached.SetInt("vFavorites-lockedBrowserDockAreaInstanceId", 0);
+                EditorPrefsCached.SetString("vFavorites-lockedBrowserDockAreaInstanceId", "");
 
                 curEvent.Use();
 
@@ -1773,13 +1773,13 @@ namespace VFavorites
                 if (_lockedBrowser) return _lockedBrowser;
 
 
-                var lockedBrowserInstanceId = EditorPrefsCached.GetInt("vFavorites-lockedBrowserInstanceId", 0);
+                var lockedBrowserEntityIdStr = EditorPrefsCached.GetString("vFavorites-lockedBrowserInstanceId", "");
 
-                if (lockedBrowserInstanceId == 0) return null;
+                if (!ulong.TryParse(lockedBrowserEntityIdStr, out var lockedBrowserEntityIdRaw) || lockedBrowserEntityIdRaw == 0) return null;
 
 
 
-                var window = Resources.InstanceIDToObject(lockedBrowserInstanceId) as EditorWindow;
+                var window = Resources.EntityIdToObject(EntityId.FromULong(lockedBrowserEntityIdRaw)) as EditorWindow;
 
                 if (window && window.GetType() == t_BrowserWindow) // prevents iid collisions
                     _lockedBrowser = window;
@@ -1806,14 +1806,14 @@ namespace VFavorites
 
                 if (value == null)
                 {
-                    EditorPrefsCached.SetInt("vFavorites-lockedBrowserInstanceId", 0);
+                    EditorPrefsCached.SetString("vFavorites-lockedBrowserInstanceId", "");
 
                     _lockedBrowser = null;
 
                 }
                 else
                 {
-                    EditorPrefsCached.SetInt("vFavorites-lockedBrowserInstanceId", value.GetInstanceID());
+                    EditorPrefsCached.SetString("vFavorites-lockedBrowserInstanceId", EntityId.ToULong(value.GetEntityId()).ToString());
 
                     MarkAsLocked(value);
 

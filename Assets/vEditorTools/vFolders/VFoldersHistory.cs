@@ -58,9 +58,9 @@ namespace VFolders
 
                 if (treeViewAnimatesExpansion)
                     if (animatingItemTragetExpanded_fromTreeViewExpandAnimator == true)
-                        expandedIdsHashset.UnionWith(new HashSet<int>() { animatingItemId_fromTreeViewExpandAnimator });
+                        expandedIdsHashset.UnionWith(new HashSet<EntityId>() { animatingItemId_fromTreeViewExpandAnimator });
                     else
-                        expandedIdsHashset.ExceptWith(new HashSet<int>() { animatingItemId_fromTreeViewExpandAnimator });
+                        expandedIdsHashset.ExceptWith(new HashSet<EntityId>() { animatingItemId_fromTreeViewExpandAnimator });
 
 
 
@@ -68,9 +68,9 @@ namespace VFolders
                 {
                     foreach (var r in controller.expandQueue_toAnimate)
                         if (r.expand)
-                            expandedIdsHashset.UnionWith(new HashSet<int>() { r.id });
+                            expandedIdsHashset.UnionWith(new HashSet<EntityId>() { r.id });
                         else
-                            expandedIdsHashset.ExceptWith(new HashSet<int>() { r.id });
+                            expandedIdsHashset.ExceptWith(new HashSet<EntityId>() { r.id });
 
                     expandedIdsHashset.ExceptWith(controller.expandQueue_toCollapseAfterAnimation.ToHashSet());
                 }
@@ -216,11 +216,11 @@ namespace VFolders
 
 
 
-            var treeViewControllerState = treeViewController?.GetPropertyValue<TreeViewState>("state");
+            var treeViewControllerState = treeViewController?.GetPropertyValue<TreeViewState<EntityId>>("state");
 
             currentScrollPos = treeViewControllerState?.scrollPos.y ?? 0;
 
-            expandedIds = treeViewControllerState?.expandedIDs ?? new List<int>();
+            expandedIds = treeViewControllerState?.expandedIDs ?? new List<EntityId>();
 
 
 
@@ -231,7 +231,7 @@ namespace VFolders
 
             treeViewAnimatesExpansion = treeViewAnimator?.GetMemberValue<bool>("isAnimating") ?? false;
             animatingItemTragetExpanded_fromTreeViewExpandAnimator = treeViewAnimatorSetup?.GetMemberValue<bool>("expanding") ?? false;
-            animatingItemId_fromTreeViewExpandAnimator = treeViewAnimatorSetup?.GetMemberValue("item").GetMemberValue<int>("id") ?? 0;
+            animatingItemId_fromTreeViewExpandAnimator = treeViewAnimatorSetup?.GetMemberValue("item")?.GetMemberValue<EntityId>("id") ?? EntityId.None;
 
         }
 
@@ -242,13 +242,13 @@ namespace VFolders
 
         public float currentScrollPos;
 
-        public List<int> expandedIds = new();
+        public List<EntityId> expandedIds = new();
 
         public bool treeViewAnimatesScroll;
 
         public bool treeViewAnimatesExpansion;
         public bool animatingItemTragetExpanded_fromTreeViewExpandAnimator;
-        public int animatingItemId_fromTreeViewExpandAnimator;
+        public EntityId animatingItemId_fromTreeViewExpandAnimator;
 
 
 
@@ -327,7 +327,7 @@ namespace VFolders
             }
             else
             {
-                window.InvokeMethod("ShowFolderContents", AssetDatabase.LoadAssetAtPath<DefaultAsset>(prevPath).GetInstanceID(), true);
+                window.InvokeMethod("ShowFolderContents", AssetDatabase.LoadAssetAtPath<DefaultAsset>(prevPath).GetEntityId(), true);
             }
 
         }
@@ -347,7 +347,7 @@ namespace VFolders
             }
             else
             {
-                window.InvokeMethod("ShowFolderContents", AssetDatabase.LoadAssetAtPath<DefaultAsset>(nextPath).GetInstanceID(), true);
+                window.InvokeMethod("ShowFolderContents", AssetDatabase.LoadAssetAtPath<DefaultAsset>(nextPath).GetEntityId(), true);
             }
 
         }
@@ -370,7 +370,7 @@ namespace VFolders
         [System.Serializable]
         public class TreeState
         {
-            public List<int> expandedIds = new();
+            public List<EntityId> expandedIds = new();
 
             public float scrollPos;
 

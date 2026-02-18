@@ -26,7 +26,7 @@ namespace VFolders
     public class VFoldersGUI
     {
 
-        public void RowGUI(Rect rowRect, string guid, int instanceId)
+        public void RowGUI(Rect rowRect, string guid, EntityId instanceId)
         {
             var fullRowRect = rowRect.AddWidthFromRight(rowRect.x);
 
@@ -50,7 +50,7 @@ namespace VFolders
 
 
 
-            TreeViewItem treeItem = null;
+            TreeViewItem<EntityId> treeItem = null;
 
             var isRowSelected = false;
             var isRowBeingRenamed = false;
@@ -88,7 +88,7 @@ namespace VFolders
                     if (treeItem != null) return;
                     if (isFavorite || isFavoritesRoot) return;
 
-                    treeItem = treeViewController?.InvokeMethod<TreeViewItem>("FindItem", instanceId);
+                    treeItem = treeViewController?.InvokeMethod<TreeViewItem<EntityId>>("FindItem", instanceId);
 
                 }
 
@@ -407,8 +407,8 @@ namespace VFolders
 
                     var depth = ((rowRect.x - 16) / 14).RoundToInt();
 
-                    bool isLastChild(TreeViewItem item) => item.parent?.children?.LastOrDefault() == item;
-                    bool hasChilren(TreeViewItem item) => item.children != null && item.children.Count > 0;
+                    bool isLastChild(TreeViewItem<EntityId> item) => item.parent?.children?.LastOrDefault() == item;
+                    bool hasChilren(TreeViewItem<EntityId> item) => item.children != null && item.children.Count > 0;
 
                     void calcVerticalGaps_beforeFirstRowDrawn()
                     {
@@ -707,7 +707,7 @@ namespace VFolders
 
 
 
-        public void CellGUI(Rect cellRect, string guid, int instanceId)
+        public void CellGUI(Rect cellRect, string guid, EntityId instanceId)
         {
             var isFolder = AssetDatabase.IsValidFolder(guid.ToPath());
 
@@ -750,7 +750,7 @@ namespace VFolders
                     if (!VFoldersMenu.twoLineNamesEnabled) return;
 
 
-                    var isSelected = listArea_dragSelectionList.Any() ? listArea_dragSelectionList.Contains(instanceId) : Selection.instanceIDs.Contains(instanceId);
+                    var isSelected = listArea_dragSelectionList.Any() ? listArea_dragSelectionList.Contains(instanceId) : Selection.entityIds.Contains(instanceId);
 
                     var isCellBeingRenamed = isSelected && renamingCell;
 
@@ -1123,12 +1123,12 @@ namespace VFolders
             treeViewController = window.GetFieldValue(isTwoColumns ? "m_FolderTree" : "m_AssetTree");
             treeViewControllerData = treeViewController?.GetPropertyValue("data");
 
-            rows = treeViewControllerData?.InvokeMethod<IList<TreeViewItem>>("GetRows");
+            rows = treeViewControllerData?.InvokeMethod<IList<TreeViewItem<EntityId>>>("GetRows");
 
 
-            var treeViewState = treeViewController?.GetPropertyValue<TreeViewState>("state");
+            var treeViewState = treeViewController?.GetPropertyValue<TreeViewState<EntityId>>("state");
 
-            expandedIds = treeViewState?.expandedIDs ?? new List<int>();
+            expandedIds = treeViewState?.expandedIDs ?? new List<EntityId>();
 
 
 
@@ -1157,9 +1157,9 @@ namespace VFolders
 
 
 
-            listArea_dragSelectionList = listArea?.GetMemberValue("m_LocalAssets")?.GetMemberValue<List<int>>("m_DragSelection") ?? new();
-            treeView_dragSelectionList = treeViewController?.GetFieldValue("m_DragSelection")?.GetFieldValue<List<int>>("m_List") ?? new();
-            treeView_normalSelectionList = isTwoColumns ? treeViewController?.GetFieldValue("m_CachedSelection")?.GetFieldValue<List<int>>("m_List") ?? new() : null;
+            listArea_dragSelectionList = listArea?.GetMemberValue("m_LocalAssets")?.GetMemberValue<List<EntityId>>("m_DragSelection") ?? new();
+            treeView_dragSelectionList = treeViewController?.GetFieldValue("m_DragSelection")?.GetFieldValue<List<EntityId>>("m_List") ?? new();
+            treeView_normalSelectionList = isTwoColumns ? treeViewController?.GetFieldValue("m_CachedSelection")?.GetFieldValue<List<EntityId>>("m_List") ?? new() : null;
 
 
             // only treeView_normalSelectionList must be updated in repaint, the rest can be moved to UpdateState_Layout
@@ -1177,9 +1177,9 @@ namespace VFolders
         public object treeViewController;
         public object treeViewControllerData;
 
-        public IList<TreeViewItem> rows;
+        public IList<TreeViewItem<EntityId>> rows;
 
-        public List<int> expandedIds = new();
+        public List<EntityId> expandedIds = new();
 
         bool isTreeFocused;
         bool isListAreaFocused;
@@ -1190,9 +1190,9 @@ namespace VFolders
         float gridVerticalSpacing;
         float gridHorizontalSpacing;
 
-        List<int> listArea_dragSelectionList = new();
-        List<int> treeView_dragSelectionList = new();
-        List<int> treeView_normalSelectionList = new();
+        List<EntityId> listArea_dragSelectionList = new();
+        List<EntityId> treeView_dragSelectionList = new();
+        List<EntityId> treeView_normalSelectionList = new();
 
 
 

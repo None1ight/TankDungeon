@@ -1382,7 +1382,7 @@ namespace VFolders.Libs
         public struct GlobalID : System.IEquatable<GlobalID>
         {
             public Object GetObject() => GlobalObjectId.GlobalObjectIdentifierToObjectSlow(globalObjectId);
-            public int GetObjectInstanceId() => GlobalObjectId.GlobalObjectIdentifierToInstanceIDSlow(globalObjectId);
+            public EntityId GetObjectInstanceId() => GlobalObjectId.GlobalObjectIdentifierToEntityIdSlow(globalObjectId);
 
 
             public string guid => globalObjectId.assetGUID.ToString();
@@ -1416,7 +1416,7 @@ namespace VFolders.Libs
         }
 
         public static GlobalID GetGlobalID(this Object o) => new(o);
-        public static GlobalID[] GetGlobalIDs(this IEnumerable<int> instanceIds)
+        public static GlobalID[] GetGlobalIDs(this IEnumerable<EntityId> instanceIds)
         {
             var unityGlobalIds = new GlobalObjectId[instanceIds.Count()];
 
@@ -1439,13 +1439,13 @@ namespace VFolders.Libs
             return objects;
 
         }
-        public static int[] GetObjectInstanceIds(this IEnumerable<GlobalID> globalIDs)
+        public static EntityId[] GetObjectInstanceIds(this IEnumerable<GlobalID> globalIDs)
         {
             var goids = globalIDs.Select(r => r.globalObjectId).ToArray();
 
-            var iids = new int[goids.Length];
+            var iids = new EntityId[goids.Length];
 
-            GlobalObjectId.GlobalObjectIdentifiersToInstanceIDsSlow(goids, iids);
+            GlobalObjectId.GlobalObjectIdentifiersToEntityIdsSlow(goids, iids);
 
             return iids;
 
@@ -1476,7 +1476,7 @@ namespace VFolders.Libs
 
                 var m_ListAreaState = t.GetField("m_ListAreaState", maxBindingFlags).GetValue(w);
 
-                m_ListAreaState.GetType().GetField("m_SelectedInstanceIDs").SetValue(m_ListAreaState, new List<int> { folder.GetInstanceID() });
+                m_ListAreaState.GetType().GetField("m_SelectedInstanceIDs").SetValue(m_ListAreaState, new List<EntityId> { folder.GetEntityId() });
 
                 t.GetMethod("OpenSelectedFolders", maxBindingFlags).Invoke(null, null);
 

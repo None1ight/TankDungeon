@@ -58,9 +58,9 @@ namespace VFolders
         }
 
         public List<ExpandQueueEntry> expandQueue_toAnimate = new();
-        public List<int> expandQueue_toCollapseAfterAnimation = new();
+        public List<EntityId> expandQueue_toCollapseAfterAnimation = new();
 
-        public struct ExpandQueueEntry { public int id; public bool expand; }
+        public struct ExpandQueueEntry { public EntityId id; public bool expand; }
 
         public bool animatingExpansion => expandQueue_toAnimate.Any() || expandQueue_toCollapseAfterAnimation.Any();
 
@@ -148,11 +148,11 @@ namespace VFolders
 
 
 
-            var treeViewState = treeViewController?.GetPropertyValue<TreeViewState>("state");
+            var treeViewState = treeViewController?.GetPropertyValue<TreeViewState<EntityId>>("state");
 
             currentScrollPos = treeViewState?.scrollPos.y ?? 0;
 
-            expandedIds = treeViewState?.expandedIDs ?? new List<int>();
+            expandedIds = treeViewState?.expandedIDs ?? new List<EntityId>();
 
 
 
@@ -172,12 +172,12 @@ namespace VFolders
 
         public float currentScrollPos;
 
-        public List<int> expandedIds = new();
+        public List<EntityId> expandedIds = new();
 
         public bool treeViewAnimatesScroll;
         public bool treeViewAnimatesExpansion;
 
-        public int GetRowIndex(int instanceId)
+        public int GetRowIndex(EntityId instanceId)
         {
             return treeViewControllerData.InvokeMethod<int>("GetRow", instanceId);
         }
@@ -197,7 +197,7 @@ namespace VFolders
 
 
 
-        public void ToggleExpanded(TreeViewItem item)
+        public void ToggleExpanded(TreeViewItem<EntityId> item)
         {
             SetExpanded_withAnimation(item.id, !expandedIds.Contains(item.id));
 
@@ -208,12 +208,12 @@ namespace VFolders
         public void CollapseAll()
         {
 
-            var idsToCollapse_roots = expandedIds.Where(id => EditorUtility.InstanceIDToObject(id).GetPath() is string path &&
+            var idsToCollapse_roots = expandedIds.Where(id => EditorUtility.EntityIdToObject(id).GetPath() is string path &&
                                                                    path.HasParentPath() &&
                                                                   (path.GetParentPath() == "Assets" || path.GetParentPath() == "Packages"));
 
 
-            var idsToCollapse_children = expandedIds.Where(id => EditorUtility.InstanceIDToObject(id).GetPath() is string path &&
+            var idsToCollapse_children = expandedIds.Where(id => EditorUtility.EntityIdToObject(id).GetPath() is string path &&
                                                                      !path.IsNullOrEmpty() &&
                                                                       path != "Assets" &&
                                                                       path != "Packages" &&
@@ -233,12 +233,12 @@ namespace VFolders
 
         }
 
-        public void Isolate(TreeViewItem targetItem)
+        public void Isolate(TreeViewItem<EntityId> targetItem)
         {
 
-            List<TreeViewItem> getParents(TreeViewItem item)
+            List<TreeViewItem<EntityId>> getParents(TreeViewItem<EntityId> item)
             {
-                var parents = new List<TreeViewItem>();
+                var parents = new List<TreeViewItem<EntityId>>();
 
                 while (item.parent != null)
                     parents.Add(item = item.parent);
@@ -251,11 +251,11 @@ namespace VFolders
 
 
 
-            var expandedVisibleItems = new List<TreeViewItem>();
+            var expandedVisibleItems = new List<TreeViewItem<EntityId>>();
 
             foreach (var expandedId in expandedIds)
                 if (GetRowIndex(expandedId) is int rowIndex && rowIndex != -1)
-                    expandedVisibleItems.Add(treeViewControllerData.InvokeMethod<TreeViewItem>("GetItem", rowIndex));
+                    expandedVisibleItems.Add(treeViewControllerData.InvokeMethod<TreeViewItem<EntityId>>("GetItem", rowIndex));
 
 
 
@@ -280,7 +280,7 @@ namespace VFolders
 
 
 
-        public void StartExpandAnimation(List<int> targetExpandedIds)
+        public void StartExpandAnimation(List<EntityId> targetExpandedIds)
         {
 
             var toExpand = targetExpandedIds.Except(expandedIds).ToHashSet();
@@ -290,9 +290,9 @@ namespace VFolders
 
             // hanlde non-animated expansions/collapses
 
-            bool hasParentToCollapse(int id)
+            bool hasParentToCollapse(EntityId id)
             {
-                var o = Resources.InstanceIDToObject(id);
+                var o = Resources.EntityIdToObject(id);
 
                 if (!o) return false;
 
@@ -308,15 +308,15 @@ namespace VFolders
                 if (!parentAsset) return false; // packages item
 
 
-                var parentId = parentAsset.GetInstanceID();
+                var parentId = parentAsset.GetEntityId();
 
                 return toCollapse.Contains(parentId)
                     || hasParentToCollapse(parentId);
 
             }
-            bool areAllParentsExpanded(int id)
+            bool areAllParentsExpanded(EntityId id)
             {
-                var o = Resources.InstanceIDToObject(id);
+                var o = Resources.EntityIdToObject(id);
 
                 if (!o) return true;
 
@@ -332,7 +332,7 @@ namespace VFolders
                 if (!parentAsset) return true; // packages item
 
 
-                var parentId = parentAsset.GetInstanceID();
+                var parentId = parentAsset.GetEntityId();
 
                 return expandedIds.Contains(parentId)
                          && areAllParentsExpanded(parentId);
@@ -364,15 +364,15 @@ namespace VFolders
 
         }
 
-        public void SetExpandedIds(List<int> targetExpandedIds)
+        public void SetExpandedIds(List<EntityId> targetExpandedIds)
         {
             treeViewControllerData.InvokeMethod("SetExpandedIDs", targetExpandedIds.ToArray());
         }
-        public void SetExpanded_withAnimation(int instanceId, bool expanded)
+        public void SetExpanded_withAnimation(EntityId instanceId, bool expanded)
         {
             treeViewController.InvokeMethod("ChangeFoldingForSingleItem", instanceId, expanded);
         }
-        public void SetExpanded_withoutAnimation(int instanceId, bool expanded)
+        public void SetExpanded_withoutAnimation(EntityId instanceId, bool expanded)
         {
             treeViewControllerData.InvokeMethod("SetExpanded", instanceId, expanded);
         }
@@ -391,7 +391,7 @@ namespace VFolders
 
         public void SetScrollPos(float targetScrollPos)
         {
-            treeViewController.GetPropertyValue<TreeViewState>("state").scrollPos = Vector2.up * targetScrollPos;
+            treeViewController.GetPropertyValue<TreeViewState<EntityId>>("state").scrollPos = Vector2.up * targetScrollPos;
         }
 
 
@@ -400,10 +400,10 @@ namespace VFolders
         public void RevealFolder(string path, bool expand, bool highlight, bool snapToTopMargin)
         {
 
-            int getId(string path) => AssetDatabase.LoadAssetAtPath<DefaultAsset>(path).GetInstanceID();
+            EntityId getId(string path) => AssetDatabase.LoadAssetAtPath<DefaultAsset>(path).GetEntityId();
 
 
-            var idsToExpand = new List<int>();
+            var idsToExpand = new List<EntityId>();
 
             if (expand)
                 idsToExpand.Add(getId(path));
@@ -477,14 +477,14 @@ namespace VFolders
 
 
             // update folder tree
-            window.GetMemberValue("m_FolderTree").InvokeMethod("SetSelection", new[] { AssetDatabase.LoadAssetAtPath<DefaultAsset>(path).GetInstanceID() }, false);
+            window.GetMemberValue("m_FolderTree").InvokeMethod("SetSelection", new[] { AssetDatabase.LoadAssetAtPath<DefaultAsset>(path).GetEntityId() }, false);
 
 
             // update list area
             var listAreaRect = window.GetMemberValue("m_ListAreaRect");
             var searchFilter = window.GetMemberValue("m_SearchFilter");
             var checkThumbnails = false;
-            var assetToInstanceId = (System.Func<string, int>)((s) => typeof(AssetDatabase).InvokeMethod<int>("GetMainAssetInstanceID", s));
+            var assetToInstanceId = (System.Func<string, EntityId>)((s) => typeof(AssetDatabase).InvokeMethod<EntityId>("GetMainAssetEntityId", s));
 
             window.GetMemberValue("m_ListArea")?.InvokeMethod("InitForSearch", listAreaRect, HierarchyType.Assets, searchFilter, checkThumbnails, assetToInstanceId);
 

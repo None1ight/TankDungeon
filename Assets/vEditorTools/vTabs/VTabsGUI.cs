@@ -584,9 +584,9 @@ namespace VTabs
                     if (tabInfo.folderGuid.IsNullOrEmpty()) return;
 
 
-                    var iid = AssetDatabase.LoadAssetAtPath<Object>(AssetDatabase.GUIDToAssetPath(tabInfo.folderGuid)).GetInstanceID();
+                    var iid = AssetDatabase.LoadAssetAtPath<Object>(AssetDatabase.GUIDToAssetPath(tabInfo.folderGuid)).GetEntityId();
 
-                    window.GetFieldValue("m_ListAreaState").SetFieldValue("m_SelectedInstanceIDs", new List<int> { iid });
+                    window.GetFieldValue("m_ListAreaState").SetFieldValue("m_SelectedInstanceIDs", new List<EntityId> { iid });
 
                     t_ProjectBrowser.InvokeMethod("OpenSelectedFolders");
 
@@ -605,7 +605,7 @@ namespace VTabs
 
 
                     var folderPath = tabInfo.folderGuid.ToPath();
-                    var folderIid = AssetDatabase.LoadAssetAtPath<Object>(folderPath).GetInstanceID();
+                    var folderIid = AssetDatabase.LoadAssetAtPath<Object>(folderPath).GetEntityId();
 
                     data.SetMemberValue("m_rootInstanceID", folderIid);
 

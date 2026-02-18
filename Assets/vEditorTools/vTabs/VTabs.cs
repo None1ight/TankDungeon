@@ -446,7 +446,7 @@ namespace VTabs
             }
             void getAdjustedIcon()
             {
-                if (adjustedObjectIconsBySourceIid.TryGetValue(sourceIcon.GetInstanceID(), out adjustedIcon)) return;
+                if (adjustedObjectIconsBySourceIid.TryGetValue(sourceIcon.GetEntityId(), out adjustedIcon)) return;
 
 
                 adjustedIcon = new Texture2D(sourceIcon.width, sourceIcon.height, sourceIcon.format, sourceIcon.mipmapCount, false);
@@ -456,7 +456,7 @@ namespace VTabs
                 Graphics.CopyTexture(sourceIcon, adjustedIcon);
 
 
-                adjustedObjectIconsBySourceIid[sourceIcon.GetInstanceID()] = adjustedIcon;
+                adjustedObjectIconsBySourceIid[sourceIcon.GetEntityId()] = adjustedIcon;
 
             }
 
@@ -504,7 +504,7 @@ namespace VTabs
         }
 
 
-        static Dictionary<int, Texture2D> adjustedObjectIconsBySourceIid = new Dictionary<int, Texture2D>();
+        static Dictionary<EntityId, Texture2D> adjustedObjectIconsBySourceIid = new Dictionary<EntityId, Texture2D>();
 
 
 
@@ -548,14 +548,14 @@ namespace VTabs
                 if (browser.GetMemberValue("m_AssetTree") is not object m_AssetTree) return;
                 if (m_AssetTree.GetMemberValue("data") is not object data) return;
 
-                var m_rootInstanceID = data.GetMemberValue<int>("m_rootInstanceID");
+                var m_rootInstanceID = data.GetMemberValue<EntityId>("m_rootInstanceID");
 
                 void setInitial()
                 {
-                    if (m_rootInstanceID != 0) return;
+                    if (m_rootInstanceID != EntityId.None) return;
 
                     var folderPath = browser.GetLockedFolderPath_oneColumn();
-                    var folderIid = AssetDatabase.LoadAssetAtPath<Object>(folderPath).GetInstanceID();
+                    var folderIid = AssetDatabase.LoadAssetAtPath<Object>(folderPath).GetEntityId();
 
                     data.SetMemberValue("m_rootInstanceID", folderIid);
 
@@ -564,10 +564,10 @@ namespace VTabs
                 }
                 void update()
                 {
-                    if (m_rootInstanceID == 0) return;
+                    if (m_rootInstanceID == EntityId.None) return;
 
                     var folderIid = m_rootInstanceID;
-                    var folderPath = EditorUtility.InstanceIDToObject(folderIid).GetPath();
+                    var folderPath = EditorUtility.EntityIdToObject(folderIid).GetPath();
 
                     browser.SetLockedFolderPath_oneColumn(folderPath);
 
@@ -578,7 +578,7 @@ namespace VTabs
                 {
                     if (browser.GetMemberValue<bool>("isLocked")) return;
 
-                    data.SetMemberValue("m_rootInstanceID", 0);
+                    data.SetMemberValue("m_rootInstanceID", EntityId.None);
                     browser.SetLockedFolderPath_oneColumn("Assets");
 
                     m_AssetTree.InvokeMethod("ReloadData");
@@ -633,7 +633,7 @@ namespace VTabs
                         if (delayedFolderGuid == curFolderGuid) return;
 
 
-                        var folderIid = AssetDatabase.LoadAssetAtPath<Object>(AssetDatabase.GUIDToAssetPath(delayedFolderGuid)).GetInstanceID();
+                        var folderIid = AssetDatabase.LoadAssetAtPath<Object>(AssetDatabase.GUIDToAssetPath(delayedFolderGuid)).GetEntityId();
 
                         browser.InvokeMethod("SetFolderSelection", new[] { folderIid }, false);
 
@@ -1078,7 +1078,7 @@ namespace VTabs
         }
 
         static void ProjectWindowItemOnGUI(string _, Rect __) => OnSomeGUI();
-        static void HierarchyWindowItemOnGUI(int _, Rect __) => OnSomeGUI();
+        static void HierarchyWindowItemOnGUI(EntityId _, Rect __) => OnSomeGUI();
 
         static Action toCallInGUI;
 
@@ -1456,8 +1456,8 @@ namespace VTabs
             EditorApplication.projectWindowItemOnGUI -= ProjectWindowItemOnGUI;
             EditorApplication.projectWindowItemOnGUI += ProjectWindowItemOnGUI;
 
-            EditorApplication.hierarchyWindowItemOnGUI -= HierarchyWindowItemOnGUI;
-            EditorApplication.hierarchyWindowItemOnGUI += HierarchyWindowItemOnGUI;
+            EditorApplication.hierarchyWindowItemByEntityIdOnGUI -= HierarchyWindowItemOnGUI;
+            EditorApplication.hierarchyWindowItemByEntityIdOnGUI += HierarchyWindowItemOnGUI;
 
             EditorApplication.delayCall -= DelayCallLoop;
             EditorApplication.delayCall += DelayCallLoop;
@@ -1498,7 +1498,7 @@ namespace VTabs
         }
         public static List<EditorWindow> _allEditorWindows;
 
-        public static IEnumerable<Object> allDockAreas => allEditorWindows.Where(r => r.hasFocus && r.docked && !r.maximized).Select(r => r.GetMemberValue<Object>("m_Parent"));
+        public static IEnumerable<Object> allDockAreas => allEditorWindows.Where(r => r.hasFocus && r.docked && !r.maximized).Select(r => r.GetMemberValue<Object>("m_Parent")).Where(p => p != null && t_DockArea.IsAssignableFrom(p.GetType()));
 
 
 
