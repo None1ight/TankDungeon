@@ -186,7 +186,7 @@ public class Bullet : MonoBehaviourPun
         // 设置速度
         if (rb != null)
         {
-            rb.velocity = direction * speed;
+            rb.linearVelocity = direction * speed;
         }
     }
 
@@ -581,7 +581,7 @@ public class Bullet : MonoBehaviourPun
         {
             // 发送位置、速度、标量速度和时间戳
             stream.SendNext(transform.position);
-            stream.SendNext(rb != null ? rb.velocity : Vector2.zero);
+            stream.SendNext(rb != null ? rb.linearVelocity : Vector2.zero);
             stream.SendNext(speed); // 新增：同步标量速度
             stream.SendNext(timeAlive);
         }
@@ -600,17 +600,8 @@ public class Bullet : MonoBehaviourPun
             // 使用预测位置补偿延迟
             Vector3 predictedPosition = networkPosition + (Vector3)networkVelocity * networkLag;
             
-                         // 根据子弹速度和网络质量调整插值强度
-             float interpolationSpeed;
-             if (BulletSyncOptimizer.Instance != null)
-             {
-                 interpolationSpeed = BulletSyncOptimizer.Instance.GetRecommendedInterpolationSpeed(speed);
-                 BulletSyncOptimizer.Instance.RecordSyncLag(networkLag);
-             }
-             else
-             {
-                 interpolationSpeed = Mathf.Clamp(speed * 0.8f, 30f, 100f);
-             }
+            // 根据子弹速度和网络质量调整插值强度
+            float interpolationSpeed = Mathf.Clamp(speed * 0.8f, 30f, 100f);
             
             // 如果距离太远，直接设置位置（避免子弹"追赶"效果）
             float distance = Vector3.Distance(transform.position, predictedPosition);
@@ -628,7 +619,7 @@ public class Bullet : MonoBehaviourPun
             // 同步速度
             if (rb != null)
             {
-                rb.velocity = networkVelocity;
+                rb.linearVelocity = networkVelocity;
             }
             
             // 同步标量速度（重要：确保speed变量与实际速度一致）

@@ -1,6 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
-using Cinemachine;
+using Unity.Cinemachine;
 
 public class DungeonCameraManager
 {
@@ -91,7 +91,7 @@ public class DungeonCameraManager
         }
         
         // 确保摄像头使用正交投影（2D游戏）
-        camera.m_Lens.Orthographic = true;
+        camera.m_Lens.ModeOverride = LensSettings.OverrideModes.Orthographic;
         // camera.m_Lens.OrthographicSize = 8f;
     }
     

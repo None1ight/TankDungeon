@@ -175,7 +175,7 @@ public class StatusEffectManager : MonoBehaviour
 {
     public static StatusEffectManager Instance { get; private set; }
     
-    private Dictionary<int, StatusEffect> activeEffects = new Dictionary<int, StatusEffect>();
+    private Dictionary<EntityId, StatusEffect> activeEffects = new Dictionary<EntityId, StatusEffect>();
     
     private void Awake()
     {
@@ -193,7 +193,7 @@ public class StatusEffectManager : MonoBehaviour
     private void Update()
     {
         // 更新所有状态效果
-        var keysToRemove = new List<int>();
+        var keysToRemove = new List<EntityId>();
         
         foreach (var kvp in activeEffects)
         {
@@ -209,7 +209,7 @@ public class StatusEffectManager : MonoBehaviour
         }
         
         // 清理过期效果
-        foreach (int key in keysToRemove)
+        foreach (EntityId key in keysToRemove)
         {
             activeEffects.Remove(key);
         }
@@ -222,7 +222,7 @@ public class StatusEffectManager : MonoBehaviour
     {
         if (target == null) return;
         
-        int targetID = target.GetInstanceID();
+        EntityId targetID = target.GetEntityId();
         
         // 检查是否已有相同类型的效果
         if (activeEffects.ContainsKey(targetID))
@@ -322,7 +322,7 @@ public class StatusEffectManager : MonoBehaviour
         }
     }
     
-    private void RemoveStatusEffect(int targetID, StatusEffectType type)
+    private void RemoveStatusEffect(EntityId targetID, StatusEffectType type)
     {
         if (!activeEffects.ContainsKey(targetID)) return;
         

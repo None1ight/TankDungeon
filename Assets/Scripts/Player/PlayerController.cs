@@ -514,7 +514,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             }
             
             // 应用移动
-            rb.velocity = moveDirection * actualSpeed;
+            rb.linearVelocity = moveDirection * actualSpeed;
             
             // 记录移动方向用于身体旋转
             lastMoveDirection = moveDirection;
@@ -526,7 +526,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            rb.velocity = Vector2.zero;
+            rb.linearVelocity = Vector2.zero;
         }
     }
     
@@ -1230,7 +1230,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             // 停止物理移动
             if (rb != null)
             {
-                rb.velocity = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
                 rb.angularVelocity = 0f;
             }
         }
@@ -1251,7 +1251,7 @@ public class PlayerController : MonoBehaviourPun, IPunObservable
             moveInput = Vector2.zero;
             if (rb != null)
             {
-                rb.velocity = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
                 rb.angularVelocity = 0f;
             }
             Debug.Log($"玩家 {playerID} 开始复活队友，移动被限制");

@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
-using Cinemachine;
+using Unity.Cinemachine;
 
 public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
 {
@@ -158,8 +158,8 @@ public class NetworkPlayerController : MonoBehaviourPun, IPunObservable
         if (rb != null)
         {
             rb.isKinematic = false;
-            rb.drag = 15f;          // 高阻力，快速停止非网络运动
-            rb.angularDrag = 15f;   // 高角阻力
+            rb.linearDamping = 15f;          // 高阻力，快速停止非网络运动
+            rb.angularDamping = 15f;   // 高角阻力
             rb.mass = 10f;          // 增加质量，减少被推动
         }
         

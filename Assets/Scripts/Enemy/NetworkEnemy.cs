@@ -468,7 +468,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         // 控制移动：只有在Move状态下才允许移动
         if (newState != AIState.Move && rb != null)
         {
-            rb.velocity = Vector2.zero;
+            rb.linearVelocity = Vector2.zero;
         }
         
         // 同步动画状态
@@ -533,7 +533,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             // 非移动状态下停止移动
             if (rb != null)
             {
-                rb.velocity = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
             }
             return;
         }
@@ -551,19 +551,19 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                     if (distanceToPlayer < rangedKeepMinDistance)
                     {
                         Vector2 retreatDir = (transform.position - targetPlayer.position).normalized; // 后撤
-                        rb.velocity = retreatDir * moveSpeed;
+                        rb.linearVelocity = retreatDir * moveSpeed;
                         FaceTarget(targetPlayer.position);
                     }
                     else if (distanceToPlayer > rangedAttackRange)
                     {
                         Vector2 approachDir = (targetPlayer.position - transform.position).normalized; // 前压
-                        rb.velocity = approachDir * moveSpeed;
+                        rb.linearVelocity = approachDir * moveSpeed;
                         FaceTarget(targetPlayer.position);
                     }
                     else
                     {
                         // 在[保持最小距离, 触发射击距离]带内：悬停并面向玩家
-                        rb.velocity = Vector2.zero;
+                        rb.linearVelocity = Vector2.zero;
                         FaceTarget(targetPlayer.position);
                     }
                 }
@@ -571,7 +571,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                 {
                     // 原有近战/其他逻辑：持续接近
                     Vector2 direction = (targetPlayer.position - transform.position).normalized;
-                    rb.velocity = direction * moveSpeed;
+                    rb.linearVelocity = direction * moveSpeed;
                     FaceTarget(targetPlayer.position);
                 }
             }
@@ -581,7 +581,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
                 targetPlayer = null;
                 if (rb != null)
                 {
-                    rb.velocity = Vector2.zero;
+                    rb.linearVelocity = Vector2.zero;
                 }
             }
         }
@@ -591,11 +591,11 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             if (Random.value < 0.02f) // 2%概率改变方向
             {
                 Vector2 randomDirection = new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)).normalized;
-                rb.velocity = randomDirection * patrolSpeed;
+                rb.linearVelocity = randomDirection * patrolSpeed;
             }
             else if (Random.value < 0.005f) // 更小概率停下来
             {
-                rb.velocity = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
             }
         }
     }
@@ -610,7 +610,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
             // 攻击时停止移动
             if (rb != null)
             {
-                rb.velocity = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
             }
 
             // 检查攻击冷却时间
@@ -766,7 +766,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         // 攻击期间强制停止移动
         if (rb != null)
         {
-            rb.velocity = Vector2.zero;
+            rb.linearVelocity = Vector2.zero;
         }
         
         bool projectileFired = false;
@@ -777,9 +777,9 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         while (elapsedTime < timeoutDuration && targetPlayer != null)
         {
             // 持续确保攻击期间不移动
-            if (rb != null && rb.velocity.magnitude > 0.1f)
+            if (rb != null && rb.linearVelocity.magnitude > 0.1f)
             {
-                rb.velocity = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
             }
             // 检查动画控制器是否存在
             if (animationController != null)
@@ -839,7 +839,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         // 攻击期间停止移动
         if (rb != null)
         {
-            rb.velocity = Vector2.zero;
+            rb.linearVelocity = Vector2.zero;
         }
         
         // 等待延迟时间
@@ -877,10 +877,10 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         Debug.Log($"开始基于动画的攻击: {attackType}, 触发进度: {triggerProgress}");
         
         // 攻击期间强制停止移动
-        Vector2 originalVelocity = rb != null ? rb.velocity : Vector2.zero;
+        Vector2 originalVelocity = rb != null ? rb.linearVelocity : Vector2.zero;
         if (rb != null)
         {
-            rb.velocity = Vector2.zero;
+            rb.linearVelocity = Vector2.zero;
         }
         
         bool attackTriggered = false;
@@ -890,9 +890,9 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         while (elapsedTime < timeoutDuration)
         {
             // 持续确保攻击期间不移动
-            if (rb != null && rb.velocity.magnitude > 0.1f)
+            if (rb != null && rb.linearVelocity.magnitude > 0.1f)
             {
-                rb.velocity = Vector2.zero;
+                rb.linearVelocity = Vector2.zero;
             }
             // 检查动画控制器是否存在
             if (animationController != null)
@@ -1442,7 +1442,7 @@ public class NetworkEnemy : MonoBehaviourPun, IPunObservable
         // 停止移动
         if (rb != null)
         {
-            rb.velocity = Vector2.zero;
+            rb.linearVelocity = Vector2.zero;
         }
 
         // 播放死亡动画

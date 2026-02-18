@@ -1,5 +1,5 @@
 using UnityEngine;
-using Cinemachine;
+using Unity.Cinemachine;
 using UnityEngine.UI;
 using System.Collections;
 
@@ -248,12 +248,12 @@ public class HitFeedback : MonoBehaviour
         if (noise != null)
         {
             // Cinemachine震动
-            float originalAmp = noise.m_AmplitudeGain;
-            noise.m_AmplitudeGain = actualIntensity;
+            float originalAmp = noise.AmplitudeGain;
+            noise.AmplitudeGain = actualIntensity;
             
             yield return new WaitForSeconds(shakeDuration);
             
-            noise.m_AmplitudeGain = originalAmp;
+            noise.AmplitudeGain = originalAmp;
         }
         else if (playerCamera != null)
         {

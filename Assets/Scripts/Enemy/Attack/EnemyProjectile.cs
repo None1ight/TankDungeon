@@ -67,7 +67,7 @@ public class EnemyProjectile : MonoBehaviour
         // 设置刚体运动属性，降低穿透丢碰概率
         if (rb != null)
         {
-            rb.velocity = direction * finalSpeed;
+            rb.linearVelocity = direction * finalSpeed;
             rb.gravityScale = 0f;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         }

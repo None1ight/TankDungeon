@@ -564,7 +564,7 @@ public class GameManager : MonoBehaviourPun
                 Rigidbody2D playerRb = player.GetComponent<Rigidbody2D>();
                 if (playerRb != null)
                 {
-                    playerRb.velocity = Vector2.zero;
+                    playerRb.linearVelocity = Vector2.zero;
                     playerRb.angularVelocity = 0f;
                 }
                 

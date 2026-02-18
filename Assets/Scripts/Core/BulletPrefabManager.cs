@@ -76,8 +76,8 @@ public class BulletPrefabManager : MonoBehaviour
         // 添加物理组件
         Rigidbody2D rb = bullet.AddComponent<Rigidbody2D>();
         rb.gravityScale = 0f; // 子弹不受重力影响
-        rb.drag = 0f;
-        rb.angularDrag = 0f;
+        rb.linearDamping = 0f;
+        rb.angularDamping = 0f;
         
         // 添加碰撞体
         CircleCollider2D collider = bullet.AddComponent<CircleCollider2D>();

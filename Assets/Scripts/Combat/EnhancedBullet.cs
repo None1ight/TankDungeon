@@ -275,7 +275,7 @@ public class EnhancedBullet : Bullet
         currentBounces++;
         
         Vector2 normal = GetWallNormal(wall);
-        Vector2 bounceDirection = Vector2.Reflect(GetComponent<Rigidbody2D>().velocity.normalized, normal);
+        Vector2 bounceDirection = Vector2.Reflect(GetComponent<Rigidbody2D>().linearVelocity.normalized, normal);
         
         SetDirection(bounceDirection);
         
@@ -433,7 +433,7 @@ public class EnhancedBullet : Bullet
         
         // 获取子弹预制体
         GameObject bulletPrefab = gameObject;
-        Vector2 currentDirection = GetComponent<Rigidbody2D>().velocity.normalized;
+        Vector2 currentDirection = GetComponent<Rigidbody2D>().linearVelocity.normalized;
         
         // 创建分裂子弹
         BulletModifierSystem.CreateSplitBullets(
