@@ -2605,11 +2605,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: GamaManager
       objectReference: {fileID: 0}
-    - target: {fileID: 445295120705991405, guid: b6e20a7aed47249469f51c8d8f132b09,
-        type: 3}
-      propertyPath: showSyncStats
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 445295120705991406, guid: b6e20a7aed47249469f51c8d8f132b09,
         type: 3}
       propertyPath: sceneViewId

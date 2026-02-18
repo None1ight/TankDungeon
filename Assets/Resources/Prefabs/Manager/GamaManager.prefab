@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 445295120705991392}
   - component: {fileID: 445295120705991407}
   - component: {fileID: 445295120705991406}
-  - component: {fileID: 445295120705991405}
   m_Layer: 0
   m_Name: GamaManager
   m_TagString: Untagged
@@ -77,20 +76,3 @@ MonoBehaviour:
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
---- !u!114 &445295120705991405
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 445295120705991394}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 907bd9e542ed7400abb6848bab9b6fb6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  showSyncStats: 1
-  statsUpdateInterval: 1
-  bulletSyncRate: 30
-  enableDistanceOptimization: 1
-  distanceThreshold: 20
