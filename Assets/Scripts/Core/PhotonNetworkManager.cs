@@ -47,10 +47,22 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
             
             // 注册预制体
             RegisterPrefabs();
+
+            // 注册 Photon 回调，确保房间与断线事件能正常派发给订阅方
+            PhotonNetwork.AddCallbackTarget(this);
         }
         else
         {
             Destroy(gameObject);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            PhotonNetwork.RemoveCallbackTarget(this);
+            Instance = null;
         }
     }
 
@@ -93,9 +105,21 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     #endregion
 
     #region 房间管理
+    public bool IsReadyForMatchmaking
+    {
+        get
+        {
+            return PhotonNetwork.IsConnectedAndReady
+                && PhotonNetwork.Server == ServerConnection.MasterServer;
+        }
+    }
+
     public void CreateRoom(string roomName = null)
     {
-        if (!PhotonNetwork.IsConnectedAndReady) return;
+        if (!IsReadyForMatchmaking)
+        {
+            return;
+        }
 
         if (string.IsNullOrEmpty(roomName))
             roomName = defaultRoomName + "_" + UnityEngine.Random.Range(1000, 9999);
@@ -112,14 +136,20 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
 
     public void JoinRoom(string roomName)
     {
-        if (!PhotonNetwork.IsConnectedAndReady) return;
+        if (!IsReadyForMatchmaking)
+        {
+            return;
+        }
 
         PhotonNetwork.JoinRoom(roomName);
     }
 
     public void JoinRandomRoom()
     {
-        if (!PhotonNetwork.IsConnectedAndReady) return;
+        if (!IsReadyForMatchmaking)
+        {
+            return;
+        }
 
         PhotonNetwork.JoinRandomRoom();
     }
@@ -226,8 +256,11 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
         isConnecting = false;
         OnConnectedToMasterEvent?.Invoke();
 
-        // 自动加入大厅
-        PhotonNetwork.JoinLobby();
+        // 自动加入大厅（仅在位于主服务器且尚未加入大厅时发起）
+        if (PhotonNetwork.NetworkClientState == ClientState.ConnectedToMasterServer)
+        {
+            PhotonNetwork.JoinLobby();
+        }
     }
 
     public void OnDisconnected(DisconnectCause cause)
@@ -276,23 +309,16 @@ public class PhotonNetworkManager : MonoBehaviourPun, IConnectionCallbacks, IMat
     public void OnCreateRoomFailed(short returnCode, string message)
     {
         Debug.LogError($"创建房间失败: {message} (代码: {returnCode})");
-        
-        // 尝试加入随机房间
-        JoinRandomRoom();
     }
 
     public void OnJoinRoomFailed(short returnCode, string message)
     {
         Debug.LogError($"加入房间失败: {message} (代码: {returnCode})");
-        
-        // 尝试创建新房间
-        CreateRoom();
     }
 
     public void OnJoinRandomFailed(short returnCode, string message)
     {
-        // 创建新房间
-        CreateRoom();
+        Debug.LogWarning($"加入随机房间失败: {message} (代码: {returnCode})");
     }
 
     // 修改OnPlayerEnteredRoom方法，新玩家加入时由主机生成

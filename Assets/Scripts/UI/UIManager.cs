@@ -770,7 +770,7 @@ public partial class UIManager : MonoBehaviour
             }
             
             // 检查网络连接状态
-            if (!PhotonNetwork.IsConnectedAndReady)
+            if (!PhotonNetwork.IsConnectedAndReady || !PhotonNetwork.InRoom)
             {
                 Debug.LogWarning("网络连接不稳定，无法操作传送门");
                 ShowNotification("网络连接不稳定，请稍后再试！");

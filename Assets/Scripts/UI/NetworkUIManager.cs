@@ -148,21 +148,36 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
     #region 网络操作
 
+    private bool IsReadyForMatchmaking
+    {
+        get
+        {
+            return PhotonNetwork.IsConnectedAndReady
+                && PhotonNetwork.Server == ServerConnection.MasterServer;
+        }
+    }
+
     public void ConnectToServer()
     {
+        hasUserInitiatedConnection = true;
+
+        // 在连接前确保把输入框的昵称同步到 PhotonNetwork.NickName
+        if (playerNameInput != null)
+        {
+            string enteredName = string.IsNullOrWhiteSpace(playerNameInput.text) ? null : playerNameInput.text.Trim();
+            PhotonNetwork.NickName = string.IsNullOrEmpty(enteredName)
+                ? ($"Player {UnityEngine.Random.Range(1000, 9999)}")
+                : enteredName;
+        }
+
+        if (IsReadyForMatchmaking && !PhotonNetwork.InRoom)
+        {
+            ShowRoomPanel();
+            return;
+        }
+
         if (!PhotonNetwork.IsConnected)
         {
-            hasUserInitiatedConnection = true;
-
-            // 在连接前确保把输入框的昵称同步到 PhotonNetwork.NickName
-            if (playerNameInput != null)
-            {
-                string enteredName = string.IsNullOrWhiteSpace(playerNameInput.text) ? null : playerNameInput.text.Trim();
-                PhotonNetwork.NickName = string.IsNullOrEmpty(enteredName)
-                    ? ($"Player {UnityEngine.Random.Range(1000, 9999)}")
-                    : enteredName;
-            }
-
             // 使用PhotonNetworkManager进行连接
             if (PhotonNetworkManager.Instance != null)
             {
@@ -175,10 +190,19 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
             UpdateConnectionStatus("正在连接...");
         }
+        else if (!PhotonNetwork.InRoom)
+        {
+            UpdateConnectionStatus("正在连接主服务器...");
+        }
     }
 
     public void DisconnectFromServer()
     {
+        hasUserInitiatedConnection = false;
+        gameStarted = false;
+        hasSpawnedPlayer = false;
+        ResetAllRoomStates();
+
         if (PhotonNetwork.IsConnected)
         {
             PhotonNetwork.Disconnect();
@@ -195,10 +219,10 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             return;
         }
 
-        // 检查连接状态
-        if (!PhotonNetwork.IsConnectedAndReady)
+        // 检查是否已连接到主服务器并就绪（排除 NameServer 测速/切换过渡态）
+        if (!IsReadyForMatchmaking)
         {
-            UpdateRoomStatus("请先连接到服务器");
+            UpdateRoomStatus(PhotonNetwork.IsConnected ? "正在连接主服务器，请稍候..." : "请先连接到服务器");
             return;
         }
 
@@ -223,8 +247,19 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
             IsOpen = true
         };
         
-        roomShowNameText.text = roomName;
-        PhotonNetwork.CreateRoom(roomName, roomOptions);
+        if (roomShowNameText != null)
+        {
+            roomShowNameText.text = roomName;
+        }
+
+        bool createSent = PhotonNetwork.CreateRoom(roomName, roomOptions);
+        if (!createSent)
+        {
+            UpdateRoomStatus("创建房间请求发送失败，请稍后重试");
+            ResetCreateRoomState();
+            return;
+        }
+
         UpdateRoomStatus("正在创建房间...");
     }
 
@@ -263,26 +298,32 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         Debug.Log($"开始加入房间流程: {roomName}");
         UpdateRoomStatus("正在处理加入房间请求...");
 
-        // 第一步：检查并连接到Photon服务器
-        if (!PhotonNetwork.IsConnected)
+        // 第一步：确保已连接到主服务器并就绪
+        if (!IsReadyForMatchmaking)
         {
-            Debug.Log("未连接到Photon服务器，开始连接");
-            UpdateRoomStatus("正在连接到服务器...");
-            
-            // 自动连接
-            ConnectToServer();
-            
-            // 等待连接完成，最多等待10秒
-            float connectTimeout = 10f;
-            while (!PhotonNetwork.IsConnectedAndReady && connectTimeout > 0)
+            if (!PhotonNetwork.IsConnected)
+            {
+                Debug.Log("未连接到Photon服务器，开始连接");
+                UpdateRoomStatus("正在连接到服务器...");
+                ConnectToServer();
+            }
+            else
+            {
+                Debug.Log($"等待切换到主服务器，当前状态: Server={PhotonNetwork.Server}, State={PhotonNetwork.NetworkClientState}");
+                UpdateRoomStatus("正在连接主服务器...");
+            }
+
+            // 等待连接到主服务器完成，最多等待15秒
+            float connectTimeout = 15f;
+            while (!IsReadyForMatchmaking && connectTimeout > 0f)
             {
                 yield return new WaitForSeconds(0.1f);
                 connectTimeout -= 0.1f;
             }
 
-            if (!PhotonNetwork.IsConnectedAndReady)
+            if (!IsReadyForMatchmaking)
             {
-                UpdateRoomStatus("连接服务器失败，请稍后重试");
+                UpdateRoomStatus("连接主服务器失败，请稍后重试");
                 ResetJoinRoomState();
                 yield break;
             }
@@ -293,11 +334,21 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         {
             Debug.Log("未在大厅中，正在加入大厅");
             UpdateRoomStatus("正在加入大厅...");
-            PhotonNetwork.JoinLobby();
+
+            if (PhotonNetwork.NetworkClientState != ClientState.JoiningLobby)
+            {
+                bool joinLobbySent = PhotonNetwork.JoinLobby();
+                if (!joinLobbySent)
+                {
+                    UpdateRoomStatus("加入大厅请求发送失败，请稍后重试");
+                    ResetJoinRoomState();
+                    yield break;
+                }
+            }
 
             // 等待加入大厅，最多等待5秒
             float lobbyTimeout = 5f;
-            while (!PhotonNetwork.InLobby && lobbyTimeout > 0)
+            while (!PhotonNetwork.InLobby && lobbyTimeout > 0f)
             {
                 yield return new WaitForSeconds(0.1f);
                 lobbyTimeout -= 0.1f;
@@ -410,10 +461,19 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
     public void JoinRandomRoom()
     {
-        if (PhotonNetwork.IsConnectedAndReady)
+        if (!IsReadyForMatchmaking)
         {
-            PhotonNetwork.JoinRandomRoom();
+            UpdateRoomStatus(PhotonNetwork.IsConnected ? "正在连接主服务器，请稍候..." : "请先连接到服务器");
+            return;
+        }
+
+        if (PhotonNetwork.JoinRandomRoom())
+        {
             UpdateRoomStatus("正在加入随机房间...");
+        }
+        else
+        {
+            UpdateRoomStatus("加入随机房间失败：无法发送请求");
         }
     }
 
@@ -422,7 +482,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         if (PhotonNetwork.InRoom)
         {
             PhotonNetwork.LeaveRoom();
-            ShowRoomPanel();
+            UpdateGameStatus("正在离开房间...");
         }
     }
 
@@ -440,7 +500,13 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log("已连接到Photon主服务器");
         UpdateConnectionStatus("已连接到主服务器");
-        ShowRoomPanel();
+        ResetCreateRoomState();
+
+        // 若正等待自动加入大厅，避免在 JoiningLobby 过渡态提前展示可操作面板；否则立即切到房间面板
+        if (hasUserInitiatedConnection && !gameStarted && IsReadyForMatchmaking)
+        {
+            ShowRoomPanel();
+        }
     }
 
     public void OnDisconnected(DisconnectCause cause)
@@ -448,10 +514,15 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         Debug.Log($"与Photon服务器断开连接: {cause}");
         UpdateConnectionStatus("连接断开");
         
-        // 重置所有房间操作状态
+        // 重置所有房间操作状态与局内状态，避免掉线重连后被旧状态阻断
+        gameStarted = false;
+        hasSpawnedPlayer = false;
         ResetAllRoomStates();
         
-        ShowConnectionPanel();
+        if (hasUserInitiatedConnection)
+        {
+            ShowConnectionPanel();
+        }
     }
 
     /// <summary>
@@ -511,11 +582,16 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     public void OnLeftRoom()
     {
         Debug.Log("离开房间");
-        ShowRoomPanel();
 
-        // 重置生成标记
+        // 重置生成标记与房间操作状态
         hasSpawnedPlayer = false;
         gameStarted = false; // 重置游戏开始标记
+        ResetAllRoomStates();
+
+        if (hasUserInitiatedConnection && IsReadyForMatchmaking)
+        {
+            ShowRoomPanel();
+        }
     }
 
     public void OnCreateRoomFailed(short returnCode, string message)
@@ -547,6 +623,11 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
     {
         Debug.Log("已加入大厅");
         UpdateConnectionStatus("已加入大厅");
+
+        if (hasUserInitiatedConnection && !gameStarted && !PhotonNetwork.InRoom)
+        {
+            ShowRoomPanel();
+        }
     }
 
     public void OnLeftLobby()
@@ -835,8 +916,8 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
         // 只有在用户主动连接后才自动切换面板
         if (hasUserInitiatedConnection)
         {
-            // 自动处理Photon回调
-            if (PhotonNetwork.IsConnectedAndReady && !PhotonNetwork.InRoom)
+            // 自动处理Photon回调：仅在真正连上 MasterServer 并就绪时展示房间面板
+            if (IsReadyForMatchmaking && !PhotonNetwork.InRoom)
             {
                 if (roomPanel != null && !roomPanel.activeSelf)
                 {
@@ -1240,7 +1321,7 @@ public class NetworkUIManager : MonoBehaviourPun, IConnectionCallbacks, IMatchma
 
     private void UpdateButtonText()
     {
-        if (buttonText != null)
+        if (buttonText != null && PhotonNetwork.InRoom && PhotonNetwork.CurrentRoom != null)
         {
             if (PhotonNetwork.IsMasterClient)
             {
