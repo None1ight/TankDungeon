@@ -56,9 +56,14 @@ public class DungeonCameraManager
             // 设置摄像头为固定位置模式
             SetupFixedCamera(roomCamera, room.worldPosition);
             
-            // 设置优先级：起始房间高优先级，其他房间低优先级
+            // 设置优先级：起始房间高优先级，其他房间低优先级并禁用，避免多房间虚拟摄像机在 Cinemachine 6.6 下抢占起始视野
             bool isStartRoom = (room.type == DungeonLayoutGenerator.RoomType.Start);
             roomCamera.Priority = isStartRoom ? 10 : 0;
+            roomCamera.enabled = isStartRoom;
+            if (isStartRoom)
+            {
+                roomCamera.Prioritize();
+            }
         }
         else
         {
@@ -97,8 +102,10 @@ public class DungeonCameraManager
     
     private void ForceActivateCamera(CinemachineVirtualCamera camera)
     {
-        // 确保摄像头优先级最高
+        // 确保摄像头启用且优先级最高
+        camera.enabled = true;
         camera.Priority = 10;
+        camera.Prioritize();
         
         // 立即更新摄像头状态
         var brain = Camera.main?.GetComponent<CinemachineBrain>();
@@ -116,13 +123,14 @@ public class DungeonCameraManager
         DungeonLayoutGenerator.DungeonRoom targetRoom = rooms.ContainsKey(roomID) ? rooms[roomID] : null;
         if (targetRoom == null) return;
         
-        // 先降低所有虚拟摄像头的优先级
+        // 先降低并禁用所有虚拟摄像头，避免非目标房间抢占镜头
         foreach (var room in rooms.Values)
         {
             var vcam = GetRoomCamera(room.roomInstance);
             if (vcam != null)
             {
                 vcam.Priority = 0;
+                vcam.enabled = false;
             }
         }
         
@@ -130,7 +138,9 @@ public class DungeonCameraManager
         var targetVcam = GetRoomCamera(targetRoom.roomInstance);
         if (targetVcam != null)
         {
+            targetVcam.enabled = true;
             targetVcam.Priority = 10;
+            targetVcam.Prioritize();
 
             // 强制指定玩家的brain更新
             var brain = playerCamera.GetComponent<CinemachineBrain>();
