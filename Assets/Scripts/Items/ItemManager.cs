@@ -165,7 +165,7 @@ public class ItemManager : MonoBehaviourPun
         // 加载道具数据库
         if (itemDatabase == null)
         {
-            itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
+            itemDatabase = Resources.Load<ItemDatabase>("Config/ItemDatabase");
         }
 
         // 给予起始道具

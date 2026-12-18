@@ -149,19 +149,19 @@ public class RoomVictoryRewardSystem : MonoBehaviourPun
         // 确保数据库存在
         if (weaponDatabase == null)
         {
-            weaponDatabase = Resources.Load<WeaponDatabase>("WeaponDatabase");
+            weaponDatabase = Resources.Load<WeaponDatabase>("Config/WeaponDatabase");
             if (weaponDatabase == null)
             {
-                Debug.LogWarning("WeaponDatabase not found in Resources");
+                Debug.LogWarning("WeaponDatabase not found in Resources/Config/WeaponDatabase");
             }
         }
         
         if (itemDatabase == null)
         {
-            itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
+            itemDatabase = Resources.Load<ItemDatabase>("Config/ItemDatabase");
             if (itemDatabase == null)
             {
-                Debug.LogWarning("ItemDatabase not found in Resources");
+                Debug.LogWarning("ItemDatabase not found in Resources/Config/ItemDatabase");
             }
         }
 

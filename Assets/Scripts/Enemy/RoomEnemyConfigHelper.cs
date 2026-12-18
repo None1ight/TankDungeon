@@ -310,7 +310,7 @@ public class RoomEnemyConfigHelper : MonoBehaviour
         // 首先尝试从Resources路径加载敌人预制体
         try
         {
-            GameObject[] resourcePrefabs = Resources.LoadAll<GameObject>("Prefabs/Enemies");
+            GameObject[] resourcePrefabs = Resources.LoadAll<GameObject>("Prefabs/Enemy");
             foreach (GameObject prefab in resourcePrefabs)
             {
                 if (prefab != null && prefab.GetComponent<NetworkEnemy>() != null)

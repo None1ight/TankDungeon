@@ -55,7 +55,7 @@ public class RoomEnemyController : MonoBehaviourPun
         // 确保有默认配置
         if (difficultyConfig == null)
         {
-            difficultyConfig = Resources.Load<EnemyDifficultyConfig>("DefaultEnemyDifficulty");
+            difficultyConfig = Resources.Load<EnemyDifficultyConfig>("Config/EnemyDifficultyCon/EnemyDifficultyConfig");
             
             // 如果Resources中也没有，则创建一个运行时默认配置
             if (difficultyConfig == null)

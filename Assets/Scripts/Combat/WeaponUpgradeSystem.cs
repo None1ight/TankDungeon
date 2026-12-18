@@ -98,7 +98,7 @@ public class WeaponUpgradeSystem : MonoBehaviourPun
         if (weaponDatabase == null)
         {
             // 尝试从Resources文件夹加载默认数据库
-            weaponDatabase = Resources.Load<WeaponDatabase>("WeaponDatabase");
+            weaponDatabase = Resources.Load<WeaponDatabase>("Config/WeaponDatabase");
             
             if (weaponDatabase == null)
             {
